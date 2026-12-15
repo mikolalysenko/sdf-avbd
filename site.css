@@ -127,8 +127,12 @@ figcaption { font-size: 13.5px; color: var(--dim); margin-top: 8px; }
 .meters .fig small { color: var(--dim); font-size: 12.5px; }
 .meters .head { font-size: 12px; color: var(--dim); letter-spacing: 0.04em; text-transform: uppercase; }
 @media (max-width: 640px) {
-  .meters { grid-template-columns: 1fr auto; }
-  .meters .track { grid-column: 1 / -1; order: 3; }
+  /* name, figure and status on one line, the bar on the next: dense flow lets the bar keep its place in the markup */
+  .meters { grid-template-columns: minmax(0, 1fr) auto auto; grid-auto-flow: row dense; gap: 6px 10px; }
+  .meters .name { grid-column: 1; }
+  .meters .fig { grid-column: 2; }
+  .meters .status { grid-column: 3; }
+  .meters .track { grid-column: 1 / -1; margin-bottom: 8px; }
   .meters .head.bar { display: none; }
 }
 
@@ -146,11 +150,12 @@ table.data tr:hover td { background: rgba(110, 118, 129, 0.06); }
 table.data th button { all: unset; cursor: pointer; }
 table.data th button:hover { color: var(--text); }
 table.data .title { color: var(--dim); font-size: 13px; }
+@media (max-width: 640px) { table.data .title { display: none; } table.data td:first-child { white-space: nowrap; } }
 
 /* filter row */
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; }
-.filters .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.filters .seg button { all: unset; cursor: pointer; padding: 6px 12px; font-size: 14px; color: var(--dim); }
+.filters .seg { display: inline-flex; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; overflow: auto hidden; }
+.filters .seg button { all: unset; cursor: pointer; padding: 6px 12px; font-size: 14px; color: var(--dim); white-space: nowrap; flex: none; }
 .filters .seg button + button { border-left: 1px solid var(--line); }
 .filters .seg button[aria-pressed="true"] { background: var(--raised); color: var(--text); }
 .filters input[type="search"], .filters select {

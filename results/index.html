@@ -35,6 +35,13 @@
   .stagebars .fig { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .stagebars .fig small { color: var(--dim); font-size: 12.5px; }
   .stagebars .head { font-size: 12px; color: var(--dim); letter-spacing: 0.04em; text-transform: uppercase; }
+  @media (max-width: 640px) {
+    .stagebars { grid-template-columns: minmax(0, 1fr) auto; grid-auto-flow: row dense; gap: 6px 10px; }
+    .stagebars .name { grid-column: 1; }
+    .stagebars .fig { grid-column: 2; }
+    .stagebars .bar { grid-column: 1 / -1; margin-bottom: 8px; }
+    .stagebars .head.mid { display: none; }
+  }
   tr.detail td { background: #11161d; padding: 10px 14px 14px; }
   tr.detail .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 28px; }
   tr.detail pre { font-size: 12.5px; margin: 6px 0 0; white-space: pre-wrap; }
