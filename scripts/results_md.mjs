@@ -61,7 +61,7 @@ p('## Examples', '', '| Scene | Moving bodies | Step (ms) | Checks passed, per r
 for (const sc of examples) p(`| \`${sc.id}\` | ${int(sc.dynamic)} | ${ms(step(sc))} | ${perRun(sc)} | ${status(sc)} |`);
 
 p('', '## Making them again', '', '```sh', 'npm ci',
-  'scripts/run_results.sh OUT_DIR 3            # simulate and check every scene, three times (a few hours; most of it is the checker)',
+  'scripts/run_results.sh OUT_DIR 3            # simulate and check every scene, three times (two to three hours here; most of it is the checker)',
   'node scripts/collect_results.mjs OUT_DIR > web/data/results.json',
   'node scripts/results_md.mjs > RESULTS.md', '```', '');
 process.stdout.write(out.join('\n'));
