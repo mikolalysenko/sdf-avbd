@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Principles · Signed Distance Physics</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="principles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">Signed Distance Physics · principles</a>
+  <nav>
+    <a href="contact.html">1 · Two fields in contact</a>
+    <a href="solver.html">2 · A contact solver</a>
+    <a href="moving.html">3 · A field that moves</a>
+    <a href="../demo/index.html">3D demo</a>
+    <a href="../index.html">Overview</a>
+  </nav>
+</header>
+
+<h1>The ideas, one at a time</h1>
+<p class="lead">The engine simulates bodies that are given as <b>functions</b>: negative inside, positive outside. Three
+small pages take its three main ideas and cut each down to two dimensions and plain JavaScript, small enough to read
+in one sitting and to poke at with the pointer.</p>
+<span class="scope">2D · CPU · a teaching reduction of the 3D GPU engine</span>
+
+<div class="cards">
+  <a class="card" href="contact.html">
+    <canvas id="c1"></canvas>
+    <div class="body"><div class="n">Page 1</div><h2>Two fields in contact</h2>
+    <p>Where do two shapes touch, when all you may do is evaluate each one's function at a point? Two probes, a
+    search that throws whole regions away, and a polish down to a pair of material points.</p></div>
+  </a>
+  <a class="card" href="solver.html">
+    <canvas id="c2"></canvas>
+    <div class="body"><div class="n">Page 2</div><h2>A contact solver</h2>
+    <p>Each touching pair gives a few rows. One body at a time is moved to the pose that suits its momentum and
+    its rows best, and every row remembers the force it carries. Stacks, friction, mass ratios.</p></div>
+  </a>
+  <a class="card" href="moving.html">
+    <canvas id="c3"></canvas>
+    <div class="body"><div class="n">Page 3</div><h2>A field that moves</h2>
+    <p>A map from material to space turns a rigid shape into one that ripples, and a ripple that touches the
+    ground into a crawler. The contact code is the same; only the material's speed at the contact is new.</p></div>
+  </a>
+</div>
+
+<section class="notes">
+  <h2>What stands for what</h2>
+  <table class="left">
+    <tr><td>On these pages</td><td>In the engine</td></tr>
+    <tr><td>a shape is a JavaScript function</td><td>a shape is an expression, a primitive, a combination of those or a baked grid, compiled into the GPU shaders</td></tr>
+    <tr><td>two probes</td><td>the same test, one evaluation each way, for every pair the broad phase proposes</td></tr>
+    <tr><td>search over squares</td><td>the same bound over boxes in 3D, a workgroup of GPU threads to a pair</td></tr>
+    <tr><td>polish to a witness</td><td>the same, with the witness carried from step to step in material coordinates so that most steps need no search</td></tr>
+    <tr><td>a 3 × 3 block per body, bodies in turn</td><td>a 6 × 6 block per rigid body, larger with elastic coordinates, bodies of one colour at the same time</td></tr>
+    <tr><td>rows that remember their force</td><td>the same multipliers, kept across steps</td></tr>
+    <tr><td>a map with driven coordinates</td><td>up to four modes per body, driven by a program or free and elastic</td></tr>
+  </table>
+  <h2>What these pages leave out</h2>
+  <p>A third dimension. The broad phase that finds which pairs to look at among a hundred thousand bodies. The swept
+    test that stops a thin plate from passing through another between two steps. Elastic bodies, joints and
+    articulated chains. Everything about making it run on a GPU without reading anything back. The 3D demo has those.</p>
+  <h2>Reading the code</h2>
+  <p><a href="sdf2d.js">sdf2d.js</a> holds the fields, the pair search and the solver in 920 lines with no
+    dependencies and no DOM; <a href="scenes2d.js">scenes2d.js</a> builds the scenes; <a href="view2d.js">view2d.js</a>
+    draws. <code>test/principles2d.test.js</code> runs the same scenes without a browser and asserts what the pages
+    claim: a stack at rest carries exactly the weight above each contact, a box slides at
+    <code>g (sin θ − μ cos θ)</code>, a disc rolls at <code>⅔ g sin θ</code>, a crawler travels at the speed of its
+    wave and not at all without friction.</p>
+</section>
+
+<footer>Served with the 3D demo: <code>npm start</code>, then <code>/principles/</code>.</footer>
+
+<script type="module">
+import * as S from './sdf2d.js';
+import * as SC from './scenes2d.js';
+import * as V from './view2d.js';
+
+const $ = (id) => document.getElementById(id);
+
+// 1: the gear turns in the crescent's mouth, held off by the solver; the picture is the search at that pose
+const pair = SC.pair({});
+S.setPose(pair.B, 0.297, 0.018, 0.26);
+const v1 = V.makeView($('c1'), [-0.72, -0.405, 0.72, 0.405]);
+let wit = [];
+function step1() {
+  pair.B.w = 0.5;
+  S.stepWorld(pair.world);
+  pair.B.vx *= 0.8; pair.B.vy *= 0.8;
+}
+function draw1() {
+  const { A, B, world } = pair;
+  S.beginStep(A, world.t, world.t); S.beginStep(B, world.t, world.t);
+  const cache = { id: 0, wit: [], searched: null };
+  S.pairContacts(A, B, cache, { h: world.h, step: 0, opts: world.opts });
+  wit = cache.wit;
+  v1.begin();
+  V.drawLevels(v1, A, { step: 0.04, count: 5 }); V.drawLevels(v1, B, { step: 0.04, count: 5 });
+  V.drawBody(v1, A, { mark: false }); V.drawBody(v1, B);
+  for (const w of wit) {
+    const a = S.place(A, w.XA[0], w.XA[1], [0, 0]), b = S.place(B, w.XB[0], w.XB[1], [0, 0]);
+    v1.line(a[0], a[1], b[0], b[1], V.INK.text, 2);
+    v1.dot(w.px, w.py, 3, V.INK.text, 1.4);
+  }
+}
+
+// 2: a stack is dropped, settles, and is dropped again
+let stack = SC.stack({ n: 5 });
+const v2 = V.makeView($('c2'), [-1.6, -0.12, 1.6, 1.68]);
+function step2() { S.stepWorld(stack.world); if (stack.world.t > 6) stack = SC.stack({ n: 5 }); }
+function draw2() {
+  v2.begin();
+  for (const b of stack.world.bodies) V.drawBody(v2, b, b.fixed ? { fill: V.colorOf(b), mark: false } : {});
+  V.drawRows(v2, stack.world, { forceScale: 0.12 });
+}
+
+// 3: the crawler crosses the picture and starts again
+let crawl = SC.crawler({ obstacle: false });
+const v3 = V.makeView($('c3'), [-1.5, -0.42, 1.5, 1.2675]);
+function step3() { S.stepWorld(crawl.world); if (crawl.bar.x < -0.95) crawl = SC.crawler({ obstacle: false }); }
+function draw3() {
+  v3.begin();
+  for (const b of crawl.world.bodies) {
+    V.drawBody(v3, b, b.fixed ? { fill: V.colorOf(b), mark: false } : { mark: false });
+    if (b.deforms) V.drawMaterial(v3, b, 0.05);
+  }
+  V.drawRows(v3, crawl.world, { forceScale: 0.05 });
+}
+
+window.sim = { t: 0, steps: 0 };
+const step = () => { step1(); step2(); step3(); window.sim.t = pair.world.t; window.sim.steps = pair.world.step; };
+const draw = () => { draw1(); draw2(); draw3(); };
+if (V.query.has('still')) {
+  for (let i = 0, n = Math.round(V.num('run', 1.5) / pair.world.h); i < n; i++) step();
+  draw();
+  window.ready = true;
+} else {
+  V.loop({ h: pair.world.h, step, draw, maxSteps: 4 });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "14_gyroid_stack_100k",
+  "title": "102,400 non-convex Gyroid-carved SDF bricks in a 20-course masonry array struck by a 14 m/s spiked wrecker",
+  "dt": 0.008333333333333333,
+  "duration": 1.5,
+  "output_hz": 10,
+  "gravity": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "shapes": {
+    "gyroid_brick": {
+      "type": "expr",
+      "bounds": [
+        0.042,
+        0.047,
+        0.042
+      ],
+      "lipschitz": 1.15,
+      "vars": {
+        "hx": 0.036,
+        "hy": 0.041,
+        "hz": 0.036,
+        "rr": 0.004,
+        "k": 78.5398163397
+      },
+      "expr": "let qx = abs(x) - hx; let qy = abs(y) - hy; let qz = abs(z) - hz; let d_box = hypot(hypot(max(qx, 0.0), max(qy, 0.0)), max(qz, 0.0)) + min(max(qx, max(qy, qz)), 0.0) - rr; let g = (sin(k*x)*cos(k*y) + sin(k*y)*cos(k*z) + sin(k*z)*cos(k*x)) / (1.85 * k); return max(d_box, -g - 0.0042)"
+    },
+    "wrecker_star": {
+      "type": "smooth_union",
+      "k": 0.025,
+      "children": [
+        {
+          "shape": {
+            "type": "sphere",
+            "r": 0.34
+          }
+        },
+        {
+          "shape": {
+            "type": "capsule",
+            "r": 0.09,
+            "half_length": 0.42
+          }
+        },
+        {
+          "shape": {
+            "type": "capsule",
+            "r": 0.09,
+            "half_length": 0.42
+          },
+          "quat": [
+            0.707106781187,
+            0.707106781187,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "shape": {
+            "type": "capsule",
+            "r": 0.09,
+            "half_length": 0.42
+          },
+          "quat": [
+            0.707106781187,
+            0.0,
+            0.707106781187,
+            0.0
+          ]
+        }
+      ]
+    }
+  },
+  "bodies": [
+    {
+      "name": "ground",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          14.0,
+          10.0,
+          0.25
+        ],
+        "round": 0.02
+      },
+      "pos": [
+        4.0,
+        0.0,
+        -0.25
+      ],
+      "mu": 0.75
+    },
+    {
+      "name": "wrecker",
+      "motion": "dynamic",
+      "shape": "wrecker_star",
+      "pos": [
+        0.15,
+        0.0,
+        0.68
+      ],
+      "vel": [
+        14.0,
+        0.0,
+        0.5
+      ],
+      "omega": [
+        0.0,
+        3.5,
+        0.0
+      ],
+      "mass": 220.0,
+      "mu": 0.55
+    },
+    {
+      "generator": "grid_3d",
+      "name_prefix": "gbrick_",
+      "motion": "dynamic",
+      "shape": "gyroid_brick",
+      "count": [
+        64,
+        80,
+        20
+      ],
+      "origin": [
+        1.2,
+        -3.95,
+        0.0403
+      ],
+      "spacing": [
+        0.094,
+        0.1,
+        0.0804
+      ],
+      "stagger": [
+        0.0,
+        0.02
+      ],
+      "mass": 0.18,
+      "mu": 0.52
+    }
+  ],
+  "checks": [
+    {
+      "label": "wrecker impact displaces >= 400 Gyroid bricks by >= 50 mm",
+      "type": "displaced_count",
+      "at": 1.5,
+      "min_displacement": 0.05,
+      "min": 400
+    },
+    {
+      "label": "no bricks tunnel below ground slab",
+      "type": "contained",
+      "at": 1.5,
+      "box": [
+        [
+          -10.0,
+          -9.5,
+          -0.02
+        ],
+        [
+          18.0,
+          9.5,
+          8.0
+        ]
+      ]
+    },
+    {
+      "label": "total energy never explodes across 102,401 bodies",
+      "type": "energy",
+      "max_rise": 250.0
+    },
+    {
+      "label": "sampled SDF penetration <= 8 mm",
+      "type": "penetration",
+      "frames": "last",
+      "max": 0.008
+    },
+    {
+      "label": "active GPU step p50 <= 45.0 ms on 102,401 SDF bodies (sleeping off)",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 45.0
+    }
+  ]
+}

@@ -1,0 +1,1477 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "10_chains_squash_and_scale",
+  "title": "32-link 1000:1 heavy-tip chain, strict low-damping squash bounce, and 1 mm micro-stack",
+  "dt": 0.0010416666666666667,
+  "duration": 1.5,
+  "output_hz": 120,
+  "gravity": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "bodies": [
+    {
+      "name": "chain_anchor",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.02,
+          0.02,
+          0.02
+        ]
+      },
+      "pos": [
+        0.0,
+        -0.5,
+        0.0
+      ]
+    },
+    {
+      "name": "link_00",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.03,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_01",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.09,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_02",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.15,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_03",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.21,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_04",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.27,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_05",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.32999999999999996,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_06",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.39,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_07",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.44999999999999996,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_08",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.51,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_09",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.5700000000000001,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_10",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.63,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_11",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.69,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_12",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.75,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_13",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.81,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_14",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.87,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_15",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.9299999999999999,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_16",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        0.99,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_17",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.05,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_18",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.11,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_19",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.17,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_20",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.23,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_21",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.29,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_22",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.3499999999999999,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_23",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.41,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_24",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.47,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_25",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.53,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_26",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.59,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_27",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.65,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_28",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.71,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_29",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.77,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_30",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.8299999999999998,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "link_31",
+      "motion": "dynamic",
+      "shape": {
+        "type": "capsule",
+        "r": 0.008,
+        "half_length": 0.03
+      },
+      "pos": [
+        1.89,
+        -0.5,
+        0.0
+      ],
+      "quat": [
+        0.707106781187,
+        0.0,
+        0.707106781187,
+        0.0
+      ],
+      "density": 1000.0,
+      "mu": 0.4
+    },
+    {
+      "name": "heavy_tip",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.03
+      },
+      "pos": [
+        1.95,
+        -0.5,
+        0.0
+      ],
+      "mass": 14.2,
+      "mu": 0.4
+    },
+    {
+      "name": "squash_slab",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.25,
+          0.25,
+          0.022
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        0.0,
+        0.4,
+        -0.02
+      ],
+      "mu": 0.3
+    },
+    {
+      "name": "squash_ball",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.03
+      },
+      "pos": [
+        0.0,
+        0.4,
+        0.132
+      ],
+      "density": 1000.0,
+      "mu": 0.3,
+      "modes": [
+        {
+          "type": "exp_diag",
+          "g": [
+            -0.5,
+            -0.5,
+            1.0
+          ]
+        }
+      ],
+      "coords": [
+        {
+          "min": -1.0,
+          "max": 1.0
+        }
+      ],
+      "material": {
+        "E": 3000.0,
+        "nu": 0.3
+      }
+    },
+    {
+      "name": "micro_floor",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.02,
+          0.02,
+          0.001
+        ],
+        "round": 5e-05
+      },
+      "pos": [
+        0.0,
+        1.0,
+        -0.001
+      ],
+      "mu": 0.5
+    },
+    {
+      "name": "micro_0",
+      "motion": "dynamic",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.001,
+          0.001,
+          0.0005
+        ],
+        "round": 5e-05
+      },
+      "pos": [
+        0.0,
+        1.0,
+        0.0005
+      ],
+      "density": 1000.0,
+      "mu": 0.5
+    },
+    {
+      "name": "micro_1",
+      "motion": "dynamic",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.001,
+          0.001,
+          0.0005
+        ],
+        "round": 5e-05
+      },
+      "pos": [
+        0.0001,
+        1.0,
+        0.0015
+      ],
+      "density": 1000.0,
+      "mu": 0.5
+    },
+    {
+      "name": "micro_2",
+      "motion": "dynamic",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.001,
+          0.001,
+          0.0005
+        ],
+        "round": 5e-05
+      },
+      "pos": [
+        0.0002,
+        1.0,
+        0.0025
+      ],
+      "density": 1000.0,
+      "mu": 0.5
+    }
+  ],
+  "joints": [
+    {
+      "type": "ball",
+      "a": "chain_anchor",
+      "pa": [
+        0,
+        0,
+        0
+      ],
+      "b": "link_00",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_00",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_01",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_01",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_02",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_02",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_03",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_03",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_04",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_04",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_05",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_05",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_06",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_06",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_07",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_07",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_08",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_08",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_09",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_09",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_10",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_10",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_11",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_11",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_12",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_12",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_13",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_13",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_14",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_14",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_15",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_15",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_16",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_16",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_17",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_17",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_18",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_18",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_19",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_19",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_20",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_20",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_21",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_21",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_22",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_22",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_23",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_23",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_24",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_24",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_25",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_25",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_26",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_26",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_27",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_27",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_28",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_28",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_29",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_29",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_30",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_30",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "link_31",
+      "pb": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    {
+      "type": "ball",
+      "a": "link_31",
+      "pa": [
+        0,
+        0,
+        0.03
+      ],
+      "b": "heavy_tip",
+      "pb": [
+        -0.03,
+        0,
+        0
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "label": "heavy-tip chain joints stay within 0.35 mm",
+      "type": "joint_error",
+      "max_pos": 0.00035
+    },
+    {
+      "label": "heavy-tip chain never creates energy",
+      "type": "energy",
+      "bodies": [
+        "link_00",
+        "link_01",
+        "link_02",
+        "link_03",
+        "link_04",
+        "link_05",
+        "link_06",
+        "link_07",
+        "link_08",
+        "link_09",
+        "link_10",
+        "link_11",
+        "link_12",
+        "link_13",
+        "link_14",
+        "link_15",
+        "link_16",
+        "link_17",
+        "link_18",
+        "link_19",
+        "link_20",
+        "link_21",
+        "link_22",
+        "link_23",
+        "link_24",
+        "link_25",
+        "link_26",
+        "link_27",
+        "link_28",
+        "link_29",
+        "link_30",
+        "link_31",
+        "heavy_tip"
+      ],
+      "max_rise": 0.05
+    },
+    {
+      "label": "squash ball rebounds to >= 82 mm apex",
+      "type": "value",
+      "body": "squash_ball",
+      "observable": "com.z",
+      "window": [
+        0.2,
+        1.4
+      ],
+      "reduce": "max",
+      "min": 0.082
+    },
+    {
+      "label": "squash ball never gains energy",
+      "type": "energy",
+      "bodies": [
+        "squash_ball"
+      ],
+      "max_rise": 0.0001
+    },
+    {
+      "label": "1 mm micro-stack overlap <= 2 um",
+      "type": "penetration",
+      "bodies": [
+        "micro_floor",
+        "micro_0",
+        "micro_1",
+        "micro_2"
+      ],
+      "frames": "every:10",
+      "max": 2e-06
+    },
+    {
+      "label": "1 mm micro-stack rests quietly",
+      "type": "rms_speed",
+      "bodies": [
+        "micro_0",
+        "micro_1",
+        "micro_2"
+      ],
+      "at": 1.5,
+      "max": 0.0002
+    },
+    {
+      "label": "active GPU step p50 <= 2.5 ms",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 2.5
+    }
+  ]
+}

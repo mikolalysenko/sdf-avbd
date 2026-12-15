@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live demo · Signed Distance Physics</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="viewport"></canvas>
+
+  <aside id="hud">
+    <div class="hud-header">
+      <div class="brand">
+        <span class="badge-gpu">WebGPU</span>
+        <h1>SDF Continuum Physics</h1>
+      </div>
+      <button id="build-badge" class="build-badge" title="Current git commit (click to reload when updated)">
+        rev: <span id="build-rev">...</span>
+      </button>
+    </div>
+
+    <nav id="site-links">
+      <a href="../index.html" title="Overview, results and every scene">&larr; Overview</a>
+      <a href="../method/index.html" title="The contact method, one stage at a time">How contact works</a>
+      <a id="principles-link" href="../principles/index.html" title="Three small 2D pages: two fields in contact, a contact solver, a field that moves">2D principles</a>
+    </nav>
+
+    <p id="scene-title" class="scene-desc">Loading scenario...</p>
+
+    <div class="control-row">
+      <label for="scene-select">Scenario</label>
+      <select id="scene-select"></select>
+    </div>
+
+    <div class="control-row">
+      <label for="camera-select">Camera Preset</label>
+      <select id="camera-select"></select>
+    </div>
+
+    <div class="btn-bar">
+      <button id="btn-play" class="primary">Play</button>
+      <button id="btn-step">Step</button>
+      <button id="btn-reset">Reset</button>
+      <label class="file-btn">
+        Load JSON
+        <input id="file-input" type="file" accept=".json" hidden />
+      </label>
+    </div>
+
+    <div class="control-row split">
+      <div>
+        <label for="speed-select">Sim Speed</label>
+        <select id="speed-select">
+          <option value="0.25">0.25x</option>
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="2">2.0x</option>
+        </select>
+      </div>
+      <div class="toggles">
+        <label><input type="checkbox" id="chk-contacts" /> Contacts</label>
+        <label><input type="checkbox" id="chk-joints" checked /> Joints</label>
+      </div>
+    </div>
+
+    <div id="shoot-row" class="control-row split hidden">
+      <div class="toggles">
+        <label title="F toggles; Space fires at the pointer"><input type="checkbox" id="chk-shoot" /> Shoot (F)</label>
+      </div>
+      <div>
+        <label for="shoot-speed">Launch Speed</label>
+        <select id="shoot-speed">
+          <option value="4">4 m/s</option>
+          <option value="8">8 m/s</option>
+          <option value="12" selected>12 m/s</option>
+          <option value="20">20 m/s</option>
+          <option value="30">30 m/s</option>
+        </select>
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat"><span class="k">Sim Clock</span><span id="st-time" class="v">0.000 s</span></div>
+      <div class="stat"><span class="k">GPU Step</span><span id="st-step-ms" class="v">0.00 ms</span></div>
+      <div class="stat"><span class="k">Bodies (Dyn)</span><span id="st-bodies" class="v">0</span></div>
+      <div class="stat"><span class="k">Pairs / Contacts</span><span id="st-contacts" class="v">0 / 0</span></div>
+      <div class="stat"><span class="k">Unique Shapes</span><span id="st-shapes" class="v">0</span></div>
+      <div class="stat"><span class="k">Adapter</span><span id="st-gpu" class="v">...</span></div>
+      <div class="stat"><span class="k">Shots</span><span id="st-shots" class="v">-</span></div>
+    </div>
+
+    <div id="grab-status" class="grab-status hidden"></div>
+
+    <div class="help-hint">
+      Grab &amp; fling: drag a body (scroll pushes/pulls it) &bull; Orbit: drag empty space (Alt/middle-drag in shoot mode) &bull; Pan: Right/Shift-drag &bull; Zoom: Scroll &bull; Shoot mode: click or hold to fire, Space fires at the pointer &bull; Drop <code>.json</code> anywhere
+    </div>
+  </aside>
+
+  <div id="reload-toast" class="reload-toast hidden">
+    New commit <strong id="new-rev"></strong> landed!
+    <button id="btn-reload-now">Reload Now</button>
+  </div>
+
+  <div id="error-banner" class="error-banner hidden"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

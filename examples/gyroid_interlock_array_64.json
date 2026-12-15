@@ -1,0 +1,189 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "gyroid_interlock_array_64",
+ "title": "64 independent pairs of interlocking gyroid lattices (128 bodies)",
+ "source": "sdf-reimplementation-challenge/models/gyroid-pair.js (gyroidArray)",
+ "notes": "Same pair as gyroid_interlock_pair, instanced with two grid_3d generators. Every pair must behave exactly like the single pair. Fewer than 1024 bodies, so this stays on the small-scene solver path.",
+ "dt": 0.004166666666666667,
+ "duration": 2,
+ "output_hz": 120,
+ "gravity": [
+  0,
+  0,
+  0
+ ],
+ "shapes": {
+  "gyroid_teal": {
+   "type": "intersect",
+   "children": [
+    {
+     "type": "box",
+     "half": [
+      0.16,
+      0.16,
+      0.16
+     ]
+    },
+    {
+     "type": "expr",
+     "bounds": [
+      0.16,
+      0.16,
+      0.16
+     ],
+     "lipschitz": 1,
+     "vars": {
+      "k": 31.41592653589793,
+      "c": 108.82796200680501
+     },
+     "expr": "let g = sin(k*x)*cos(k*y) + sin(k*y)*cos(k*z) + sin(k*z)*cos(k*x); return (0.7 + g) / c"
+    }
+   ]
+  },
+  "gyroid_amber": {
+   "type": "intersect",
+   "children": [
+    {
+     "type": "box",
+     "half": [
+      0.16,
+      0.16,
+      0.16
+     ]
+    },
+    {
+     "type": "expr",
+     "bounds": [
+      0.16,
+      0.16,
+      0.16
+     ],
+     "lipschitz": 1,
+     "vars": {
+      "k": 31.41592653589793,
+      "c": 108.82796200680501
+     },
+     "expr": "let g = sin(k*x)*cos(k*y) + sin(k*y)*cos(k*z) + sin(k*z)*cos(k*x); return (0.7 - g) / c"
+    }
+   ]
+  }
+ },
+ "bodies": [
+  {
+   "generator": "grid_3d",
+   "name_prefix": "teal_",
+   "motion": "dynamic",
+   "shape": "gyroid_teal",
+   "count": [
+    8,
+    8,
+    1
+   ],
+   "origin": [
+    -1.75,
+    -1.75,
+    0
+   ],
+   "spacing": [
+    0.5,
+    0.5,
+    1
+   ],
+   "vel": [
+    0.0121243557,
+    0.0121243557,
+    0.0121243557
+   ],
+   "mass": 0.02,
+   "mu": 0
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "amber_",
+   "motion": "dynamic",
+   "shape": "gyroid_amber",
+   "count": [
+    8,
+    8,
+    1
+   ],
+   "origin": [
+    -1.75,
+    -1.75,
+    0
+   ],
+   "spacing": [
+    0.5,
+    0.5,
+    1
+   ],
+   "vel": [
+    -0.00808290377,
+    -0.00808290377,
+    -0.00808290377
+   ],
+   "mass": 0.03,
+   "mu": 0
+  }
+ ],
+ "checks": [
+  {
+   "label": "first pair: net momentum stays zero to 1 % of one body",
+   "type": "momentum",
+   "bodies": [
+    "teal_000000",
+    "amber_000000"
+   ],
+   "max_dP": 0.0000042,
+   "max_dL": 1
+  },
+  {
+   "label": "last pair: net momentum stays zero to 1 % of one body",
+   "type": "momentum",
+   "bodies": [
+    "teal_000063",
+    "amber_000063"
+   ],
+   "max_dP": 0.0000042,
+   "max_dL": 1
+  },
+  {
+   "label": "first teal stops where the walls meet",
+   "type": "value",
+   "body": "teal_000000",
+   "observable": "pos.x",
+   "at": 2,
+   "delta_from": 0,
+   "target": 0.00927271,
+   "tol": 0.0003
+  },
+  {
+   "label": "last teal stops where the walls meet",
+   "type": "value",
+   "body": "teal_000063",
+   "observable": "pos.x",
+   "at": 2,
+   "delta_from": 0,
+   "target": 0.00927271,
+   "tol": 0.0003
+  },
+  {
+   "label": "all lattices at rest after the impact",
+   "type": "rms_speed",
+   "at": 2,
+   "max": 0.001
+  },
+  {
+   "label": "lattice walls do not interpenetrate (first and last pair)",
+   "type": "penetration",
+   "bodies": [
+    "teal_000000",
+    "amber_000000",
+    "teal_000063",
+    "amber_000063"
+   ],
+   "frames": "every:12",
+   "max": 0.0005
+  }
+ ]
+}

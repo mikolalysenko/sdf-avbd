@@ -1,0 +1,1207 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "toy_box",
+ "title": "Toy box: squeeze toy, puffer, sprung lander and loose pieces in a tray, for the demo's grab tool",
+ "source": "examples/tools/make_parametric_toys.py",
+ "notes": "A sandbox for the live demo: drag any body to grab and fling it. On its own, a weight lands 10 mm off-centre on the squeeze toy (eyes and ears slide out, and go back in once it has slid off; a centred weight would sit on an unstable balance), a cannonball lands on the puffer (spikes slide out) and the lander drops on its sprung legs. The squeeze toy here pops when it is squashed from above or pinched from the sides (two unilateral couplings per feature).",
+ "dt": 0.002777777777777778,
+ "duration": 3.0,
+ "output_hz": 60,
+ "gravity": [
+  0.0,
+  0.0,
+  -9.81
+ ],
+ "shapes": {
+  "squeeze_toy": {
+   "type": "union",
+   "children": [
+    {
+     "type": "smooth_union",
+     "k": 0.018,
+     "children": [
+      {
+       "shape": {
+        "type": "sphere",
+        "r": 0.05
+       }
+      },
+      {
+       "shape": {
+        "type": "sphere",
+        "r": 0.036
+       },
+       "offset": [
+        0.0,
+        0.0,
+        0.066
+       ]
+      },
+      {
+       "shape": {
+        "type": "box",
+        "half": [
+         0.034,
+         0.034,
+         0.008
+        ],
+        "round": 0.007
+       },
+       "offset": [
+        0.0,
+        0.0,
+        -0.044
+       ]
+      }
+     ]
+    },
+    {
+     "type": "transform",
+     "offset": [
+      0.016357,
+      -0.007978,
+      0.07146
+     ],
+     "quat": [
+      0.802292928289,
+      0.261677120832,
+      0.536517606095,
+      0.0
+     ],
+     "coord_offset": [
+      [
+       1,
+       0.043044,
+       -0.020994,
+       0.014367
+      ]
+     ],
+     "child": {
+      "type": "union",
+      "children": [
+       {
+        "shape": {
+         "type": "sphere",
+         "r": 0.0115
+        }
+       },
+       {
+        "shape": {
+         "type": "capsule",
+         "r": 0.005,
+         "half_length": 0.03
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.03
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "type": "transform",
+     "offset": [
+      0.016357,
+      0.007978,
+      0.07146
+     ],
+     "quat": [
+      0.802292928289,
+      -0.261677120832,
+      0.536517606095,
+      0.0
+     ],
+     "coord_offset": [
+      [
+       1,
+       0.043044,
+       0.020994,
+       0.014367
+      ]
+     ],
+     "child": {
+      "type": "union",
+      "children": [
+       {
+        "shape": {
+         "type": "sphere",
+         "r": 0.0115
+        }
+       },
+       {
+        "shape": {
+         "type": "capsule",
+         "r": 0.005,
+         "half_length": 0.03
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.03
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "type": "transform",
+     "offset": [
+      -0.002707,
+      -0.015338,
+      0.075023
+     ],
+     "quat": [
+      0.866387530819,
+      0.491773583868,
+      -0.086783573624,
+      0.0
+     ],
+     "coord_offset": [
+      [
+       2,
+       -0.007519,
+       -0.042607,
+       0.025063
+      ]
+     ],
+     "child": {
+      "type": "union",
+      "children": [
+       {
+        "shape": {
+         "type": "sphere",
+         "r": 0.0125
+        }
+       },
+       {
+        "shape": {
+         "type": "capsule",
+         "r": 0.005,
+         "half_length": 0.03
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.03
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "type": "transform",
+     "offset": [
+      -0.002707,
+      0.015338,
+      0.075023
+     ],
+     "quat": [
+      0.866387530819,
+      -0.491773583868,
+      -0.086783573624,
+      0.0
+     ],
+     "coord_offset": [
+      [
+       2,
+       -0.007519,
+       0.042607,
+       0.025063
+      ]
+     ],
+     "child": {
+      "type": "union",
+      "children": [
+       {
+        "shape": {
+         "type": "sphere",
+         "r": 0.0125
+        }
+       },
+       {
+        "shape": {
+         "type": "capsule",
+         "r": 0.005,
+         "half_length": 0.03
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.03
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "puffer": {
+   "type": "union",
+   "children": [
+    {
+     "shape": {
+      "type": "sphere",
+      "r": 0.04
+     }
+    },
+    {
+     "type": "polar_repeat",
+     "count": 8,
+     "child": {
+      "type": "transform",
+      "offset": [
+       0.016,
+       0.0,
+       0.0
+      ],
+      "quat": [
+       0.707106781187,
+       -0.0,
+       0.707106781187,
+       0.0
+      ],
+      "coord_offset": [
+       [
+        1,
+        0.04,
+        0.0,
+        0.0
+       ]
+      ],
+      "child": {
+       "type": "capsule",
+       "r": 0.0065,
+       "half_length": 0.016
+      }
+     }
+    },
+    {
+     "type": "transform",
+     "quat": [
+      0.980785280403,
+      0.0,
+      0.0,
+      0.195090322016
+     ],
+     "child": {
+      "type": "polar_repeat",
+      "count": 4,
+      "child": {
+       "type": "transform",
+       "quat": [
+        0.987688340595,
+        0.0,
+        -0.15643446504,
+        0.0
+       ],
+       "child": {
+        "type": "transform",
+        "offset": [
+         0.016,
+         0.0,
+         0.0
+        ],
+        "quat": [
+         0.707106781187,
+         -0.0,
+         0.707106781187,
+         0.0
+        ],
+        "coord_offset": [
+         [
+          1,
+          0.04,
+          0.0,
+          0.0
+         ]
+        ],
+        "child": {
+         "type": "capsule",
+         "r": 0.0065,
+         "half_length": 0.016
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "transform",
+     "quat": [
+      0.980785280403,
+      0.0,
+      0.0,
+      0.195090322016
+     ],
+     "child": {
+      "type": "polar_repeat",
+      "count": 4,
+      "child": {
+       "type": "transform",
+       "quat": [
+        0.987688340595,
+        0.0,
+        0.15643446504,
+        0.0
+       ],
+       "child": {
+        "type": "transform",
+        "offset": [
+         0.016,
+         0.0,
+         0.0
+        ],
+        "quat": [
+         0.707106781187,
+         -0.0,
+         0.707106781187,
+         0.0
+        ],
+        "coord_offset": [
+         [
+          1,
+          0.04,
+          0.0,
+          0.0
+         ]
+        ],
+        "child": {
+         "type": "capsule",
+         "r": 0.0065,
+         "half_length": 0.016
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "lander": {
+   "type": "union",
+   "children": [
+    {
+     "type": "smooth_union",
+     "k": 0.012,
+     "children": [
+      {
+       "shape": {
+        "type": "box",
+        "half": [
+         0.062,
+         0.062,
+         0.016
+        ],
+        "round": 0.008
+       },
+       "offset": [
+        0.0,
+        0.0,
+        0.006
+       ]
+      },
+      {
+       "shape": {
+        "type": "sphere",
+        "r": 0.03
+       },
+       "offset": [
+        0.0,
+        0.0,
+        0.026
+       ]
+      }
+     ]
+    },
+    {
+     "type": "transform",
+     "offset": [
+      -0.046,
+      -0.046,
+      0.0
+     ],
+     "child": {
+      "type": "union",
+      "children": [
+       {
+        "shape": {
+         "type": "capsule",
+         "r": 0.006,
+         "half_length": 0.031
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.031
+        ]
+       },
+       {
+        "shape": {
+         "type": "sphere",
+         "r": 0.011
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.062
+        ]
+       }
+      ]
+     },
+     "coord_offset": [
+      [
+       0,
+       0.0,
+       0.0,
+       0.04
+      ]
+     ]
+    },
+    {
+     "type": "transform",
+     "offset": [
+      -0.046,
+      0.046,
+      0.0
+     ],
+     "child": {
+      "type": "union",
+      "children": [
+       {
+        "shape": {
+         "type": "capsule",
+         "r": 0.006,
+         "half_length": 0.031
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.031
+        ]
+       },
+       {
+        "shape": {
+         "type": "sphere",
+         "r": 0.011
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.062
+        ]
+       }
+      ]
+     },
+     "coord_offset": [
+      [
+       1,
+       0.0,
+       0.0,
+       0.04
+      ]
+     ]
+    },
+    {
+     "type": "transform",
+     "offset": [
+      0.046,
+      -0.046,
+      0.0
+     ],
+     "child": {
+      "type": "union",
+      "children": [
+       {
+        "shape": {
+         "type": "capsule",
+         "r": 0.006,
+         "half_length": 0.031
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.031
+        ]
+       },
+       {
+        "shape": {
+         "type": "sphere",
+         "r": 0.011
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.062
+        ]
+       }
+      ]
+     },
+     "coord_offset": [
+      [
+       2,
+       0.0,
+       0.0,
+       0.04
+      ]
+     ]
+    },
+    {
+     "type": "transform",
+     "offset": [
+      0.046,
+      0.046,
+      0.0
+     ],
+     "child": {
+      "type": "union",
+      "children": [
+       {
+        "shape": {
+         "type": "capsule",
+         "r": 0.006,
+         "half_length": 0.031
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.031
+        ]
+       },
+       {
+        "shape": {
+         "type": "sphere",
+         "r": 0.011
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.062
+        ]
+       }
+      ]
+     },
+     "coord_offset": [
+      [
+       3,
+       0.0,
+       0.0,
+       0.04
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "bodies": [
+  {
+   "name": "table",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.75,
+     0.6,
+     0.02
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    0.0,
+    0.0,
+    -0.02
+   ],
+   "mu": 0.7
+  },
+  {
+   "name": "wall_xp",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.01,
+     0.24,
+     0.03
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    0.31,
+    0.0,
+    0.03
+   ],
+   "mu": 0.6
+  },
+  {
+   "name": "wall_xm",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.01,
+     0.24,
+     0.03
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    -0.31,
+    0.0,
+    0.03
+   ],
+   "mu": 0.6
+  },
+  {
+   "name": "wall_yp",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.3,
+     0.01,
+     0.03
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    0.0,
+    0.23,
+    0.03
+   ],
+   "mu": 0.6
+  },
+  {
+   "name": "wall_ym",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.3,
+     0.01,
+     0.03
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    0.0,
+    -0.23,
+    0.03
+   ],
+   "mu": 0.6
+  },
+  {
+   "name": "squeezy",
+   "motion": "dynamic",
+   "shape": "squeeze_toy",
+   "pos": [
+    -0.15,
+    0.04,
+    0.0556
+   ],
+   "density": 900.0,
+   "mu": 0.6,
+   "modes": [
+    {
+     "type": "exp_diag",
+     "g": [
+      -0.5,
+      -0.5,
+      1.0
+     ]
+    },
+    {
+     "type": "linear",
+     "terms": []
+    },
+    {
+     "type": "linear",
+     "terms": []
+    }
+   ],
+   "coords": [
+    {
+     "min": -0.36,
+     "max": 0.36,
+     "spring": {
+      "k": 0.0,
+      "d": 0.6,
+      "rest": 0.0
+     }
+    },
+    {
+     "min": 0.0,
+     "max": 1.0,
+     "spring": {
+      "k": 0.6,
+      "d": 0.05,
+      "rest": 0.0
+     }
+    },
+    {
+     "min": 0.0,
+     "max": 1.0,
+     "spring": {
+      "k": 0.6,
+      "d": 0.05,
+      "rest": 0.0
+     }
+    }
+   ],
+   "material": {
+    "E": 4500.0,
+    "nu": 0.35
+   }
+  },
+  {
+   "name": "weight",
+   "motion": "dynamic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.034,
+     0.034,
+     0.018
+    ],
+    "round": 0.005
+   },
+   "pos": [
+    -0.143,
+    0.047,
+    0.2256
+   ],
+   "density": 5000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "puffer",
+   "motion": "dynamic",
+   "shape": "puffer",
+   "pos": [
+    0.04,
+    -0.09,
+    0.0405
+   ],
+   "density": 700.0,
+   "mu": 0.6,
+   "modes": [
+    {
+     "type": "exp_diag",
+     "g": [
+      -0.5,
+      -0.5,
+      1.0
+     ]
+    },
+    {
+     "type": "linear",
+     "terms": []
+    }
+   ],
+   "coords": [
+    {
+     "min": -0.36,
+     "max": 0.3,
+     "spring": {
+      "k": 0.0,
+      "d": 0.5,
+      "rest": 0.0
+     }
+    },
+    {
+     "min": 0.0,
+     "max": 1.0,
+     "spring": {
+      "k": 0.4,
+      "d": 0.04,
+      "rest": 0.0
+     }
+    }
+   ],
+   "material": {
+    "E": 6000.0,
+    "nu": 0.35
+   }
+  },
+  {
+   "name": "cannonball",
+   "motion": "dynamic",
+   "shape": {
+    "type": "sphere",
+    "r": 0.028
+   },
+   "pos": [
+    0.04,
+    -0.09,
+    0.148
+   ],
+   "density": 4000.0,
+   "mu": 0.5
+  },
+  {
+   "name": "lander",
+   "motion": "dynamic",
+   "shape": "lander",
+   "pos": [
+    0.16,
+    0.09,
+    0.103
+   ],
+   "mass": 0.6,
+   "mu": 0.7,
+   "modes": [
+    {
+     "type": "linear",
+     "terms": []
+    },
+    {
+     "type": "linear",
+     "terms": []
+    },
+    {
+     "type": "linear",
+     "terms": []
+    },
+    {
+     "type": "linear",
+     "terms": []
+    }
+   ],
+   "coords": [
+    {
+     "min": 0.0,
+     "max": 1.0,
+     "spring": {
+      "k": 0.38,
+      "d": 0.008,
+      "rest": 0.0
+     }
+    },
+    {
+     "min": 0.0,
+     "max": 1.0,
+     "spring": {
+      "k": 0.38,
+      "d": 0.008,
+      "rest": 0.0
+     }
+    },
+    {
+     "min": 0.0,
+     "max": 1.0,
+     "spring": {
+      "k": 0.38,
+      "d": 0.008,
+      "rest": 0.0
+     }
+    },
+    {
+     "min": 0.0,
+     "max": 1.0,
+     "spring": {
+      "k": 0.38,
+      "d": 0.008,
+      "rest": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "ball_a",
+   "motion": "dynamic",
+   "shape": {
+    "type": "sphere",
+    "r": 0.02
+   },
+   "pos": [
+    -0.02,
+    0.12,
+    0.0202
+   ],
+   "density": 700.0,
+   "mu": 0.5
+  },
+  {
+   "name": "ball_b",
+   "motion": "dynamic",
+   "shape": {
+    "type": "sphere",
+    "r": 0.024
+   },
+   "pos": [
+    -0.22,
+    -0.12,
+    0.0242
+   ],
+   "density": 700.0,
+   "mu": 0.5
+  },
+  {
+   "name": "ball_c",
+   "motion": "dynamic",
+   "shape": {
+    "type": "sphere",
+    "r": 0.016
+   },
+   "pos": [
+    0.2,
+    -0.14,
+    0.0162
+   ],
+   "density": 900.0,
+   "mu": 0.5
+  },
+  {
+   "name": "brick_a",
+   "motion": "dynamic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.03,
+     0.018,
+     0.014
+    ],
+    "round": 0.003
+   },
+   "pos": [
+    -0.09,
+    -0.14,
+    0.0142
+   ],
+   "density": 800.0,
+   "mu": 0.5
+  },
+  {
+   "name": "brick_b",
+   "motion": "dynamic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.022,
+     0.022,
+     0.022
+    ],
+    "round": 0.004
+   },
+   "pos": [
+    0.24,
+    0.0,
+    0.0222
+   ],
+   "density": 800.0,
+   "mu": 0.5
+  },
+  {
+   "name": "ring",
+   "motion": "dynamic",
+   "shape": {
+    "type": "torus",
+    "R": 0.03,
+    "r": 0.009
+   },
+   "pos": [
+    0.02,
+    0.05,
+    0.0092
+   ],
+   "density": 800.0,
+   "mu": 0.5
+  }
+ ],
+ "joints": [
+  {
+   "type": "coord_coupling",
+   "unilateral": true,
+   "bias": 0.0,
+   "terms": [
+    {
+     "body": "squeezy",
+     "coord": 1,
+     "weight": 1.0
+    },
+    {
+     "body": "squeezy",
+     "coord": 0,
+     "weight": -2.631579
+    }
+   ]
+  },
+  {
+   "type": "coord_coupling",
+   "unilateral": true,
+   "bias": 0.3125,
+   "terms": [
+    {
+     "body": "squeezy",
+     "coord": 2,
+     "weight": 1.0
+    },
+    {
+     "body": "squeezy",
+     "coord": 0,
+     "weight": -3.125
+    }
+   ]
+  },
+  {
+   "type": "coord_coupling",
+   "unilateral": true,
+   "bias": 0.0,
+   "terms": [
+    {
+     "body": "squeezy",
+     "coord": 1,
+     "weight": 1.0
+    },
+    {
+     "body": "squeezy",
+     "coord": 0,
+     "weight": 2.631579
+    }
+   ]
+  },
+  {
+   "type": "coord_coupling",
+   "unilateral": true,
+   "bias": 0.3125,
+   "terms": [
+    {
+     "body": "squeezy",
+     "coord": 2,
+     "weight": 1.0
+    },
+    {
+     "body": "squeezy",
+     "coord": 0,
+     "weight": 3.125
+    }
+   ]
+  },
+  {
+   "type": "coord_coupling",
+   "unilateral": true,
+   "bias": 0.0,
+   "terms": [
+    {
+     "body": "puffer",
+     "coord": 1,
+     "weight": 1.0
+    },
+    {
+     "body": "puffer",
+     "coord": 0,
+     "weight": 2.631579
+    }
+   ]
+  }
+ ],
+ "checks": [
+  {
+   "label": "weight squashes the squeeze toy (s.0 <= -0.18)",
+   "type": "value",
+   "body": "squeezy",
+   "observable": "s.0",
+   "window": [
+    0.0,
+    1.5
+   ],
+   "reduce": "min",
+   "max": -0.18
+  },
+  {
+   "label": "its eyes slide out under the weight (s.1 >= 0.45)",
+   "type": "value",
+   "body": "squeezy",
+   "observable": "s.1",
+   "window": [
+    0.0,
+    1.5
+   ],
+   "reduce": "max",
+   "min": 0.45
+  },
+  {
+   "label": "its ears slide out too (s.2 >= 0.25)",
+   "type": "value",
+   "body": "squeezy",
+   "observable": "s.2",
+   "window": [
+    0.0,
+    1.5
+   ],
+   "reduce": "max",
+   "min": 0.25
+  },
+  {
+   "label": "eyes and ears go back in once the weight has slid off (t = 3 s)",
+   "type": "value",
+   "body": "squeezy",
+   "observable": "s.2",
+   "at": 3.0,
+   "max": 0.05
+  },
+  {
+   "label": "puffer spikes come out when the cannonball lands (s.1 >= 0.2)",
+   "type": "value",
+   "body": "puffer",
+   "observable": "s.1",
+   "window": [
+    0.0,
+    1.5
+   ],
+   "reduce": "max",
+   "min": 0.2
+  },
+  {
+   "label": "lander legs take up its landing (s.0 >= 0.25)",
+   "type": "value",
+   "body": "lander",
+   "observable": "s.0",
+   "window": [
+    0.0,
+    1.0
+   ],
+   "reduce": "max",
+   "min": 0.25
+  },
+  {
+   "label": "everything stays in the tray",
+   "type": "contained",
+   "bodies": [
+    "squeezy",
+    "weight",
+    "puffer",
+    "cannonball",
+    "lander",
+    "ball_a",
+    "ball_b",
+    "ball_c",
+    "brick_a",
+    "brick_b",
+    "ring"
+   ],
+   "at": 3.0,
+   "box": [
+    [
+     -0.305,
+     -0.225,
+     -0.005
+    ],
+    [
+     0.305,
+     0.225,
+     0.4
+    ]
+   ]
+  },
+  {
+   "label": "material maps stay invertible (det F >= 0.3)",
+   "type": "min_detF",
+   "min": 0.3
+  },
+  {
+   "label": "deepest overlap",
+   "type": "penetration",
+   "frames": "every:3",
+   "max": 0.0015
+  }
+ ]
+}

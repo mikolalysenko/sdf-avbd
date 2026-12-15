@@ -1,0 +1,778 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "07_squishy_toy_stack",
+  "title": "Stack of squishy creatures whose eyes bulge on compression, strike a paddle, and settle",
+  "dt": 0.002777777777777778,
+  "duration": 2.5,
+  "output_hz": 60,
+  "gravity": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "shapes": {
+    "critter": {
+      "type": "union",
+      "children": [
+        {
+          "type": "difference",
+          "base": {
+            "type": "smooth_union",
+            "k": 0.01,
+            "children": [
+              {
+                "shape": {
+                  "type": "sphere",
+                  "r": 0.06
+                }
+              },
+              {
+                "shape": {
+                  "type": "sphere",
+                  "r": 0.018
+                },
+                "offset": [
+                  -0.005,
+                  -0.042,
+                  0.055
+                ]
+              },
+              {
+                "shape": {
+                  "type": "sphere",
+                  "r": 0.018
+                },
+                "offset": [
+                  -0.005,
+                  0.042,
+                  0.055
+                ]
+              }
+            ]
+          },
+          "subtract": {
+            "type": "transform",
+            "offset": [
+              0.055,
+              0.0,
+              -0.016
+            ],
+            "child": {
+              "type": "box",
+              "half": [
+                0.018,
+                0.022,
+                0.007
+              ],
+              "round": 0.004
+            }
+          }
+        },
+        {
+          "shape": {
+            "type": "sphere",
+            "r": 0.016
+          },
+          "offset": [
+            0.052,
+            -0.022,
+            0.015
+          ]
+        },
+        {
+          "shape": {
+            "type": "sphere",
+            "r": 0.016
+          },
+          "offset": [
+            0.052,
+            0.022,
+            0.015
+          ]
+        }
+      ]
+    }
+  },
+  "bodies": [
+    {
+      "name": "floor",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.35,
+          0.25,
+          0.02
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        0.05,
+        0,
+        -0.02
+      ],
+      "mu": 0.6
+    },
+    {
+      "name": "guide_back",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.01,
+          0.075,
+          0.28
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        -0.088,
+        0,
+        0.28
+      ],
+      "mu": 0.15
+    },
+    {
+      "name": "guide_left",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.065,
+          0.01,
+          0.28
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        -0.01,
+        -0.088,
+        0.28
+      ],
+      "mu": 0.15
+    },
+    {
+      "name": "guide_right",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.065,
+          0.01,
+          0.28
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        -0.01,
+        0.088,
+        0.28
+      ],
+      "mu": 0.15
+    },
+    {
+      "name": "toy_0",
+      "motion": "dynamic",
+      "shape": "critter",
+      "pos": [
+        0.0,
+        0.0,
+        0.061
+      ],
+      "density": 900.0,
+      "mu": 0.45,
+      "modes": [
+        {
+          "type": "exp_diag",
+          "g": [
+            -0.5,
+            -0.5,
+            1.0
+          ]
+        },
+        {
+          "type": "linear",
+          "terms": [
+            {
+              "c": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "pow": [
+                0,
+                0,
+                0
+              ],
+              "bump": [
+                0.052,
+                -0.022,
+                0.015
+              ],
+              "radius": 0.044
+            },
+            {
+              "c": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "pow": [
+                0,
+                0,
+                0
+              ],
+              "bump": [
+                0.052,
+                0.022,
+                0.015
+              ],
+              "radius": 0.044
+            }
+          ]
+        }
+      ],
+      "coords": [
+        {
+          "min": -0.42,
+          "max": 0.35,
+          "spring": {
+            "k": 0.0,
+            "d": 3.5,
+            "rest": 0.0
+          }
+        },
+        {
+          "min": 0.0,
+          "max": 0.022,
+          "spring": {
+            "k": 24.0,
+            "d": 0.6,
+            "rest": 0.0
+          }
+        }
+      ],
+      "material": {
+        "E": 4500.0,
+        "nu": 0.35
+      }
+    },
+    {
+      "name": "toy_1",
+      "motion": "dynamic",
+      "shape": "critter",
+      "pos": [
+        0.0,
+        0.0,
+        0.196
+      ],
+      "density": 900.0,
+      "mu": 0.45,
+      "modes": [
+        {
+          "type": "exp_diag",
+          "g": [
+            -0.5,
+            -0.5,
+            1.0
+          ]
+        },
+        {
+          "type": "linear",
+          "terms": [
+            {
+              "c": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "pow": [
+                0,
+                0,
+                0
+              ],
+              "bump": [
+                0.052,
+                -0.022,
+                0.015
+              ],
+              "radius": 0.044
+            },
+            {
+              "c": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "pow": [
+                0,
+                0,
+                0
+              ],
+              "bump": [
+                0.052,
+                0.022,
+                0.015
+              ],
+              "radius": 0.044
+            }
+          ]
+        }
+      ],
+      "coords": [
+        {
+          "min": -0.42,
+          "max": 0.35,
+          "spring": {
+            "k": 0.0,
+            "d": 3.5,
+            "rest": 0.0
+          }
+        },
+        {
+          "min": 0.0,
+          "max": 0.022,
+          "spring": {
+            "k": 24.0,
+            "d": 0.6,
+            "rest": 0.0
+          }
+        }
+      ],
+      "material": {
+        "E": 4500.0,
+        "nu": 0.35
+      }
+    },
+    {
+      "name": "toy_2",
+      "motion": "dynamic",
+      "shape": "critter",
+      "pos": [
+        0.0,
+        0.0,
+        0.331
+      ],
+      "density": 900.0,
+      "mu": 0.45,
+      "modes": [
+        {
+          "type": "exp_diag",
+          "g": [
+            -0.5,
+            -0.5,
+            1.0
+          ]
+        },
+        {
+          "type": "linear",
+          "terms": [
+            {
+              "c": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "pow": [
+                0,
+                0,
+                0
+              ],
+              "bump": [
+                0.052,
+                -0.022,
+                0.015
+              ],
+              "radius": 0.044
+            },
+            {
+              "c": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "pow": [
+                0,
+                0,
+                0
+              ],
+              "bump": [
+                0.052,
+                0.022,
+                0.015
+              ],
+              "radius": 0.044
+            }
+          ]
+        }
+      ],
+      "coords": [
+        {
+          "min": -0.42,
+          "max": 0.35,
+          "spring": {
+            "k": 0.0,
+            "d": 3.5,
+            "rest": 0.0
+          }
+        },
+        {
+          "min": 0.0,
+          "max": 0.022,
+          "spring": {
+            "k": 24.0,
+            "d": 0.6,
+            "rest": 0.0
+          }
+        }
+      ],
+      "material": {
+        "E": 4500.0,
+        "nu": 0.35
+      }
+    },
+    {
+      "name": "anvil",
+      "motion": "dynamic",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.052,
+          0.052,
+          0.035
+        ],
+        "round": 0.008
+      },
+      "pos": [
+        0.0,
+        0.0,
+        0.455
+      ],
+      "mass": 2.4,
+      "mu": 0.45
+    },
+    {
+      "name": "eye_paddle",
+      "motion": "dynamic",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.004,
+          0.038,
+          0.05
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        0.082,
+        0.0,
+        0.095
+      ],
+      "mass": 0.06,
+      "mu": 0.25
+    },
+    {
+      "name": "stretched_toy",
+      "motion": "dynamic",
+      "shape": "critter",
+      "pos": [
+        0.24,
+        0.0,
+        0.28
+      ],
+      "density": 1400.0,
+      "mu": 0.35,
+      "modes": [
+        {
+          "type": "exp_diag",
+          "g": [
+            -0.5,
+            -0.5,
+            1.0
+          ]
+        },
+        {
+          "type": "linear",
+          "terms": [
+            {
+              "c": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "pow": [
+                0,
+                0,
+                0
+              ],
+              "bump": [
+                0.052,
+                -0.022,
+                0.015
+              ],
+              "radius": 0.044
+            },
+            {
+              "c": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "pow": [
+                0,
+                0,
+                0
+              ],
+              "bump": [
+                0.052,
+                0.022,
+                0.015
+              ],
+              "radius": 0.044
+            }
+          ]
+        }
+      ],
+      "coords": [
+        {
+          "min": -0.42,
+          "max": 0.35,
+          "spring": {
+            "k": 0.0,
+            "d": 3.5,
+            "rest": 0.0
+          }
+        },
+        {
+          "min": 0.0,
+          "max": 0.022,
+          "spring": {
+            "k": 24.0,
+            "d": 0.6,
+            "rest": 0.0
+          }
+        }
+      ],
+      "material": {
+        "E": 3500.0,
+        "nu": 0.35
+      }
+    }
+  ],
+  "joints": [
+    {
+      "type": "coord_coupling",
+      "terms": [
+        {
+          "body": "toy_0",
+          "coord": 1,
+          "weight": 1.0
+        },
+        {
+          "body": "toy_0",
+          "coord": 0,
+          "weight": 0.055
+        }
+      ],
+      "bias": 0.0,
+      "unilateral": true
+    },
+    {
+      "type": "coord_coupling",
+      "terms": [
+        {
+          "body": "toy_1",
+          "coord": 1,
+          "weight": 1.0
+        },
+        {
+          "body": "toy_1",
+          "coord": 0,
+          "weight": 0.055
+        }
+      ],
+      "bias": 0.0,
+      "unilateral": true
+    },
+    {
+      "type": "coord_coupling",
+      "terms": [
+        {
+          "body": "toy_2",
+          "coord": 1,
+          "weight": 1.0
+        },
+        {
+          "body": "toy_2",
+          "coord": 0,
+          "weight": 0.055
+        }
+      ],
+      "bias": 0.0,
+      "unilateral": true
+    },
+    {
+      "type": "hinge",
+      "a": null,
+      "pa": [
+        0.082,
+        0.0,
+        0.145
+      ],
+      "b": "eye_paddle",
+      "pb": [
+        0.0,
+        0.0,
+        0.05
+      ],
+      "axis_a": [
+        0,
+        1,
+        0
+      ],
+      "axis_b": [
+        0,
+        1,
+        0
+      ],
+      "spring": {
+        "stiffness": 0.02,
+        "damping": 0.015,
+        "rest": 0.0,
+        "ref_a": [
+          0,
+          0,
+          -1
+        ],
+        "ref_b": [
+          0,
+          0,
+          -1
+        ]
+      }
+    },
+    {
+      "type": "ball",
+      "a": null,
+      "pa": [
+        0.24,
+        0.0,
+        0.34
+      ],
+      "b": "stretched_toy",
+      "pb": [
+        0.0,
+        0.0,
+        0.06
+      ]
+    },
+    {
+      "type": "coord_coupling",
+      "terms": [
+        {
+          "body": "stretched_toy",
+          "coord": 1,
+          "weight": 1.0
+        },
+        {
+          "body": "stretched_toy",
+          "coord": 0,
+          "weight": 0.055
+        }
+      ],
+      "bias": 0.0,
+      "unilateral": true
+    }
+  ],
+  "checks": [
+    {
+      "label": "bottom toy compresses strongly",
+      "type": "value",
+      "body": "toy_0",
+      "observable": "s.0",
+      "window": [
+        0.1,
+        2.5
+      ],
+      "reduce": "min",
+      "max": -0.22
+    },
+    {
+      "label": "bottom toy eyes bulge forward >= 12 mm",
+      "type": "value",
+      "body": "toy_0",
+      "observable": "s.1",
+      "window": [
+        0.1,
+        2.5
+      ],
+      "reduce": "max",
+      "min": 0.012
+    },
+    {
+      "label": "bulging eyes knock indicator paddle >= 18 deg",
+      "type": "value",
+      "body": "eye_paddle",
+      "observable": "rot_from_initial",
+      "window": [
+        0.1,
+        2.5
+      ],
+      "reduce": "max",
+      "min": 0.31
+    },
+    {
+      "label": "hanging stretched toy stretches in tension (s.0 >= 0.05)",
+      "type": "value",
+      "body": "stretched_toy",
+      "observable": "s.0",
+      "window": [
+        0.2,
+        2.5
+      ],
+      "reduce": "max",
+      "min": 0.05
+    },
+    {
+      "label": "one-way linkage keeps stretched toy eyes recessed (<= 3.0 mm)",
+      "type": "value",
+      "body": "stretched_toy",
+      "observable": "s.1",
+      "window": [
+        0.0,
+        2.5
+      ],
+      "reduce": "max",
+      "max": 0.003
+    },
+    {
+      "label": "squishy stack settles by 2.5 s",
+      "type": "rms_speed",
+      "bodies": [
+        "toy_0",
+        "toy_1",
+        "toy_2",
+        "anvil"
+      ],
+      "at": 2.5,
+      "max": 0.015
+    },
+    {
+      "label": "material map stays invertible everywhere (det F >= 0.18)",
+      "type": "min_detF",
+      "min": 0.18
+    },
+    {
+      "label": "deepest squishy contact overlap",
+      "type": "penetration",
+      "frames": "every:6",
+      "max": 0.0015
+    },
+    {
+      "label": "active GPU step p50 <= 2.5 ms",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 2.5
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+# Build & dependency artifacts
+node_modules/
+target/
+build/
+dist/
+out/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.o
+*.obj
+*.dylib
+*.so
+*.exe
+
+# Simulation outputs & scratch
+results/
+results_*/
+/tmp_*/
+*.tmp
+*.bin
+*.npz
+.DS_Store
+
+# Built copies of the site and rendered media
+_site/
+web/media/

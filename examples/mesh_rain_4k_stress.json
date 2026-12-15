@@ -1,0 +1,419 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "mesh_rain_4k_stress",
+ "title": "4,096 tumbled baked meshes dropped from up to 1.5 m into a bin (impact stress case)",
+ "source": "review (scripts/mesh_scenes.mjs)",
+ "notes": "4,096 bodies, sampled-SDF meshes baked by scripts/mesh_sdf.mjs (res 96) from src/core/mesh_gen.js: a trefoil knot, a (2,5) knot, a 42-spike urchin, an 18-tooth gear, a thin-walled cup, an S hook, a level-2 Menger sponge, a rock, about 50 mm across, interleaved on a 98 x 98 x 98 mm lattice (tumbled, bounding-sphere pitch). The top layers land at 5.6 m/s, about 47 mm per step, on bodies with 3-8 mm walls and rods.",
+ "dt": 0.008333333333333333,
+ "duration": 3,
+ "output_hz": 30,
+ "gravity": [
+  0,
+  0,
+  -9.81
+ ],
+ "shapes": {
+  "trefoil_knot": {
+   "type": "grid",
+   "file": "meshes/trefoil_knot.sdfgrid"
+  },
+  "cinquefoil_knot": {
+   "type": "grid",
+   "file": "meshes/cinquefoil_knot.sdfgrid"
+  },
+  "urchin": {
+   "type": "grid",
+   "file": "meshes/urchin.sdfgrid"
+  },
+  "gear": {
+   "type": "grid",
+   "file": "meshes/gear.sdfgrid"
+  },
+  "cup": {
+   "type": "grid",
+   "file": "meshes/cup.sdfgrid"
+  },
+  "s_hook": {
+   "type": "grid",
+   "file": "meshes/s_hook.sdfgrid"
+  },
+  "menger_sponge": {
+   "type": "grid",
+   "file": "meshes/menger_sponge.sdfgrid"
+  },
+  "rock": {
+   "type": "grid",
+   "file": "meshes/rock.sdfgrid"
+  }
+ },
+ "bodies": [
+  {
+   "name": "floor",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.933,
+     0.933,
+     0.05
+    ],
+    "round": 0.01
+   },
+   "pos": [
+    0,
+    0,
+    -0.05
+   ],
+   "mu": 0.55
+  },
+  {
+   "name": "wall_x0",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.05,
+     0.933,
+     0.882
+    ],
+    "round": 0.01
+   },
+   "pos": [
+    -0.8830000000000001,
+    0,
+    0.882
+   ],
+   "mu": 0.45
+  },
+  {
+   "name": "wall_x1",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.05,
+     0.933,
+     0.882
+    ],
+    "round": 0.01
+   },
+   "pos": [
+    0.8830000000000001,
+    0,
+    0.882
+   ],
+   "mu": 0.45
+  },
+  {
+   "name": "wall_y0",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.8330000000000001,
+     0.05,
+     0.882
+    ],
+    "round": 0.01
+   },
+   "pos": [
+    0,
+    -0.8830000000000001,
+    0.882
+   ],
+   "mu": 0.45
+  },
+  {
+   "name": "wall_y1",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.8330000000000001,
+     0.05,
+     0.882
+    ],
+    "round": 0.01
+   },
+   "pos": [
+    0,
+    0.8830000000000001,
+    0.882
+   ],
+   "mu": 0.45
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "trefoil_knot_",
+   "motion": "dynamic",
+   "shape": "trefoil_knot",
+   "count": [
+    8,
+    8,
+    8
+   ],
+   "origin": [
+    -0.735,
+    -0.735,
+    0.05067876926398124
+   ],
+   "spacing": [
+    0.196,
+    0.196,
+    0.196
+   ],
+   "quat": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "yaw_step_per_z": 0.37,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "cinquefoil_knot_",
+   "motion": "dynamic",
+   "shape": "cinquefoil_knot",
+   "count": [
+    8,
+    8,
+    8
+   ],
+   "origin": [
+    -0.637,
+    -0.735,
+    0.05067876926398124
+   ],
+   "spacing": [
+    0.196,
+    0.196,
+    0.196
+   ],
+   "quat": [
+    0.7071068,
+    0.7071068,
+    0,
+    0
+   ],
+   "yaw_step_per_z": 0.48,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "urchin_",
+   "motion": "dynamic",
+   "shape": "urchin",
+   "count": [
+    8,
+    8,
+    8
+   ],
+   "origin": [
+    -0.735,
+    -0.637,
+    0.05067876926398124
+   ],
+   "spacing": [
+    0.196,
+    0.196,
+    0.196
+   ],
+   "quat": [
+    0.7071068,
+    0,
+    0.7071068,
+    0
+   ],
+   "yaw_step_per_z": 0.59,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "gear_",
+   "motion": "dynamic",
+   "shape": "gear",
+   "count": [
+    8,
+    8,
+    8
+   ],
+   "origin": [
+    -0.637,
+    -0.637,
+    0.05067876926398124
+   ],
+   "spacing": [
+    0.196,
+    0.196,
+    0.196
+   ],
+   "quat": [
+    0.8660254,
+    0.25,
+    0.25,
+    0.3535534
+   ],
+   "yaw_step_per_z": 0.7,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "cup_",
+   "motion": "dynamic",
+   "shape": "cup",
+   "count": [
+    8,
+    8,
+    8
+   ],
+   "origin": [
+    -0.735,
+    -0.735,
+    0.14867876926398124
+   ],
+   "spacing": [
+    0.196,
+    0.196,
+    0.196
+   ],
+   "quat": [
+    0.5,
+    0.5,
+    0.5,
+    0.5
+   ],
+   "yaw_step_per_z": 0.81,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "s_hook_",
+   "motion": "dynamic",
+   "shape": "s_hook",
+   "count": [
+    8,
+    8,
+    8
+   ],
+   "origin": [
+    -0.637,
+    -0.735,
+    0.14867876926398124
+   ],
+   "spacing": [
+    0.196,
+    0.196,
+    0.196
+   ],
+   "quat": [
+    0.9238795,
+    0,
+    0.3826834,
+    0
+   ],
+   "yaw_step_per_z": 0.92,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "menger_sponge_",
+   "motion": "dynamic",
+   "shape": "menger_sponge",
+   "count": [
+    8,
+    8,
+    8
+   ],
+   "origin": [
+    -0.735,
+    -0.637,
+    0.14867876926398124
+   ],
+   "spacing": [
+    0.196,
+    0.196,
+    0.196
+   ],
+   "quat": [
+    0.6532815,
+    0.2705981,
+    0.6532815,
+    0.2705981
+   ],
+   "yaw_step_per_z": 1.03,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "rock_",
+   "motion": "dynamic",
+   "shape": "rock",
+   "count": [
+    8,
+    8,
+    8
+   ],
+   "origin": [
+    -0.637,
+    -0.637,
+    0.14867876926398124
+   ],
+   "spacing": [
+    0.196,
+    0.196,
+    0.196
+   ],
+   "quat": [
+    0.8,
+    0,
+    0.6,
+    0
+   ],
+   "yaw_step_per_z": 1.1400000000000001,
+   "density": 1200,
+   "mu": 0.5
+  }
+ ],
+ "checks": [
+  {
+   "type": "inside_box",
+   "label": "all 4,096 bodies end inside the bin",
+   "lo": [
+    -0.8330000000000001,
+    -0.8330000000000001,
+    0
+   ],
+   "hi": [
+    0.8330000000000001,
+    0.8330000000000001,
+    1.862
+   ]
+  },
+  {
+   "type": "penetration",
+   "label": "sampled penetration at the end <= 3 mm",
+   "max": 0.003,
+   "frames": "final"
+  },
+  {
+   "type": "penetration",
+   "label": "sampled penetration in every frame <= 8 mm",
+   "max": 0.008,
+   "frames": "all"
+  },
+  {
+   "type": "speed",
+   "label": "pile at rest at the end: every body under 0.1 m/s",
+   "max": 0.1
+  }
+ ]
+}

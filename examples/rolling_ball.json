@@ -1,0 +1,96 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "rolling_ball",
+ "title": "A ball rolling without slipping on a flat floor must keep its speed",
+ "source": "written for the 2026-12-01 review (no counterpart in the other repositories)",
+ "notes": "Minimal test for rolling resistance. The ball starts at 1 m/s with spin v/r, so its contact point is at rest and Coulomb friction does no work: speed and spin must stay constant for any friction coefficient. Oracle: vcom.x = 1.000 at every time. On the 2026-12-01 18:49 engine the ball is down to 0.27 m/s after 2 s (0.85 m/s at mu 0.1; stopped after 1.4 s at mu 1.0), because the solver adds a rolling-resistance couple to every frictional rigid contact.",
+ "dt": 0.004166666666666667,
+ "duration": 2.0,
+ "output_hz": 60,
+ "gravity": [
+  0,
+  0,
+  -9.81
+ ],
+ "bodies": [
+  {
+   "name": "ground",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     6.0,
+     2.0,
+     0.025
+    ]
+   },
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "mu": 0.5
+  },
+  {
+   "name": "ball",
+   "motion": "dynamic",
+   "shape": {
+    "type": "sphere",
+    "r": 0.05
+   },
+   "pos": [
+    -2.0,
+    0.0,
+    0.07500000000000001
+   ],
+   "vel": [
+    1.0,
+    0,
+    0
+   ],
+   "omega": [
+    0,
+    20.0,
+    0
+   ],
+   "density": 1000.0,
+   "mu": 0.5
+  }
+ ],
+ "checks": [
+  {
+   "label": "ball keeps 98 % of its speed over 2 s (exact answer: 100 %)",
+   "type": "value",
+   "body": "ball",
+   "observable": "vcom.x",
+   "at": 2.0,
+   "min": 0.98
+  },
+  {
+   "label": "ball keeps 98 % of its spin over 2 s",
+   "type": "value",
+   "body": "ball",
+   "observable": "omega.y",
+   "at": 2.0,
+   "min": 19.6
+  },
+  {
+   "label": "ball never gains energy",
+   "type": "energy",
+   "bodies": [
+    "ball"
+   ],
+   "max_rise": 1e-05
+  },
+  {
+   "label": "ball does not sink into the floor",
+   "type": "penetration",
+   "bodies": [
+    "ball",
+    "ground"
+   ],
+   "frames": "every:10",
+   "max": 0.0003
+  }
+ ]
+}

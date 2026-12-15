@@ -1,0 +1,163 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "rings_on_tilted_rod",
+ "title": "Three large tori dropped onto the end of a 45-degree rod thread themselves and slide down to a stopper",
+ "source": "sdf-contact/mjbench/external.py (mj_torus, from the MuJoCo torus.xml model)",
+ "notes": "Hole radius 0.20 m against a rod radius of 0.10 m; the rod and stopper are exact cylinders written as expr fields. As in the source model the lowest ring starts 2.5 mm inside the rod. Original pass rule: after 4 s every torus centre is within 0.12 m of the rod axis and between the rod ends (review/tools/example_oracles.py).",
+ "dt": 0.0020833333333333333,
+ "duration": 4.0,
+ "output_hz": 60,
+ "gravity": [
+  0,
+  0,
+  -9.81
+ ],
+ "shapes": {
+  "ring": {
+   "type": "torus",
+   "R": 0.35,
+   "r": 0.15
+  }
+ },
+ "bodies": [
+  {
+   "name": "plane",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     10.0,
+     10.0,
+     0.1
+    ]
+   },
+   "pos": [
+    0,
+    0,
+    -0.12
+   ],
+   "mu": 0.1
+  },
+  {
+   "name": "rod",
+   "motion": "static",
+   "shape": {
+    "type": "expr",
+    "bounds": [
+     0.1,
+     0.1,
+     1.4142135623730951
+    ],
+    "lipschitz": 1.0,
+    "vars": {
+     "r": 0.1,
+     "h": 1.4142135623730951
+    },
+    "expr": "let rr = hypot(x, y) - r; let zz = abs(z) - h; return hypot(max(rr, 0.0), max(zz, 0.0)) + min(max(rr, zz), 0.0)"
+   },
+   "pos": [
+    0,
+    0,
+    2.0
+   ],
+   "quat": [
+    0.9238795325112867,
+    0.0,
+    -0.3826834323650898,
+    0.0
+   ],
+   "mu": 0.1
+  },
+  {
+   "name": "stopper",
+   "motion": "static",
+   "shape": {
+    "type": "expr",
+    "bounds": [
+     0.5,
+     0.5,
+     0.1414
+    ],
+    "lipschitz": 1.0,
+    "vars": {
+     "r": 0.5,
+     "h": 0.1414
+    },
+    "expr": "let rr = hypot(x, y) - r; let zz = abs(z) - h; return hypot(max(rr, 0.0), max(zz, 0.0)) + min(max(rr, zz), 0.0)"
+   },
+   "pos": [
+    1.1,
+    0,
+    0.9
+   ],
+   "quat": [
+    0.9238795325112867,
+    0.0,
+    -0.3826834323650898,
+    0.0
+   ],
+   "mu": 0.1
+  },
+  {
+   "name": "ring_0",
+   "motion": "dynamic",
+   "shape": "ring",
+   "pos": [
+    -1.0,
+    0.0,
+    3.0
+   ],
+   "density": 1.0,
+   "mu": 0.1
+  },
+  {
+   "name": "ring_1",
+   "motion": "dynamic",
+   "shape": "ring",
+   "pos": [
+    -1.0,
+    0.0,
+    3.4
+   ],
+   "density": 1.0,
+   "mu": 0.1
+  },
+  {
+   "name": "ring_2",
+   "motion": "dynamic",
+   "shape": "ring",
+   "pos": [
+    -1.0,
+    0.0,
+    3.8
+   ],
+   "density": 1.0,
+   "mu": 0.1
+  }
+ ],
+ "checks": [
+  {
+   "label": "rings end low on the rod, above the ground",
+   "type": "contained",
+   "at": 4.0,
+   "box": [
+    [
+     -1.2,
+     -0.3,
+     0.6
+    ],
+    [
+     1.4,
+     0.3,
+     3.2
+    ]
+   ]
+  },
+  {
+   "label": "rings at rest against the stopper",
+   "type": "rms_speed",
+   "at": 4.0,
+   "max": 0.02
+  }
+ ]
+}

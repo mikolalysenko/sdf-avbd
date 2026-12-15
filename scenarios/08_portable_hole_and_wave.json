@@ -1,0 +1,382 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "08_portable_hole_and_wave",
+  "title": "Sliding CSG portable hole dropping a sphere while a tripod straddles it, beside a wave-surfing floor",
+  "dt": 0.004166666666666667,
+  "duration": 4.0,
+  "output_hz": 60,
+  "gravity": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "shapes": {
+    "hole_slab": {
+      "type": "difference",
+      "base": {
+        "type": "box",
+        "half": [
+          0.32,
+          0.1,
+          0.02
+        ],
+        "round": 0.002
+      },
+      "subtract": {
+        "type": "transform",
+        "offset": [
+          -0.22,
+          0.0,
+          0.0
+        ],
+        "coord_offset": [
+          [
+            0,
+            1.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "child": {
+          "type": "extrude",
+          "half_height": 0.04,
+          "child": {
+            "type": "sphere",
+            "r": 0.044
+          }
+        }
+      }
+    },
+    "tripod": {
+      "type": "union",
+      "round": 0.002,
+      "children": [
+        {
+          "shape": {
+            "type": "sphere",
+            "r": 0.018
+          },
+          "offset": [
+            0,
+            0,
+            0.032
+          ]
+        },
+        {
+          "shape": {
+            "type": "polar_repeat",
+            "count": 3,
+            "child": {
+              "type": "transform",
+              "offset": [
+                0.034,
+                0,
+                0.016
+              ],
+              "quat": [
+                0.865323941623,
+                0.0,
+                0.501213004674,
+                0.0
+              ],
+              "child": {
+                "type": "capsule",
+                "r": 0.007,
+                "half_length": 0.036
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "bodies": [
+    {
+      "name": "magic_floor",
+      "motion": "static",
+      "shape": "hole_slab",
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mu": 0.6,
+      "modes": [
+        {
+          "type": "linear",
+          "terms": []
+        }
+      ],
+      "coords": [
+        {
+          "role": "driven",
+          "s0": 0.0,
+          "program": {
+            "v": 0.12
+          }
+        }
+      ]
+    },
+    {
+      "name": "catch_shelf",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.34,
+          0.12,
+          0.015
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        0.0,
+        0.0,
+        -0.18
+      ],
+      "mu": 0.7
+    },
+    {
+      "name": "catch_w0",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.01,
+          0.12,
+          0.05
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        -0.33,
+        0.0,
+        -0.13
+      ],
+      "mu": 0.7
+    },
+    {
+      "name": "catch_w1",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.01,
+          0.12,
+          0.05
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        0.33,
+        0.0,
+        -0.13
+      ],
+      "mu": 0.7
+    },
+    {
+      "name": "catch_w2",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.34,
+          0.01,
+          0.05
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        0.0,
+        -0.11,
+        -0.13
+      ],
+      "mu": 0.7
+    },
+    {
+      "name": "catch_w3",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.34,
+          0.01,
+          0.05
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        0.0,
+        0.11,
+        -0.13
+      ],
+      "mu": 0.7
+    },
+    {
+      "name": "victim_ball",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.024
+      },
+      "pos": [
+        -0.06,
+        0.0,
+        0.044
+      ],
+      "density": 1000.0,
+      "mu": 0.6
+    },
+    {
+      "name": "straddle_tripod",
+      "motion": "dynamic",
+      "shape": "tripod",
+      "pos": [
+        0.12,
+        0.0,
+        0.032
+      ],
+      "density": 1000.0,
+      "mu": 0.7
+    },
+    {
+      "name": "wave_floor",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.3,
+          0.09,
+          0.02
+        ],
+        "round": 0.003
+      },
+      "pos": [
+        0.0,
+        0.35,
+        0.0
+      ],
+      "mu": 0.6,
+      "modes": [
+        {
+          "type": "linear",
+          "terms": [
+            {
+              "c": [
+                0,
+                0,
+                1
+              ],
+              "trig": "sin",
+              "k": [
+                62.83185307179586,
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "type": "linear",
+          "terms": [
+            {
+              "c": [
+                0,
+                0,
+                1
+              ],
+              "trig": "cos",
+              "k": [
+                62.83185307179586,
+                0,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "coords": [
+        {
+          "role": "driven",
+          "s0": 0.006,
+          "program": {
+            "amp": 0.006,
+            "omega": 3.7699111843077517,
+            "phase": 1.5707963267948966
+          }
+        },
+        {
+          "role": "driven",
+          "s0": 0.0,
+          "program": {
+            "amp": 0.006,
+            "omega": 3.7699111843077517,
+            "phase": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "name": "surfer_ball",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.015
+      },
+      "pos": [
+        0.18,
+        0.35,
+        0.044
+      ],
+      "density": 1000.0,
+      "mu": 0.6
+    }
+  ],
+  "checks": [
+    {
+      "label": "victim ball falls through portable hole onto shelf",
+      "type": "value",
+      "body": "victim_ball",
+      "observable": "com.z",
+      "at": 4.0,
+      "target": -0.141,
+      "tol": 0.004
+    },
+    {
+      "label": "wide tripod straddles passing hole without falling",
+      "type": "value",
+      "body": "straddle_tripod",
+      "observable": "com.z",
+      "at": 4.0,
+      "min": 0.025
+    },
+    {
+      "label": "surfer ball carried at wave speed (-120 mm over 2..4 s)",
+      "type": "value",
+      "body": "surfer_ball",
+      "observable": "com.x",
+      "at": 4.0,
+      "delta_from": 2.0,
+      "target": -0.12,
+      "tol": 0.005
+    },
+    {
+      "label": "surfer ball has minimal transverse drift",
+      "type": "value",
+      "body": "surfer_ball",
+      "observable": "com.y",
+      "window": [
+        0.0,
+        4.0
+      ],
+      "reduce": "max",
+      "max": 0.353
+    },
+    {
+      "label": "active GPU step p50 <= 1.5 ms",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 1.5
+    }
+  ]
+}

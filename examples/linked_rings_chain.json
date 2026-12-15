@@ -1,0 +1,149 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "linked_rings_chain",
+ "title": "Seven interlocked rings hang from a swinging eye: one link is elastic, one has lobes that travel around it",
+ "source": "sdf-reimplementation-challenge/models/linked-rings.js (linkedRings)",
+ "notes": "No joints: every load is carried by ring-on-ring SDF contact. Link 2 (\"elastic\") has one free stretch coordinate with a Neo-Hookean material; link 4 (\"lobed\") is a time-dependent expr field (three lobes travelling at 0.8 rad/s). The weight gets a side kick at t = 1.35 s. Oracle: the Gauss linking number of the six adjacent pairs stays +-1 and of the 15 other pairs stays 0 (review/tools/ringtopo.py).",
+ "dt": 0.004166666666666667,
+ "duration": 6,
+ "output_hz": 60,
+ "gravity": [0, 0, -9.81],
+ "shapes": {
+  "ring": {
+   "type": "torus",
+   "R": 0.065,
+   "r": 0.011
+  },
+  "lobed": {
+   "type": "expr",
+   "bounds": [0.0785, 0.0785, 0.0135],
+   "lipschitz": 1.8,
+   "vars": {
+    "major": 0.065,
+    "tube": 0.011,
+    "ridge": 0.0025,
+    "wave": 0.8
+   },
+   "expr": "let rho = hypot(x, y); let den = max(rho, 0.5 * major); let c = (x * cos(wave * t) + y * sin(wave * t)) / den; return hypot(rho - major, z) - tube - ridge * c * (4.0 * c * c - 3.0)"
+  }
+ },
+ "bodies": [
+  {
+   "name": "eye",
+   "motion": "kinematic",
+   "shape": "ring",
+   "pos": [0, 0, 0.77],
+   "quat": [0.707106781, 0.707106781, 0, 0],
+   "mu": 0.25,
+   "program": {
+    "amp": [0.05, 0.025, 0],
+    "omega": 2.6,
+    "phase": -1.5707963267948966
+   }
+  },
+  {
+   "name": "brass",
+   "shape": "ring",
+   "pos": [0.014, 0, 0.672],
+   "quat": [0.5, 0.5, 0.5, 0.5],
+   "mass": 0.045,
+   "mu": 0.25,
+   "motion": "dynamic"
+  },
+  {
+   "name": "elastic",
+   "shape": "ring",
+   "pos": [0.028, 0, 0.574],
+   "quat": [0.707106781, 0.707106781, 0, 0],
+   "mass": 0.045,
+   "mu": 0.25,
+   "modes": [
+    {
+     "type": "exp_diag",
+     "g": [-0.5, 1, -0.5]
+    }
+   ],
+   "coords": [
+    {
+     "min": -0.28,
+     "max": 0.38
+    }
+   ],
+   "material": {
+    "E": 14000,
+    "nu": 0.32
+   },
+   "motion": "dynamic"
+  },
+  {
+   "name": "steel",
+   "shape": "ring",
+   "pos": [0.042, 0, 0.476],
+   "quat": [0.5, 0.5, 0.5, 0.5],
+   "mass": 0.045,
+   "mu": 0.25,
+   "motion": "dynamic"
+  },
+  {
+   "name": "lobed",
+   "shape": "lobed",
+   "pos": [0.056, 0, 0.378],
+   "quat": [0.707106781, 0.707106781, 0, 0],
+   "mass": 0.045,
+   "mu": 0.25,
+   "motion": "dynamic"
+  },
+  {
+   "name": "copper",
+   "shape": "ring",
+   "pos": [0.07, 0, 0.28],
+   "quat": [0.5, 0.5, 0.5, 0.5],
+   "mass": 0.045,
+   "mu": 0.25,
+   "motion": "dynamic"
+  },
+  {
+   "name": "weight",
+   "shape": "ring",
+   "pos": [0.084, 0, 0.182],
+   "quat": [0.707106781, 0.707106781, 0, 0],
+   "mass": 0.14,
+   "mu": 0.25,
+   "motion": "dynamic"
+  }
+ ],
+ "forces": [
+  {
+   "body": "weight",
+   "point": [0.035, 0, 0],
+   "force": [0.35, 0.62, 0],
+   "t0": 1.35,
+   "t1": 1.55
+  }
+ ],
+ "checks": [
+  {
+   "label": "weight is still hanging from the chain",
+   "type": "value",
+   "body": "weight",
+   "observable": "pos.z",
+   "window": [
+    0,
+    6
+   ],
+   "reduce": "min",
+   "min": 0.05
+  },
+  {
+   "label": "elastic link stays invertible",
+   "type": "min_detF",
+   "min": 0.3
+  },
+  {
+   "label": "ring-on-ring overlap",
+   "type": "penetration",
+   "frames": "every:12",
+   "max": 0.0006
+  }
+ ]
+}

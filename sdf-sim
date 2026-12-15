@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+// Native WebGPU CLI Runner (`./sdf-sim INPUT.json OUTPUT_STEM`)
+// Runs 100% on GPU via Dawn WebGPU with island sleeping DISABLED by default.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { resolveShapeAssets } from './src/core/shape_assets.js';
+import { initWebGPU } from './src/gpu/device.js';
+import { ScenarioData } from './src/core/scenario.js';
+import { BinaryTrajectoryWriter } from './src/core/trajectory.js';
+import { GpuSdfEngine } from './src/gpu/engine.js';
+
+async function main() {
+  const args = process.argv.slice(2);
+  const positional = [];
+  let enableSleeping = false;
+
+  for (const arg of args) {
+    if (arg === '--enable-sleep') {
+      enableSleeping = true;
+    } else if (arg === '--help' || arg === '-h') {
+      console.log('Usage: ./sdf-sim INPUT.json OUTPUT_STEM');
+      process.exit(0);
+    } else {
+      positional.push(arg);
+    }
+  }
+
+  if (positional.length < 2) {
+    console.error('Usage: ./sdf-sim INPUT.json OUTPUT_STEM');
+    process.exit(1);
+  }
+
+  const [inputPath, outputStem] = positional;
+  const rawJson = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
+  await resolveShapeAssets(rawJson, (rel) => fs.promises.readFile(path.resolve(path.dirname(inputPath), rel)));
+  const scenario = new ScenarioData(rawJson, inputPath);
+
+  // Dawn rounds each timestamp to a 65.536 us tick by default. Use the native
+  // resolution for the CLI so short GPU passes can be measured individually.
+  const gpu = await initWebGPU({ dawnFlags: ['disable-dawn-features=timestamp_quantization'] });
+  const engine = await GpuSdfEngine.create(gpu.device, scenario, {
+    deviceName: gpu.deviceName,
+    hasTimestampQuery: gpu.hasTimestampQuery,
+    enableSleeping,
+    batchOutputFrames: true,
+  });
+
+  const writer = new BinaryTrajectoryWriter(scenario, outputStem);
+
+  try {
+    const writeFrame = (poses, vels) => writer.writeFrameFromGpuState(poses, vels);
+    // Slot 0 begins with t=0. The first step batch checks capacity after one frame as usual.
+    let slot = 0, count = 1;
+    engine.enqueueReadState(slot);
+    for (let next = 1; next < scenario.nFrames;) {
+      const frames = next === 1 ? 1 : Math.min(engine.framesPerRead, scenario.nFrames - next);
+      await engine.stepBatch(frames * scenario.stepsPerFrame, 1 - slot);
+      await engine.visitOutputFrames(slot, count, writeFrame);
+      slot = 1 - slot;
+      count = frames;
+      next += frames;
+    }
+    await engine.visitOutputFrames(slot, count, writeFrame);
+
+    const stats = await engine.computeStats();
+    writer.finish(stats);
+    console.log(
+      `  [${scenario.id}] frames=${scenario.nFrames} bodies=${scenario.numBodies} (dyn=${scenario.numDynamic}) ` +
+        `gpu="${stats.gpu_device}" step_p50=${stats.step_ms_nosleep_p50.toFixed(3)} ms (p95=${stats.step_ms_p95.toFixed(3)} ms)`
+    );
+  } finally {
+    engine.destroy();
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

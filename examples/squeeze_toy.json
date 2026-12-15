@@ -1,0 +1,720 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "squeeze_toy",
+ "title": "Squeeze toy: jaws pinch the belly, eyes and ears slide out on stalks and knock marbles and bells",
+ "source": "examples/tools/make_parametric_toys.py",
+ "notes": "One body, three coordinates. s0 is a volume-preserving squash along the jaw axis (material mode). s1 and s2 are shape coordinates: they slide the eye and ear SDF features out of the head (transform.coord_offset on empty linear modes). Unilateral coord_couplings make the eyes follow the squash and the ears follow it past a threshold.",
+ "dt": 0.002777777777777778,
+ "duration": 4.0,
+ "output_hz": 60,
+ "gravity": [
+  0.0,
+  0.0,
+  -9.81
+ ],
+ "shapes": {
+  "squeeze_toy": {
+   "type": "union",
+   "children": [
+    {
+     "type": "smooth_union",
+     "k": 0.018,
+     "children": [
+      {
+       "shape": {
+        "type": "sphere",
+        "r": 0.05
+       }
+      },
+      {
+       "shape": {
+        "type": "sphere",
+        "r": 0.036
+       },
+       "offset": [
+        0.0,
+        0.0,
+        0.066
+       ]
+      },
+      {
+       "shape": {
+        "type": "box",
+        "half": [
+         0.034,
+         0.034,
+         0.008
+        ],
+        "round": 0.007
+       },
+       "offset": [
+        0.0,
+        0.0,
+        -0.044
+       ]
+      }
+     ]
+    },
+    {
+     "type": "transform",
+     "offset": [
+      0.016357,
+      -0.007978,
+      0.07146
+     ],
+     "quat": [
+      0.802292928289,
+      0.261677120832,
+      0.536517606095,
+      0.0
+     ],
+     "coord_offset": [
+      [
+       1,
+       0.043044,
+       -0.020994,
+       0.014367
+      ]
+     ],
+     "child": {
+      "type": "union",
+      "children": [
+       {
+        "shape": {
+         "type": "sphere",
+         "r": 0.0115
+        }
+       },
+       {
+        "shape": {
+         "type": "capsule",
+         "r": 0.005,
+         "half_length": 0.03
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.03
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "type": "transform",
+     "offset": [
+      0.016357,
+      0.007978,
+      0.07146
+     ],
+     "quat": [
+      0.802292928289,
+      -0.261677120832,
+      0.536517606095,
+      0.0
+     ],
+     "coord_offset": [
+      [
+       1,
+       0.043044,
+       0.020994,
+       0.014367
+      ]
+     ],
+     "child": {
+      "type": "union",
+      "children": [
+       {
+        "shape": {
+         "type": "sphere",
+         "r": 0.0115
+        }
+       },
+       {
+        "shape": {
+         "type": "capsule",
+         "r": 0.005,
+         "half_length": 0.03
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.03
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "type": "transform",
+     "offset": [
+      -0.002707,
+      -0.015338,
+      0.075023
+     ],
+     "quat": [
+      0.866387530819,
+      0.491773583868,
+      -0.086783573624,
+      0.0
+     ],
+     "coord_offset": [
+      [
+       2,
+       -0.007519,
+       -0.042607,
+       0.025063
+      ]
+     ],
+     "child": {
+      "type": "union",
+      "children": [
+       {
+        "shape": {
+         "type": "sphere",
+         "r": 0.0125
+        }
+       },
+       {
+        "shape": {
+         "type": "capsule",
+         "r": 0.005,
+         "half_length": 0.03
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.03
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "type": "transform",
+     "offset": [
+      -0.002707,
+      0.015338,
+      0.075023
+     ],
+     "quat": [
+      0.866387530819,
+      -0.491773583868,
+      -0.086783573624,
+      0.0
+     ],
+     "coord_offset": [
+      [
+       2,
+       -0.007519,
+       0.042607,
+       0.025063
+      ]
+     ],
+     "child": {
+      "type": "union",
+      "children": [
+       {
+        "shape": {
+         "type": "sphere",
+         "r": 0.0125
+        }
+       },
+       {
+        "shape": {
+         "type": "capsule",
+         "r": 0.005,
+         "half_length": 0.03
+        },
+        "offset": [
+         0.0,
+         0.0,
+         -0.03
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "bodies": [
+  {
+   "name": "floor",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.17,
+     0.15,
+     0.02
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    0.03,
+    0.0,
+    -0.02
+   ],
+   "mu": 0.7
+  },
+  {
+   "name": "toy",
+   "motion": "dynamic",
+   "shape": "squeeze_toy",
+   "pos": [
+    0.0,
+    0.0,
+    0.0556
+   ],
+   "density": 900.0,
+   "mu": 0.6,
+   "modes": [
+    {
+     "type": "exp_diag",
+     "g": [
+      0.5,
+      -1.0,
+      0.5
+     ]
+    },
+    {
+     "type": "linear",
+     "terms": []
+    },
+    {
+     "type": "linear",
+     "terms": []
+    }
+   ],
+   "coords": [
+    {
+     "min": -0.36,
+     "max": 0.36,
+     "spring": {
+      "k": 0.0,
+      "d": 0.6,
+      "rest": 0.0
+     }
+    },
+    {
+     "min": 0.0,
+     "max": 1.0,
+     "spring": {
+      "k": 0.6,
+      "d": 0.05,
+      "rest": 0.0
+     }
+    },
+    {
+     "min": 0.0,
+     "max": 1.0,
+     "spring": {
+      "k": 0.6,
+      "d": 0.05,
+      "rest": 0.0
+     }
+    }
+   ],
+   "material": {
+    "E": 4500.0,
+    "nu": 0.35
+   }
+  },
+  {
+   "name": "jaw_left",
+   "motion": "kinematic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.03,
+     0.009,
+     0.02
+    ],
+    "round": 0.006
+   },
+   "pos": [
+    0.0,
+    -0.062,
+    0.0576
+   ],
+   "mu": 0.6,
+   "kinematic": {
+    "osc_pos": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "amp": 0.016,
+     "omega": 3.141592653589793,
+     "phase": 0.0
+    }
+   }
+  },
+  {
+   "name": "jaw_right",
+   "motion": "kinematic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.03,
+     0.009,
+     0.02
+    ],
+    "round": 0.006
+   },
+   "pos": [
+    0.0,
+    0.062,
+    0.0576
+   ],
+   "mu": 0.6,
+   "kinematic": {
+    "osc_pos": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "amp": -0.016,
+     "omega": 3.141592653589793,
+     "phase": 0.0
+    }
+   }
+  },
+  {
+   "name": "pedestal_l",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.004,
+     0.004,
+     0.071809
+    ]
+   },
+   "pos": [
+    0.061341,
+    -0.024558,
+    0.071809
+   ],
+   "mu": 0.5
+  },
+  {
+   "name": "marble_l",
+   "motion": "dynamic",
+   "shape": {
+    "type": "sphere",
+    "r": 0.016
+   },
+   "pos": [
+    0.061341,
+    -0.024558,
+    0.159718
+   ],
+   "density": 400.0,
+   "mu": 0.4
+  },
+  {
+   "name": "bell_l",
+   "motion": "dynamic",
+   "shape": {
+    "type": "sphere",
+    "r": 0.009
+   },
+   "pos": [
+    -0.007957,
+    -0.037278,
+    0.165666
+   ],
+   "mass": 0.006,
+   "mu": 0.3
+  },
+  {
+   "name": "pedestal_r",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.004,
+     0.004,
+     0.071809
+    ]
+   },
+   "pos": [
+    0.061341,
+    0.024558,
+    0.071809
+   ],
+   "mu": 0.5
+  },
+  {
+   "name": "marble_r",
+   "motion": "dynamic",
+   "shape": {
+    "type": "sphere",
+    "r": 0.016
+   },
+   "pos": [
+    0.061341,
+    0.024558,
+    0.159718
+   ],
+   "density": 400.0,
+   "mu": 0.4
+  },
+  {
+   "name": "bell_r",
+   "motion": "dynamic",
+   "shape": {
+    "type": "sphere",
+    "r": 0.009
+   },
+   "pos": [
+    -0.007957,
+    0.037278,
+    0.165666
+   ],
+   "mass": 0.006,
+   "mu": 0.3
+  }
+ ],
+ "joints": [
+  {
+   "type": "coord_coupling",
+   "unilateral": true,
+   "bias": 0.0,
+   "terms": [
+    {
+     "body": "toy",
+     "coord": 1,
+     "weight": 1.0
+    },
+    {
+     "body": "toy",
+     "coord": 0,
+     "weight": -2.631579
+    }
+   ]
+  },
+  {
+   "type": "coord_coupling",
+   "unilateral": true,
+   "bias": 0.3125,
+   "terms": [
+    {
+     "body": "toy",
+     "coord": 2,
+     "weight": 1.0
+    },
+    {
+     "body": "toy",
+     "coord": 0,
+     "weight": -3.125
+    }
+   ]
+  },
+  {
+   "type": "hinge",
+   "a": null,
+   "pa": [
+    -0.007957,
+    -0.037278,
+    0.205666
+   ],
+   "b": "bell_l",
+   "pb": [
+    0.0,
+    0.0,
+    0.04
+   ],
+   "axis_a": [
+    1,
+    0,
+    0
+   ],
+   "axis_b": [
+    1,
+    0,
+    0
+   ],
+   "spring": {
+    "stiffness": 0.0,
+    "damping": 0.00015,
+    "rest": 0.0,
+    "ref_a": [
+     0,
+     0,
+     -1
+    ],
+    "ref_b": [
+     0,
+     0,
+     -1
+    ]
+   }
+  },
+  {
+   "type": "hinge",
+   "a": null,
+   "pa": [
+    -0.007957,
+    0.037278,
+    0.205666
+   ],
+   "b": "bell_r",
+   "pb": [
+    0.0,
+    0.0,
+    0.04
+   ],
+   "axis_a": [
+    1,
+    0,
+    0
+   ],
+   "axis_b": [
+    1,
+    0,
+    0
+   ],
+   "spring": {
+    "stiffness": 0.0,
+    "damping": 0.00015,
+    "rest": 0.0,
+    "ref_a": [
+     0,
+     0,
+     -1
+    ],
+    "ref_b": [
+     0,
+     0,
+     -1
+    ]
+   }
+  }
+ ],
+ "checks": [
+  {
+   "label": "jaws pinch the belly (squash coordinate >= 0.25)",
+   "type": "value",
+   "body": "toy",
+   "observable": "s.0",
+   "window": [
+    0.2,
+    4.0
+   ],
+   "reduce": "max",
+   "min": 0.25
+  },
+  {
+   "label": "eyes slide out past 70 % of their travel",
+   "type": "value",
+   "body": "toy",
+   "observable": "s.1",
+   "window": [
+    0.2,
+    4.0
+   ],
+   "reduce": "max",
+   "min": 0.7
+  },
+  {
+   "label": "ears slide out past 50 % of their travel",
+   "type": "value",
+   "body": "toy",
+   "observable": "s.2",
+   "window": [
+    0.2,
+    4.0
+   ],
+   "reduce": "max",
+   "min": 0.5
+  },
+  {
+   "label": "eyes and ears are back in when the jaws open (t = 1.5 s)",
+   "type": "value",
+   "body": "toy",
+   "observable": "s.1",
+   "at": 1.5,
+   "max": 0.12
+  },
+  {
+   "label": "left eye knocks its marble off the pedestal",
+   "type": "value",
+   "body": "marble_l",
+   "observable": "com.z",
+   "at": 4.0,
+   "max": 0.03
+  },
+  {
+   "label": "right eye knocks its marble off the pedestal",
+   "type": "value",
+   "body": "marble_r",
+   "observable": "com.z",
+   "at": 4.0,
+   "max": 0.03
+  },
+  {
+   "label": "left ear swings its bell >= 10 deg",
+   "type": "value",
+   "body": "bell_l",
+   "observable": "rot_from_initial",
+   "window": [
+    0.2,
+    4.0
+   ],
+   "reduce": "max",
+   "min": 0.175
+  },
+  {
+   "label": "right ear swings its bell >= 10 deg",
+   "type": "value",
+   "body": "bell_r",
+   "observable": "rot_from_initial",
+   "window": [
+    0.2,
+    4.0
+   ],
+   "reduce": "max",
+   "min": 0.175
+  },
+  {
+   "label": "marbles and bells are not touched before the jaws close (t = 0.1 s)",
+   "type": "value",
+   "body": "marble_l",
+   "observable": "speed",
+   "window": [
+    0.0,
+    0.1
+   ],
+   "reduce": "max",
+   "max": 0.01
+  },
+  {
+   "label": "toy stays between the jaws",
+   "type": "value",
+   "body": "toy",
+   "observable": "com.x",
+   "window": [
+    0.0,
+    4.0
+   ],
+   "reduce": "maxabs",
+   "max": 0.02
+  },
+  {
+   "label": "material map stays invertible (det F >= 0.3)",
+   "type": "min_detF",
+   "min": 0.3
+  },
+  {
+   "label": "deepest overlap",
+   "type": "penetration",
+   "frames": "every:3",
+   "max": 0.0015
+  }
+ ]
+}

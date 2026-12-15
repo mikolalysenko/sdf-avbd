@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A contact solver · Signed Distance Physics</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="principles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">Signed Distance Physics · principles</a>
+  <nav>
+    <a href="contact.html">1 · Two fields in contact</a>
+    <a class="here" href="solver.html">2 · A contact solver</a>
+    <a href="moving.html">3 · A field that moves</a>
+    <a href="../demo/index.html">3D demo</a>
+    <a href="../index.html">Overview</a>
+  </nav>
+</header>
+
+<h1>A contact solver</h1>
+<p class="lead">Page 1 ends with a handful of <b>rows</b>: a point, a direction and a gap. This page turns rows into
+motion. Each body in turn is moved to the one pose that suits its own momentum and its own rows best, and each row
+<b>remembers the force</b> it ended up carrying. Drag anything.</p>
+<span class="scope">2D · CPU · a teaching reduction of the 3D GPU engine</span>
+
+<div class="stage">
+  <div class="canvas-wrap">
+    <canvas id="view"></canvas>
+    <div class="hud" id="hud"></div>
+    <div class="hint">drag a body</div>
+  </div>
+  <aside class="panel">
+    <h3>Scene</h3>
+    <label class="pick">scene <select id="scene"></select></label>
+    <label class="row" data-scene="stack">boxes <input type="range" id="height" min="2" max="10" step="1" value="5"><output for="height"></output></label>
+    <label class="row" data-scene="stack" title="density of the top box, as a multiple of the others'">top box weighs <input type="range" id="ratio" min="0" max="6" step="1" value="0"><output for="ratio"></output></label>
+    <label class="row" data-scene="slope">ramp angle <input type="range" id="angle" min="8" max="28" step="1" value="20"><output for="angle"></output></label>
+    <label class="row" data-scene="pile">rows of shapes <input type="range" id="rows" min="1" max="4" step="1" value="3"><output for="rows"></output></label>
+    <div class="buttons">
+      <button id="play">pause</button>
+      <button id="one" title="advance one step of 1/240 s">step</button>
+      <button id="reset">reset</button>
+    </div>
+    <h3>Solver</h3>
+    <label class="row" title="block solves of every body, each followed by an update of the rows' forces">sweeps per step <input type="range" id="iterations" min="1" max="40" step="1" value="20"><output for="iterations"></output></label>
+    <label class="check"><input type="checkbox" id="warmStart" checked><span>rows remember their force<small>a row starts the step with the force it ended the last one with</small></span></label>
+    <label class="check"><input type="checkbox" id="post" checked><span>correction sweeps<small>old overlap is pushed out after the velocities are taken</small></span></label>
+    <h3>Show</h3>
+    <label class="check"><input type="checkbox" id="forces" checked><span>forces<small>green: holding · orange: sliding · grey: not pushing</small></span></label>
+    <label class="check"><input type="checkbox" id="anchors"><span>friction anchors<small>the two material points a holding row keeps together</small></span></label>
+    <h3>This step</h3>
+    <dl class="read">
+      <dt>rows pushing / rows</dt><dd id="r-rows"></dd>
+      <dt>pairs searched / carried</dt><dd id="r-pairs"></dd>
+      <dt>deepest overlap</dt><dd id="r-gap"></dd>
+      <dt>fastest body</dt><dd id="r-speed"></dd>
+    </dl>
+    <canvas class="chart" id="chart" height="84"></canvas>
+    <p class="cap">How much the largest row force still changed in each sweep of the last step, as a share of that
+    force (log scale, from 1 down to 10<sup>-12</sup>). Bars that fall away to the right: the step converged.</p>
+  </aside>
+</div>
+
+<section class="notes">
+  <h2>One step, in order</h2>
+  <ol>
+    <li><b>Predict.</b> Every body is given the pose it would reach with no contact: its velocity plus gravity, for
+      one step.</li>
+    <li><b>Rows.</b> The search of page 1 runs on every pair whose boxes overlap, and each witness becomes a row: the
+      two material points, the direction between them, the gap, and a stiffness.</li>
+    <li><b>One body at a time.</b> With every other body held still, the body's best pose is the minimum of a small
+      function of its three numbers (x, y, angle): how far it is from its predicted pose, weighted by its mass, plus
+      what each of its rows costs. A row costs nothing while the two surfaces are apart and grows like a spring once
+      they would overlap, so the function is a quadratic in pieces and its minimum is a 3 × 3 solve, repeated if the
+      set of pushing rows changes. That is one <b>block solve</b>; doing it for every body is a sweep.</li>
+    <li><b>Rows update their force.</b> After each sweep every row adds what is left of its violation, times its
+      stiffness, to the force it carries (its multiplier). A soft spring alone would let a heavy stack sink; with
+      the multiplier the spring only has to supply the <em>change</em>, and at rest the row carries the whole load
+      with no overlap at all. Friction is a second spring along the surface between two anchor points, with its force
+      kept inside the cone <code>|f| ≤ μ · normal force</code>.</li>
+    <li><b>Velocity is what happened.</b> The new velocity is the change of pose divided by the step.</li>
+    <li><b>Correction.</b> Overlap that was already there when the step began is not pushed out in the main solve,
+      because that push would become velocity and the body would bounce. It is removed in a few extra sweeps after the
+      velocities have been taken.</li>
+  </ol>
+  <h2>Things to try</h2>
+  <p class="try"><b>Stack · forget the forces.</b> Untick “rows remember their force”. Every step now starts from
+    zero and 20 sweeps do not get all the way: the five boxes keep creeping at about 2 mm/s instead of standing
+    still, and the chart's bars no longer fall away. Tick it again and the stack stops.</p>
+  <p class="try"><b>Stack · fewer sweeps.</b> With 4 sweeps the same stack trembles at 10 to 30 mm/s and overlaps by a
+    quarter of a millimetre. Twenty sweeps hold a stack of eight; a stack of ten trembles at 20 mm/s with 20 sweeps and
+    stands still with 30.</p>
+  <p class="try"><b>Stack · a heavy box on top.</b> Three boxes with the top one 100 times denser do not come to rest
+    with 20 sweeps and do with 40: information travels one contact per block solve, and a light box under a heavy one
+    has to hear about the load many times before its rows carry it.</p>
+  <p class="try"><b>Slope.</b> The two boxes have friction 0.8 and 0.2 against the ramp. At 20° the first holds and
+    the second slides with the acceleration <code>g (sin θ − μ cos θ)</code>; the disc rolls at
+    <code>⅔ g sin θ</code>. At 11° and below (tan θ ≤ 0.2) both boxes hold; at 12° the second one is off, at the
+    120 mm/s after one second that the formula gives. Show the friction anchors: a holding row keeps
+    its two anchors together, a sliding one lets them follow the contact.</p>
+  <p class="try"><b>Pile, ring on a peg.</b> Nothing in the solver changes for a gear, a peanut, a bracket or the
+    inside of a ring: it only ever sees rows.</p>
+  <h2>What the engine does beyond this page</h2>
+  <p>The same step in 3D, with a 6 × 6 block per rigid body and more unknowns for a body that deforms, and with all
+    bodies that share no row solved at the same time on the GPU (the bodies are coloured so that neighbours differ).
+    Here bodies are simply taken in order.</p>
+</section>
+
+<footer>The code on this page is <a href="sdf2d.js">sdf2d.js</a> (<code>stepWorld</code>, <code>solveBody</code>,
+<code>dualUpdate</code>) and <a href="scenes2d.js">scenes2d.js</a>; the numbers quoted above are asserted by
+<code>test/principles2d.test.js</code> or were measured with the page's own code.</footer>
+
+<script type="module">
+import * as S from './sdf2d.js';
+import * as SC from './scenes2d.js';
+import * as V from './view2d.js';
+
+const $ = (id) => document.getElementById(id);
+const RATIOS = [1, 2, 5, 10, 20, 50, 100];
+const scene = V.choice('scene', Object.keys(SC.SOLVER_SCENES), () => build());
+const count = V.slider('height', () => build());
+const ratio = V.slider('ratio', () => build(), (v) => `× ${RATIOS[v]}`);
+const angle = V.slider('angle', () => build(), (v) => `${v}°`);
+const rows = V.slider('rows', () => build());
+const sweeps = V.slider('iterations', (v) => { sc.world.opts.iterations = v; });
+const warm = V.toggle('warmStart', (on) => { sc.world.opts.warmStart = on; });
+const post = V.toggle('post', (on) => { sc.world.opts.postSweeps = on ? 2 : 0; });
+const forces = V.toggle('forces', () => {}), anchors = V.toggle('anchors', () => {});
+
+let sc, moving = [], forceScale = 0.05, paused = false, residual = [];
+const view = V.makeView($('view'), [-1.3, -0.12, 1.3, 1.5]);
+
+function build() {
+  const name = scene.value;
+  const opts = { iterations: sweeps.value, warmStart: warm.on, postSweeps: post.on ? 2 : 0 };
+  if (name === 'stack') Object.assign(opts, { n: count.value, ratio: RATIOS[ratio.value] });
+  if (name === 'slope') opts.angle = angle.value * Math.PI / 180;
+  if (name === 'pile') opts.rows = rows.value;
+  sc = SC.SOLVER_SCENES[name](opts);
+  view.setBounds(sc.view);
+  for (const el of document.querySelectorAll('[data-scene]')) el.style.display = el.dataset.scene === name ? '' : 'none';
+  moving = sc.world.bodies.filter((b) => !b.fixed);
+  // an arrow of 0.15 m for a row that carries a quarter of everything's weight
+  forceScale = 0.6 / (9.81 * moving.reduce((m, b) => m + b.mass, 0));
+  residual = [];
+  // the chart: after every sweep, how much the largest row force changed in it
+  let prev = null;
+  sc.world.onSweep = (it) => {
+    const lam = sc.world.rows.map((r) => r.lam);
+    if (it === 0) residual = [];
+    else if (prev && prev.length === lam.length) {
+      let top = 1e-12, change = 0;
+      for (let i = 0; i < lam.length; i++) { top = Math.max(top, Math.abs(lam[i])); change = Math.max(change, Math.abs(lam[i] - prev[i])); }
+      residual.push(change / top);
+    }
+    prev = lam;
+  };
+  // for a script that drives the page: the held body (or the last one held), and how the scene is doing
+  let last = moving[moving.length - 1];
+  window.sim = { t: 0, steps: 0, deepest: 0, watch: () => {
+    if (sc.world.grab) last = sc.world.grab.body;
+    return { scene: name, x: last.x, y: last.y, grabbed: !!sc.world.grab, deepest: window.sim.deepest, speed: fastest(), rows: sc.world.stats.rows, active: sc.world.stats.active, residual: residual.slice() };
+  } };
+}
+
+const fastest = () => moving.reduce((v, b) => Math.max(v, Math.hypot(b.vx, b.vy)), 0);
+
+function step() {
+  S.stepWorld(sc.world);
+  window.sim.t = sc.world.t; window.sim.steps = sc.world.step; window.sim.deepest = Math.min(window.sim.deepest, sc.world.stats.minGap);
+}
+
+function drawChart() {
+  const c = $('chart'), dpr = Math.min(window.devicePixelRatio || 1, 2), r = c.getBoundingClientRect();
+  const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, w, h);
+  g.strokeStyle = V.INK.line; g.lineWidth = dpr;
+  for (const e of [0, -4, -8, -12]) { const y = Math.round(h * -e / 12) + 0.5 * dpr; g.beginPath(); g.moveTo(0, Math.min(y, h - 0.5 * dpr)); g.lineTo(w, Math.min(y, h - 0.5 * dpr)); g.stroke(); }
+  const n = Math.max(sweeps.value - 1, 1), bw = w / n;
+  for (let i = 0; i < residual.length; i++) {
+    const e = Math.max(-12, Math.min(0, Math.log10(Math.max(residual[i], 1e-12)))), top = h * -e / 12;
+    g.fillStyle = e > -3 ? V.INK.warn : V.INK.good;
+    g.fillRect(i * bw + dpr, top, Math.max(bw - 2 * dpr, dpr), h - top);
+  }
+}
+
+function draw() {
+  const world = sc.world, st = world.stats;
+  view.begin();
+  for (const b of world.bodies) V.drawBody(view, b, b.fixed ? { fill: V.colorOf(b), mark: false } : {});
+  if (forces.on) V.drawRows(view, world, { forceScale, anchors: anchors.on });
+  V.drawGrab(view, world);
+  const v = fastest(), resting = st.rows > 0 && v < 1e-4;
+  $('r-rows').textContent = `${st.active} / ${st.rows}`;
+  $('r-pairs').textContent = `${st.searched} / ${st.carried}`;
+  $('r-gap').textContent = V.fmt.mm(-st.minGap);
+  $('r-speed').textContent = v < 1e-4 ? 'at rest' : `${(v * 1e3).toFixed(v < 0.01 ? 1 : 0)} mm/s`;
+  $('r-speed').className = resting ? 'good' : '';
+  $('hud').innerHTML = `<span>t <b>${world.t.toFixed(2)} s</b></span><span>rows <b>${st.active}</b></span><span>${resting ? '<b>at rest</b>' : `fastest <b>${(v * 1e3).toFixed(0)} mm/s</b>`}</span>`;
+  drawChart();
+}
+
+V.grabWithPointer(view, () => sc.world);
+$('play').addEventListener('click', () => { paused = !paused; $('play').textContent = paused ? 'play' : 'pause'; });
+$('one').addEventListener('click', () => { if (!paused) $('play').click(); step(); });
+$('reset').addEventListener('click', build);
+
+build();
+if (V.query.has('still')) {
+  for (let i = 0, n = Math.round(V.num('run', 2) / sc.world.h); i < n; i++) step();
+  draw();
+  window.ready = true;
+} else {
+  V.loop({ h: sc.world.h, step, draw, paused: () => paused });
+}
+</script>
+</body>
+</html>

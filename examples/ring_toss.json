@@ -1,0 +1,143 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "ring_toss",
+ "title": "Three tilted rings dropped over a peg stack up around it",
+ "source": "sdf-contact/mjbench/stack.py (ringtoss)",
+ "notes": "Torus R 45 mm, r 11 mm over a 12 mm capsule peg. All three rings must end around the peg, stacked, at rest.",
+ "dt": 0.0020833333333333333,
+ "duration": 2.5,
+ "output_hz": 120,
+ "gravity": [
+  0,
+  0,
+  -9.81
+ ],
+ "shapes": {
+  "ring": {
+   "type": "torus",
+   "R": 0.045,
+   "r": 0.011
+  }
+ },
+ "bodies": [
+  {
+   "name": "slab",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.305,
+     0.305,
+     0.025
+    ],
+    "round": 0.005
+   },
+   "pos": [
+    0,
+    0,
+    -0.025
+   ],
+   "mu": 0.6
+  },
+  {
+   "name": "peg",
+   "motion": "static",
+   "shape": {
+    "type": "capsule",
+    "r": 0.012,
+    "half_length": 0.07
+   },
+   "pos": [
+    0,
+    0,
+    0.082
+   ],
+   "mu": 0.6
+  },
+  {
+   "name": "ring_0",
+   "motion": "dynamic",
+   "shape": "ring",
+   "pos": [
+    0.008,
+    0,
+    0.22
+   ],
+   "quat": [
+    0.9847265389049334,
+    0.17410813759359595,
+    0.0,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "ring_1",
+   "motion": "dynamic",
+   "shape": "ring",
+   "pos": [
+    -0.01,
+    0,
+    0.31
+   ],
+   "quat": [
+    0.9887710779360422,
+    0.0,
+    -0.14943813247359922,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "ring_2",
+   "motion": "dynamic",
+   "shape": "ring",
+   "pos": [
+    0.004,
+    0,
+    0.4
+   ],
+   "quat": [
+    0.9689124217106447,
+    0.19792316740361837,
+    0.14844237555271375,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  }
+ ],
+ "checks": [
+  {
+   "label": "all rings end around the peg",
+   "type": "contained",
+   "at": 2.5,
+   "box": [
+    [
+     -0.034,
+     -0.034,
+     0.005
+    ],
+    [
+     0.034,
+     0.034,
+     0.09
+    ]
+   ]
+  },
+  {
+   "label": "rings at rest",
+   "type": "rms_speed",
+   "at": 2.5,
+   "max": 0.005
+  },
+  {
+   "label": "ring overlap",
+   "type": "penetration",
+   "frames": "every:12",
+   "max": 0.0005
+  }
+ ]
+}

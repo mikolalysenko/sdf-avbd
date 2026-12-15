@@ -1,0 +1,221 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "03_gyroid_sorter",
+  "title": "Twisted Gyroid implicit labyrinth sorting small beads from large spheres",
+  "dt": 0.004166666666666667,
+  "duration": 3.0,
+  "output_hz": 60,
+  "gravity": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "shapes": {
+    "gyroid": {
+      "type": "expr",
+      "bounds": [
+        0.092,
+        0.092,
+        0.075
+      ],
+      "lipschitz": 1.35,
+      "vars": {
+        "k": 65.0,
+        "twist": 14.0,
+        "thresh": 0.42
+      },
+      "expr": "let ca = cos(twist * z); let sa = sin(twist * z); let u = x * ca - y * sa; let v = x * sa + y * ca; let g = sin(k*u)*cos(k*v) + sin(k*v)*cos(k*z) + sin(k*z)*cos(k*u); let wall = (thresh - g) / (1.85 * k); let box_xy = max(abs(x) - 0.088, abs(y) - 0.088); let rim = min(wall, -max(abs(x) - 0.078, abs(y) - 0.078)); return max(max(box_xy, abs(z) - 0.07), rim)"
+    }
+  },
+  "bodies": [
+    {
+      "name": "tray",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.11,
+          0.11,
+          0.015
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        0,
+        0,
+        -0.155
+      ],
+      "mu": 0.5
+    },
+    {
+      "name": "chimney_y0",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.108,
+          0.01,
+          0.16
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        0,
+        -0.0985,
+        0.005
+      ],
+      "mu": 0.2
+    },
+    {
+      "name": "chimney_y1",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.108,
+          0.01,
+          0.16
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        0,
+        0.0985,
+        0.005
+      ],
+      "mu": 0.2
+    },
+    {
+      "name": "chimney_x0",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.01,
+          0.108,
+          0.16
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        -0.0985,
+        0,
+        0.005
+      ],
+      "mu": 0.2
+    },
+    {
+      "name": "chimney_x1",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.01,
+          0.108,
+          0.16
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        0.0985,
+        0,
+        0.005
+      ],
+      "mu": 0.2
+    },
+    {
+      "name": "sorter",
+      "motion": "static",
+      "shape": "gyroid",
+      "pos": [
+        0,
+        0,
+        0.0
+      ],
+      "mu": 0.12
+    },
+    {
+      "name": "fine_0",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.007
+      },
+      "pos": [
+        -0.025,
+        0.015,
+        0.088
+      ],
+      "density": 2500.0,
+      "mu": 0.12
+    },
+    {
+      "name": "fine_1",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.007
+      },
+      "pos": [
+        0.045,
+        0.025,
+        0.088
+      ],
+      "density": 2500.0,
+      "mu": 0.12
+    },
+    {
+      "name": "coarse_0",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.023
+      },
+      "pos": [
+        0.0,
+        -0.025,
+        0.112
+      ],
+      "density": 1500.0,
+      "mu": 0.25
+    }
+  ],
+  "checks": [
+    {
+      "label": "fine_0 traverses Gyroid channels to lower tray",
+      "type": "value",
+      "body": "fine_0",
+      "observable": "com.z",
+      "at": 3.0,
+      "max": -0.09
+    },
+    {
+      "label": "fine_1 traverses Gyroid channels to lower tray",
+      "type": "value",
+      "body": "fine_1",
+      "observable": "com.z",
+      "at": 3.0,
+      "max": -0.09
+    },
+    {
+      "label": "coarse_0 caught above Gyroid throat",
+      "type": "value",
+      "body": "coarse_0",
+      "observable": "com.z",
+      "at": 3.0,
+      "min": 0.055
+    },
+    {
+      "label": "deepest Gyroid penetration",
+      "type": "penetration",
+      "frames": "every:6",
+      "max": 0.0004
+    },
+    {
+      "label": "active GPU step p50 <= 1.5 ms",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 1.5
+    }
+  ]
+}
