@@ -144,7 +144,7 @@ const failRow = (sc) => h('details', { class: 'failrow' },
     $('stages-sub').textContent = `Shares of the GPU time of a whole run, measured with timestamps around the engine's own passes on ${st.gpu}. Timing each stage by itself costs time too, most of all in the small scenes, so these are shares; the step times are in the table below.`;
     $('stages-legend').append(...GROUPS.map((g) => h('li', null, h('span', { class: 'sw', style: { background: g.color } }), g.name)));
     const box = $('stages');
-    box.append(h('div', { class: 'head' }, 'Scene · moving bodies'), h('div', { class: 'head' }, 'Share of the step'), h('div', { class: 'head', style: { textAlign: 'right' } }, 'Largest part'));
+    box.append(h('div', { class: 'head' }, 'Scene · moving bodies'), h('div', { class: 'head mid' }, 'Share of the step'), h('div', { class: 'head', style: { textAlign: 'right' } }, 'Largest part'));
     for (const sc of st.scenes) {
       const parts = GROUPS.map((g) => ({ ...g, ms: g.keys.reduce((a, k) => a + sc.ms[k], 0) }));
       const bar = h('div', { class: 'bar', tabindex: '0', role: 'img', 'aria-label': `${short(sc.id)}: ${parts.map((p) => `${p.name} ${share(p.ms, sc.total_ms)}`).join(', ')}` },

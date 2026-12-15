@@ -113,9 +113,17 @@ node scripts/stage_times.mjs SCENE.json ... > web/data/stages.json
 node scripts/build_site.mjs _site --media MEDIA_DIR
 ```
 
-Recordings are not kept on `main`. To see them locally, point the server at a directory of them:
-`MEDIA_DIR=path npm start`. The clips of the two largest benchmark scenes (13 and 14) were recorded with
-`--min-seconds 6`, a quarter of real time; `scripts/site_check.mjs` loads every page in headless Chrome.
+Recordings are not kept on `main`; without them the pages say so and everything else works. To see them locally,
+take them from the published branch, or record your own and point `MEDIA_DIR` at them:
+
+```sh
+git worktree add _site origin/gh-pages
+MEDIA_DIR=_site/media npm start
+```
+
+The clips of the two largest benchmark scenes (13 and 14) were recorded with `--min-seconds 6`, a quarter of real
+time. `node scripts/site_check.mjs BASE_URL IMG_DIR` loads every page in headless Chrome and fails on a missing file,
+a script error, a picture that does not load or a page wider than the screen; `WIDTH=390` runs it as a phone.
 
 ## About this repository
 

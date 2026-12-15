@@ -6,6 +6,10 @@
 //   npm start &                                              # or any static server on a built copy of the site
 //   node scripts/site_check.mjs http://127.0.0.1:8080 IMG_DIR
 //   node scripts/site_check.mjs https://mikolalysenko.github.io/sdf-avbd IMG_DIR
+//   WIDTH=390 node scripts/site_check.mjs http://127.0.0.1:8080 IMG_DIR      # as a phone sees it
+//
+// At every width a page must also fit: nothing may make it scroll sideways (the demo page, a full-window canvas,
+// is exempt).
 //
 // Needs Chrome (set CHROME to its binary if it is not in the macOS default place) with WebGPU for the demo page.
 // No npm packages.
@@ -65,12 +69,13 @@ const PAGES = [
 
 const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const port = Number(process.env.CHROME_DEBUG_PORT || 9393);
+const width = Number(process.env.WIDTH || 1280), height = width < 700 ? 844 : 900;
 const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdf-site-check-'));
 fs.mkdirSync(imgDir, { recursive: true });
 const failures = [];
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
 const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--enable-unsafe-webgpu', '--enable-features=WebGPU', '--use-angle=metal',
-  '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--window-size=1280,900', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+  '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', '--disable-extensions', `--window-size=${Math.max(width, 500)},${height}`, '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const done = (code) => { try { proc.kill('SIGTERM'); } catch {} setTimeout(() => { fs.rmSync(profileDir, { recursive: true, force: true }); process.exit(code); }, 500); };
 
@@ -98,7 +103,7 @@ try {
   const send = (method, params = {}) => new Promise((res, rej) => { const id = nextId++; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })); });
   const evaluate = async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result.value;
   await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
 
   for (const [name, page, wants] of PAGES) {
     logs = []; requests = 0;
@@ -111,8 +116,23 @@ try {
       check(ok === true, `${name}: ${what}`);
     }
     await sleep(400);
+    if (name !== 'demo') {
+      // walk down the page so pictures that load only when they come near the screen are asked for, then look at them
+      const tall = await evaluate('Math.ceil(document.documentElement.scrollHeight)');
+      for (let y = 0; y < tall; y += height) { await evaluate(`window.scrollTo(0, ${y})`); await sleep(60); }
+      await evaluate('window.scrollTo(0, 0)');
+      let broken = '?';
+      for (let k = 0; k < 80; k++) {
+        broken = await evaluate('(() => { const im = [...document.images].filter((i) => i.getClientRects().length); const wait = im.filter((i) => !i.complete).length; return wait ? "waiting" : im.filter((i) => i.naturalWidth === 0).map((i) => i.currentSrc.split("/").pop()).slice(0, 4).join(", "); })()');
+        if (broken !== 'waiting') break;
+        await sleep(125);
+      }
+      check(broken === '', `${name}: every picture loads${broken ? ' -- ' + broken : ''}`);
+      const wide = await evaluate('(() => { const w = document.documentElement.clientWidth; const over = [...document.querySelectorAll("body *")].filter((e) => !e.closest("dialog:not([open])") && e.getBoundingClientRect().right > w + 1 && getComputedStyle(e).position !== "fixed" && ![...(function* (n) { for (let p = n.parentElement; p; p = p.parentElement) yield p; })(e)].some((p) => /auto|scroll|hidden/.test(getComputedStyle(p).overflowX))); return over.slice(0, 4).map((e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (e.className && e.className.baseVal === undefined ? "." + String(e.className).trim().split(/\\s+/).join(".") : "") + " to " + Math.round(e.getBoundingClientRect().right)).join(", "); })()');
+      check(wide === '', `${name}: fits a ${width} px screen${wide ? ' -- sticking out: ' + wide : ''}`);
+    }
     const h = await evaluate('Math.ceil(document.documentElement.scrollHeight)');
-    const png = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: 1280, height: Math.min(h, 6000), scale: 1 } });
+    const png = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height: Math.min(h, width < 700 ? 9000 : 6000), scale: 1 } });
     fs.writeFileSync(path.join(imgDir, name + '.png'), Buffer.from(png.data, 'base64'));
     check(logs.length === 0, `${name}: ${requests} files, no errors${logs.length ? ' -- ' + [...new Set(logs)].join(' | ') : ''}`);
   }
