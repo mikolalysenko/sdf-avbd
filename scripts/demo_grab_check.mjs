@@ -17,7 +17,7 @@ if (!baseUrl || !imgDir) {
   console.error('usage: node scripts/demo_grab_check.mjs http://HOST:PORT IMG_DIR');
   process.exit(2);
 }
-const url = baseUrl.replace(/\/$/, '') + '/?scene=toy_box';
+const url = baseUrl.replace(/\/$/, '') + '/demo/?scene=toy_box';
 const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const port = Number(process.env.CHROME_DEBUG_PORT || 9377);
 const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdf-demo-check-'));

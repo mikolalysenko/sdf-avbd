@@ -32,7 +32,7 @@ function copy(from, to, keep = () => true) {
   const st = fs.statSync(from);
   if (st.isDirectory()) {
     for (const name of fs.readdirSync(from)) {
-      if (name === '.DS_Store') continue;
+      if (name.startsWith('.')) continue; // .DS_Store, and the ._ files a network share adds
       copy(path.join(from, name), path.join(to, name), keep);
     }
   } else if (keep(from)) {

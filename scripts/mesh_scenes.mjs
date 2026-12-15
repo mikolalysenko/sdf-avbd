@@ -166,7 +166,7 @@ export const DEMO_SET = ['trefoil_knot', 'cinquefoil_knot', 'urchin', 'gear', 's
 
 /**
  * Stack-and-shoot demo: a shallow stacked pile of DEMO_SET meshes plus launcher bodies named ammo_*, parked in one
- * layer on a static plate 50 m under the floor. The live demo (web/app.js) fires them from the camera
+ * layer on a static plate 50 m under the floor. The live demo (web/demo/app.js) fires them from the camera
  * (engine.setBodyStates) and reuses the oldest once all have flown. `ammo` is the least launcher count (rounded up to fill the lattice).
  */
 export function meshShootDemo(o) {

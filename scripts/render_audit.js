@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Shared-Kernel Offscreen WebGPU PNG Renderer (`scripts/render_audit.js`).
 // Renders exact instanced WGSL SDF raymarched frames using the identical `GpuSdfRenderer`
-// and `GpuSdfEngine` modules run by `./sdf-sim` and `web/app.js`.
+// and `GpuSdfEngine` modules run by `./sdf-sim` and `web/demo/app.js`.
 //
 // Usage:
 //   node scripts/render_audit.js scenarios/14_gyroid_stack_100k.json out_dir [--times 0,0.75,1.5] [--preset 0]

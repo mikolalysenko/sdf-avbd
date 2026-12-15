@@ -15,8 +15,8 @@ __pycache__/
 *.exe
 
 # Simulation outputs & scratch
-results/
-results_*/
+/results/
+/results_*/
 /tmp_*/
 *.tmp
 *.bin

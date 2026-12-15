@@ -145,7 +145,7 @@ try {
   };
   const load = async (scene) => {
     logs = [];
-    await send('Page.navigate', { url: baseUrl.replace(/\/$/, '') + '/?scene=' + scene });
+    await send('Page.navigate', { url: baseUrl.replace(/\/$/, '') + '/demo/?scene=' + scene });
     let ready = false;
     for (let k = 0; k < 480 && !ready; k++) { await sleep(250);    // the first page of a fresh profile compiles every pipeline: allow two minutes
       ready = await evalJs(`Boolean(window.sdfDemo && window.sdfDemo.engine && window.sdfDemo.engine.scenario && window.sdfDemo.engine.scenario.id === ${JSON.stringify(scene)})`).catch(() => false); }
