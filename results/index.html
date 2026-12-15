@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Results · Signed Distance Physics</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1420'/%3E%3Ccircle cx='13' cy='13.5' r='7.5' fill='none' stroke='%23338ced' stroke-width='3'/%3E%3Ccircle cx='20' cy='19.5' r='6' fill='none' stroke='%23e76624' stroke-width='3'/%3E%3C/svg%3E">
+<meta name="description" content="Every scene of the engine, simulated and checked: which checks pass, which fail, and how long a step takes.">
+<link rel="stylesheet" href="../site.css">
+<style>
+  .fails { display: grid; gap: 12px; }
+  .fails .card { padding: 14px 18px; }
+  .fails h3 { margin: 0 0 2px; font-size: 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+  .fails h3 a { color: var(--text); }
+  .fails .title { color: var(--dim); font-size: 13.5px; margin: 0 0 6px; }
+  .failrow { border-top: 1px solid var(--grid); }
+  .failrow summary { display: grid; grid-template-columns: 14px minmax(190px, 1fr) auto auto 3fr; gap: 4px 14px; align-items: baseline; padding: 9px 0; cursor: pointer; font-size: 14px; list-style: none; }
+  .failrow summary::-webkit-details-marker { display: none; }
+  .failrow summary::before { content: '▸'; color: var(--dim); }
+  .failrow[open] summary::before { content: '▾'; }
+  .failrow summary .nm { font-weight: 650; }
+  .failrow summary .why { color: var(--dim); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .failrow[open] summary .why { white-space: normal; }
+  .failrow > p, .failrow > ul { margin-left: 28px; }
+  .failrow summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 4px; }
+  @media (max-width: 760px) { .failrow summary { grid-template-columns: 14px 1fr auto; } .failrow summary .why, .failrow summary .small { grid-column: 2 / -1; } }
+  #scatter .pt { cursor: pointer; }
+  .stagebars { display: grid; grid-template-columns: minmax(150px, 0.9fr) minmax(160px, 3fr) auto; gap: 9px 14px; align-items: center; font-size: 14px; }
+  .stagebars .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stagebars .bar { display: flex; gap: 2px; height: 16px; }
+  .stagebars .bar > div { min-width: 2px; border-radius: 2px; }
+  .stagebars .bar > div:first-child { border-radius: 4px 2px 2px 4px; }
+  .stagebars .bar > div:last-child { border-radius: 2px 4px 4px 2px; }
+  .stagebars .bar:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  .stagebars .fig { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .stagebars .fig small { color: var(--dim); font-size: 12.5px; }
+  .stagebars .head { font-size: 12px; color: var(--dim); letter-spacing: 0.04em; text-transform: uppercase; }
+  tr.detail td { background: #11161d; padding: 10px 14px 14px; }
+  tr.detail .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 28px; }
+  tr.detail pre { font-size: 12.5px; margin: 6px 0 0; white-space: pre-wrap; }
+  tr.row { cursor: pointer; }
+  tr.row td:first-child::before { content: "▸"; color: var(--dim); display: inline-block; width: 1.1em; }
+  tr.row[aria-expanded="true"] td:first-child::before { content: "▾"; }
+  .runs { display: inline-flex; gap: 3px; vertical-align: middle; }
+  .runs i { width: 9px; height: 9px; border-radius: 2px; background: var(--good); }
+  .runs i.f { background: var(--critical); border-radius: 50%; }
+</style>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="../index.html">Signed Distance Physics</a>
+  <nav>
+    <a href="../demo/index.html">Live demo</a>
+    <a href="../method/index.html">How contact works</a>
+    <a href="index.html" aria-current="page">Results</a>
+    <a href="../scenes/index.html">Scenes</a>
+    <a href="../principles/index.html">2D principles</a>
+    <a href="https://github.com/mikolalysenko/sdf-avbd">Source</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+<section class="page-head">
+  <p class="kicker">Measured, not claimed</p>
+  <h1>Results</h1>
+  <p class="lead" id="lead">Loading the results…</p>
+</section>
+
+<section>
+  <div class="grid c4" id="tiles"></div>
+</section>
+
+<section>
+  <h2>The benchmark suite</h2>
+  <p class="prose">Fourteen scenes with fixed files and an independent checker (<code>verify.py</code>, which reads
+    only the trajectory the simulator writes). Each scene has physical checks, such as how deep two bodies may
+    overlap, where a body must end up, whether energy is created, and a limit on the time one step may take with
+    island sleeping switched off.</p>
+  <div class="card pad viz" style="margin-top:16px">
+    <h3>Step time against each scene's limit</h3>
+    <p class="sub" id="meter-sub"></p>
+    <div class="meters" id="meters"></div>
+  </div>
+</section>
+
+<section>
+  <h2>What fails</h2>
+  <p class="prose" id="fails-lead"></p>
+  <div class="fails" id="fails"></div>
+</section>
+
+<section>
+  <h2>Step time and scene size</h2>
+  <div class="card pad viz">
+    <h3>Median step time against the number of moving bodies</h3>
+    <p class="sub">All scenes, both axes logarithmic. One step is everything: broad phase, contact search, solve and integration. The values are in the table below.</p>
+    <ul class="legend" id="scatter-legend"></ul>
+    <div id="scatter"></div>
+  </div>
+</section>
+
+<section id="stages-section" hidden>
+  <h2>Where a step's time goes</h2>
+  <div class="card pad viz">
+    <h3>GPU time of one step, by stage</h3>
+    <p class="sub" id="stages-sub"></p>
+    <ul class="legend" id="stages-legend"></ul>
+    <div class="stagebars" id="stages"></div>
+    <details class="table-toggle"><summary>Table</summary><div class="tablewrap" id="stages-table"></div></details>
+  </div>
+</section>
+
+<section>
+  <h2 id="all">Every scene</h2>
+  <div class="filters" id="filters"></div>
+  <div class="card tablewrap">
+    <table class="data" id="table"></table>
+  </div>
+  <p class="small dim" style="margin-top:10px">Click a row for its checks as the verifier printed them. A square is a run in which every check passed; a round red mark is a run with a failing check.</p>
+</section>
+
+<section>
+  <h2>How these were made</h2>
+  <div class="prose">
+    <p id="env"></p>
+<pre><code>npm ci
+scripts/run_results.sh OUT_DIR 3                   # simulate and check every scene, three times
+node scripts/collect_results.mjs OUT_DIR > web/data/results.json
+npm test                                           # 146 tests</code></pre>
+    <p class="small dim">Two runs of the same scene are not identical bit for bit, and several scenes are chaotic
+      enough that the difference changes where bodies end up, so a check close to its limit can pass in one run
+      and fail in the next. That is why every scene was run more than once and every run is shown.</p>
+  </div>
+</section>
+</main>
+
+<footer class="site"><div class="wrap">
+  <span>Signed Distance Physics</span>
+  <a href="../index.html">Overview</a>
+  <a href="../method/index.html">How contact works</a>
+  <a href="https://github.com/mikolalysenko/sdf-avbd">Source on GitHub</a>
+</div></footer>
+
+<script type="module" src="results.js"></script>
+</body>
+</html>

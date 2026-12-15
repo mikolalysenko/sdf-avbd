@@ -1,0 +1,280 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "heavy_tip_torus_chain",
+ "title": "A 12-link torus chain released horizontally with a 50x heavier last link; no joints",
+ "source": "sdf-contact/mjbench/stress.py (heavychain)",
+ "notes": "Link 0 is fixed, link 11 weighs 2.53 kg against 0.05 kg for the others. The chain swings down and whips. The original passes this at 2 ms steps (12 of 12 seeds). Oracle: all 11 adjacent pairs stay linked (Gauss linking number, review/tools/example_oracles.py). RESEARCH_NOTES.md section 10 cites this scene.",
+ "dt": 0.0020833333333333333,
+ "duration": 3.0,
+ "output_hz": 120,
+ "gravity": [
+  0,
+  0,
+  -9.81
+ ],
+ "shapes": {
+  "link": {
+   "type": "torus",
+   "R": 0.04,
+   "r": 0.008
+  }
+ },
+ "bodies": [
+  {
+   "name": "link_00",
+   "motion": "static",
+   "shape": "link",
+   "pos": [
+    0.0,
+    0.0,
+    0.8
+   ],
+   "quat": [
+    0.7071067811865476,
+    0.7071067811865475,
+    0.0,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "link_01",
+   "motion": "dynamic",
+   "shape": "link",
+   "pos": [
+    0.06,
+    0.0,
+    0.8
+   ],
+   "quat": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "link_02",
+   "motion": "dynamic",
+   "shape": "link",
+   "pos": [
+    0.12,
+    0.0,
+    0.8
+   ],
+   "quat": [
+    0.7071067811865476,
+    0.7071067811865475,
+    0.0,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "link_03",
+   "motion": "dynamic",
+   "shape": "link",
+   "pos": [
+    0.18,
+    0.0,
+    0.8
+   ],
+   "quat": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "link_04",
+   "motion": "dynamic",
+   "shape": "link",
+   "pos": [
+    0.24,
+    0.0,
+    0.8
+   ],
+   "quat": [
+    0.7071067811865476,
+    0.7071067811865475,
+    0.0,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "link_05",
+   "motion": "dynamic",
+   "shape": "link",
+   "pos": [
+    0.3,
+    0.0,
+    0.8
+   ],
+   "quat": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "link_06",
+   "motion": "dynamic",
+   "shape": "link",
+   "pos": [
+    0.36,
+    0.0,
+    0.8
+   ],
+   "quat": [
+    0.7071067811865476,
+    0.7071067811865475,
+    0.0,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "link_07",
+   "motion": "dynamic",
+   "shape": "link",
+   "pos": [
+    0.42,
+    0.0,
+    0.8
+   ],
+   "quat": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "link_08",
+   "motion": "dynamic",
+   "shape": "link",
+   "pos": [
+    0.48,
+    0.0,
+    0.8
+   ],
+   "quat": [
+    0.7071067811865476,
+    0.7071067811865475,
+    0.0,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "link_09",
+   "motion": "dynamic",
+   "shape": "link",
+   "pos": [
+    0.54,
+    0.0,
+    0.8
+   ],
+   "quat": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "link_10",
+   "motion": "dynamic",
+   "shape": "link",
+   "pos": [
+    0.6,
+    0.0,
+    0.8
+   ],
+   "quat": [
+    0.7071067811865476,
+    0.7071067811865475,
+    0.0,
+    0.0
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "link_11",
+   "motion": "dynamic",
+   "shape": "link",
+   "pos": [
+    0.6599999999999999,
+    0.0,
+    0.8
+   ],
+   "quat": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "density": 50000.0,
+   "mu": 0.6
+  }
+ ],
+ "checks": [
+  {
+   "label": "heavy link is still hanging from the chain",
+   "type": "value",
+   "body": "link_11",
+   "observable": "pos.z",
+   "window": [
+    0.0,
+    3.0
+   ],
+   "reduce": "min",
+   "min": 0.1
+  },
+  {
+   "label": "heavy link stays within chain length of the anchor",
+   "type": "contained",
+   "bodies": [
+    "link_11"
+   ],
+   "at": 3.0,
+   "box": [
+    [
+     -0.75,
+     -0.75,
+     0.05
+    ],
+    [
+     0.75,
+     0.75,
+     1.55
+    ]
+   ]
+  },
+  {
+   "label": "ring overlap",
+   "type": "penetration",
+   "frames": "every:12",
+   "max": 0.0008
+  }
+ ]
+}

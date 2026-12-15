@@ -1,0 +1,137 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "04_vthread_nut_and_bolt",
+  "title": "Free 6-DOF hex nut spinning 7.6 turns down a sharp 45-deg V-thread bolt and seating on the head",
+  "dt": 0.0020833333333333333,
+  "duration": 3.5,
+  "output_hz": 120,
+  "gravity": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "shapes": {
+    "bolt": {
+      "type": "expr",
+      "bounds": [
+        0.095,
+        0.095,
+        0.125
+      ],
+      "lipschitz": 1.08,
+      "vars": {
+        "rb": 0.051,
+        "P": 0.016,
+        "s12": 0.7071067811865476
+      },
+      "expr": "let rho = hypot(x, y); let az = atan2(y, x); let u = z / P - az / (2.0 * pi); let tri = abs((u - floor(u)) - 0.5); let wax = clamp((rho - 0.025) / 0.015, 0.0, 1.0); let th = ((rho - rb) - wax * tri * P) * s12; let tip_chamfer = (z - 0.118 + (rho - rb)) * s12; let shaft = max(max(th, tip_chamfer), abs(z - 0.020) - 0.100); let hex_xy = max(abs(x), 0.5 * abs(x) + 0.86602540378 * abs(y)) - 0.082; let head = max(hex_xy, abs(z + 0.095) - 0.025); return min(shaft, head)"
+    },
+    "nut": {
+      "type": "expr",
+      "bounds": [
+        0.088,
+        0.088,
+        0.03
+      ],
+      "lipschitz": 1.08,
+      "vars": {
+        "rn": 0.0522,
+        "P": 0.016,
+        "s12": 0.7071067811865476,
+        "hn": 0.028
+      },
+      "expr": "let rho = hypot(x, y); let az = atan2(y, x); let u = z / P - az / (2.0 * pi); let tri = abs((u - floor(u)) - 0.5); let wax = clamp((rho - 0.025) / 0.015, 0.0, 1.0); let r_eff = rn + max(0.0, 0.004 - (z + hn)); let bore = ((r_eff - rho) + wax * tri * P) * s12; let hex_xy = max(abs(x), 0.5 * abs(x) + 0.86602540378 * abs(y)) - 0.074; return max(max(abs(z) - hn, hex_xy), bore)"
+    }
+  },
+  "bodies": [
+    {
+      "name": "bolt",
+      "motion": "static",
+      "shape": "bolt",
+      "pos": [
+        0.0,
+        0.0,
+        0.12
+      ],
+      "mu": 0.012
+    },
+    {
+      "name": "nut",
+      "motion": "dynamic",
+      "shape": "nut",
+      "pos": [
+        0.0,
+        0.0,
+        0.2
+      ],
+      "density": 2700.0,
+      "mu": 0.012
+    }
+  ],
+  "checks": [
+    {
+      "label": "V-thread screw lead tracking (185 mm to 95 mm, P = 16 mm)",
+      "type": "screw_lead",
+      "body": "nut",
+      "pitch": 0.016,
+      "z_enter": 0.185,
+      "z_exit": 0.095,
+      "max": 0.0015
+    },
+    {
+      "label": "nut stays coaxial (tilt <= 3 deg)",
+      "type": "value",
+      "body": "nut",
+      "observable": "tilt",
+      "window": [
+        0.0,
+        3.5
+      ],
+      "reduce": "max",
+      "max": 0.052
+    },
+    {
+      "label": "nut centered radially on shaft",
+      "type": "value",
+      "body": "nut",
+      "observable": "pos.x",
+      "window": [
+        0.0,
+        3.5
+      ],
+      "reduce": "maxabs",
+      "max": 0.002
+    },
+    {
+      "label": "nut seats on bolt head at z = 78 +- 2 mm",
+      "type": "value",
+      "body": "nut",
+      "observable": "pos.z",
+      "window": [
+        3.2,
+        3.5
+      ],
+      "reduce": "mean",
+      "target": 0.078,
+      "tol": 0.002
+    },
+    {
+      "label": "nut comes to rest on seat",
+      "type": "rms_speed",
+      "at": 3.5,
+      "max": 0.005
+    },
+    {
+      "label": "deepest V-thread/head penetration",
+      "type": "penetration",
+      "frames": "every:8",
+      "max": 0.0005
+    },
+    {
+      "label": "active GPU step p50 <= 1.5 ms",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 1.5
+    }
+  ]
+}

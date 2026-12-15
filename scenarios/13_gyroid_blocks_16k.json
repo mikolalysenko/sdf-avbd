@@ -1,0 +1,191 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "13_gyroid_blocks_16k",
+  "title": "16,384 non-convex Gyroid-carved SDF blocks settling in a walled bin",
+  "dt": 0.008333333333333333,
+  "duration": 1.6,
+  "output_hz": 10,
+  "gravity": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "shapes": {
+    "fluted_block": {
+      "type": "expr",
+      "bounds": [
+        0.046,
+        0.046,
+        0.046
+      ],
+      "lipschitz": 1.15,
+      "vars": {
+        "h": 0.036,
+        "rr": 0.004,
+        "k": 85.0
+      },
+      "expr": "let qx = abs(x) - h; let qy = abs(y) - h; let qz = abs(z) - h; let d_box = hypot(hypot(max(qx, 0.0), max(qy, 0.0)), max(qz, 0.0)) + min(max(qx, max(qy, qz)), 0.0) - rr; let g = (sin(k*x)*cos(k*y) + sin(k*y)*cos(k*z) + sin(k*z)*cos(k*x)) / (1.85 * k); return max(d_box, -g - 0.0035)"
+    }
+  },
+  "bodies": [
+    {
+      "name": "floor",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          2.4,
+          2.4,
+          0.1
+        ],
+        "round": 0.01
+      },
+      "pos": [
+        0.0,
+        0.0,
+        -0.1
+      ],
+      "mu": 0.55
+    },
+    {
+      "name": "wall_x0",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.08,
+          2.4,
+          2.2
+        ],
+        "round": 0.01
+      },
+      "pos": [
+        -2.1,
+        0.0,
+        2.1
+      ],
+      "mu": 0.45
+    },
+    {
+      "name": "wall_x1",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.08,
+          2.4,
+          2.2
+        ],
+        "round": 0.01
+      },
+      "pos": [
+        2.1,
+        0.0,
+        2.1
+      ],
+      "mu": 0.45
+    },
+    {
+      "name": "wall_y0",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          2.4,
+          0.08,
+          2.2
+        ],
+        "round": 0.01
+      },
+      "pos": [
+        0.0,
+        -2.1,
+        2.1
+      ],
+      "mu": 0.45
+    },
+    {
+      "name": "wall_y1",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          2.4,
+          0.08,
+          2.2
+        ],
+        "round": 0.01
+      },
+      "pos": [
+        0.0,
+        2.1,
+        2.1
+      ],
+      "mu": 0.45
+    },
+    {
+      "generator": "grid_3d",
+      "name_prefix": "gb16k_",
+      "motion": "dynamic",
+      "shape": "fluted_block",
+      "count": [
+        16,
+        32,
+        32
+      ],
+      "origin": [
+        -0.885,
+        -1.829,
+        0.044
+      ],
+      "spacing": [
+        0.118,
+        0.118,
+        0.086
+      ],
+      "stagger": [
+        0.018,
+        0.018
+      ],
+      "yaw_step_per_z": 0.15,
+      "mass": 0.22,
+      "mu": 0.55
+    }
+  ],
+  "checks": [
+    {
+      "label": "all 16,384 Gyroid blocks stay inside bin",
+      "type": "contained",
+      "at": 1.6,
+      "box": [
+        [
+          -2.05,
+          -2.05,
+          0.01
+        ],
+        [
+          2.05,
+          2.05,
+          3.8
+        ]
+      ]
+    },
+    {
+      "label": "total energy never explodes",
+      "type": "energy",
+      "max_rise": 5.0
+    },
+    {
+      "label": "sampled SDF penetration <= 5 mm",
+      "type": "penetration",
+      "frames": "last",
+      "max": 0.005
+    },
+    {
+      "label": "active GPU step p50 <= 18.0 ms (sleeping off)",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 18.0
+    }
+  ]
+}

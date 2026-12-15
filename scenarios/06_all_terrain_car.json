@@ -1,0 +1,584 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "06_all_terrain_car",
+  "title": "Sprung four-wheel vehicle with treaded toroidal SDF tires traversing a 20 m mogul and ramp course",
+  "dt": 0.004166666666666667,
+  "duration": 3.2,
+  "output_hz": 60,
+  "gravity": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "shapes": {
+    "track": {
+      "type": "expr",
+      "bounds": [
+        10.2,
+        2.2,
+        0.55
+      ],
+      "lipschitz": 1.15,
+      "expr": "let wx = x + 8.0; let w_mogul = clamp((wx - 1.0) / 0.6, 0.0, 1.0) * clamp((6.4 - wx) / 0.6, 0.0, 1.0); let moguls = 0.026 * w_mogul * sin(4.6 * wx) * cos(3.2 * y); let ramp = 0.10 * clamp((wx - 6.6) / 2.0, 0.0, 1.0); let h_surf = moguls + ramp; return max(max(abs(x) - 10.0, abs(y) - 2.0), max(z - h_surf, -0.40 - z)) * 0.90"
+    },
+    "chassis": {
+      "type": "smooth_union",
+      "k": 0.035,
+      "children": [
+        {
+          "shape": {
+            "type": "box",
+            "half": [
+              0.62,
+              0.26,
+              0.075
+            ],
+            "round": 0.025
+          },
+          "offset": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "shape": {
+            "type": "box",
+            "half": [
+              0.28,
+              0.22,
+              0.085
+            ],
+            "round": 0.03
+          },
+          "offset": [
+            -0.06,
+            0,
+            0.12
+          ]
+        }
+      ]
+    },
+    "tire": {
+      "type": "transform",
+      "quat": [
+        0.707106781187,
+        0.707106781187,
+        0.0,
+        0.0
+      ],
+      "child": {
+        "type": "smooth_union",
+        "k": 0.006,
+        "children": [
+          {
+            "shape": {
+              "type": "torus",
+              "R": 0.135,
+              "r": 0.048
+            }
+          },
+          {
+            "shape": {
+              "type": "polar_repeat",
+              "count": 14,
+              "child": {
+                "type": "transform",
+                "offset": [
+                  0.18,
+                  0,
+                  0
+                ],
+                "child": {
+                  "type": "box",
+                  "half": [
+                    0.008,
+                    0.01,
+                    0.034
+                  ],
+                  "round": 0.003
+                }
+              }
+            }
+          },
+          {
+            "shape": {
+              "type": "extrude",
+              "half_height": 0.022,
+              "round": 0.004,
+              "child": {
+                "type": "sphere",
+                "r": 0.095
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "bodies": [
+    {
+      "name": "track",
+      "motion": "static",
+      "shape": "track",
+      "pos": [
+        8.0,
+        0.0,
+        0.0
+      ],
+      "mu": 1.15
+    },
+    {
+      "name": "chassis",
+      "motion": "dynamic",
+      "shape": "chassis",
+      "pos": [
+        0.0,
+        0.0,
+        0.34
+      ],
+      "mass": 15.0,
+      "mu": 0.45
+    },
+    {
+      "name": "knuckle_fl",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.035
+      },
+      "pos": [
+        0.44,
+        0.34,
+        0.19
+      ],
+      "mass": 0.6,
+      "mu": 0.3
+    },
+    {
+      "name": "wheel_fl",
+      "motion": "dynamic",
+      "shape": "tire",
+      "pos": [
+        0.44,
+        0.34,
+        0.19
+      ],
+      "mass": 1.25,
+      "mu": 1.15
+    },
+    {
+      "name": "knuckle_fr",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.035
+      },
+      "pos": [
+        0.44,
+        -0.34,
+        0.19
+      ],
+      "mass": 0.6,
+      "mu": 0.3
+    },
+    {
+      "name": "wheel_fr",
+      "motion": "dynamic",
+      "shape": "tire",
+      "pos": [
+        0.44,
+        -0.34,
+        0.19
+      ],
+      "mass": 1.25,
+      "mu": 1.15
+    },
+    {
+      "name": "knuckle_rl",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.035
+      },
+      "pos": [
+        -0.44,
+        0.34,
+        0.19
+      ],
+      "mass": 0.6,
+      "mu": 0.3
+    },
+    {
+      "name": "wheel_rl",
+      "motion": "dynamic",
+      "shape": "tire",
+      "pos": [
+        -0.44,
+        0.34,
+        0.19
+      ],
+      "mass": 1.25,
+      "mu": 1.15
+    },
+    {
+      "name": "knuckle_rr",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.035
+      },
+      "pos": [
+        -0.44,
+        -0.34,
+        0.19
+      ],
+      "mass": 0.6,
+      "mu": 0.3
+    },
+    {
+      "name": "wheel_rr",
+      "motion": "dynamic",
+      "shape": "tire",
+      "pos": [
+        -0.44,
+        -0.34,
+        0.19
+      ],
+      "mass": 1.25,
+      "mu": 1.15
+    }
+  ],
+  "joints": [
+    {
+      "type": "slider",
+      "a": "chassis",
+      "pa": [
+        0.44,
+        0.34,
+        -0.15000000000000002
+      ],
+      "b": "knuckle_fl",
+      "pb": [
+        0,
+        0,
+        0
+      ],
+      "axis_a": [
+        0,
+        0,
+        1
+      ],
+      "spring": {
+        "stiffness": 1800.0,
+        "damping": 95.0,
+        "rest": 0.0
+      },
+      "limits": [
+        -0.075,
+        0.075
+      ]
+    },
+    {
+      "type": "hinge",
+      "a": "knuckle_fl",
+      "pa": [
+        0,
+        0,
+        0
+      ],
+      "b": "wheel_fl",
+      "pb": [
+        0,
+        0,
+        0
+      ],
+      "axis_a": [
+        0,
+        1,
+        0
+      ],
+      "axis_b": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "type": "slider",
+      "a": "chassis",
+      "pa": [
+        0.44,
+        -0.34,
+        -0.15000000000000002
+      ],
+      "b": "knuckle_fr",
+      "pb": [
+        0,
+        0,
+        0
+      ],
+      "axis_a": [
+        0,
+        0,
+        1
+      ],
+      "spring": {
+        "stiffness": 1800.0,
+        "damping": 95.0,
+        "rest": 0.0
+      },
+      "limits": [
+        -0.075,
+        0.075
+      ]
+    },
+    {
+      "type": "hinge",
+      "a": "knuckle_fr",
+      "pa": [
+        0,
+        0,
+        0
+      ],
+      "b": "wheel_fr",
+      "pb": [
+        0,
+        0,
+        0
+      ],
+      "axis_a": [
+        0,
+        1,
+        0
+      ],
+      "axis_b": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "type": "slider",
+      "a": "chassis",
+      "pa": [
+        -0.44,
+        0.34,
+        -0.15000000000000002
+      ],
+      "b": "knuckle_rl",
+      "pb": [
+        0,
+        0,
+        0
+      ],
+      "axis_a": [
+        0,
+        0,
+        1
+      ],
+      "spring": {
+        "stiffness": 1800.0,
+        "damping": 95.0,
+        "rest": 0.0
+      },
+      "limits": [
+        -0.075,
+        0.075
+      ]
+    },
+    {
+      "type": "hinge",
+      "a": "knuckle_rl",
+      "pa": [
+        0,
+        0,
+        0
+      ],
+      "b": "wheel_rl",
+      "pb": [
+        0,
+        0,
+        0
+      ],
+      "axis_a": [
+        0,
+        1,
+        0
+      ],
+      "axis_b": [
+        0,
+        1,
+        0
+      ],
+      "motor": {
+        "target_rate": 20.0,
+        "max_effort": 9.5
+      }
+    },
+    {
+      "type": "slider",
+      "a": "chassis",
+      "pa": [
+        -0.44,
+        -0.34,
+        -0.15000000000000002
+      ],
+      "b": "knuckle_rr",
+      "pb": [
+        0,
+        0,
+        0
+      ],
+      "axis_a": [
+        0,
+        0,
+        1
+      ],
+      "spring": {
+        "stiffness": 1800.0,
+        "damping": 95.0,
+        "rest": 0.0
+      },
+      "limits": [
+        -0.075,
+        0.075
+      ]
+    },
+    {
+      "type": "hinge",
+      "a": "knuckle_rr",
+      "pa": [
+        0,
+        0,
+        0
+      ],
+      "b": "wheel_rr",
+      "pb": [
+        0,
+        0,
+        0
+      ],
+      "axis_a": [
+        0,
+        1,
+        0
+      ],
+      "axis_b": [
+        0,
+        1,
+        0
+      ],
+      "motor": {
+        "target_rate": 20.0,
+        "max_effort": 9.5
+      }
+    }
+  ],
+  "no_collide": [
+    [
+      "chassis",
+      "wheel_fl"
+    ],
+    [
+      "knuckle_fl",
+      "track"
+    ],
+    [
+      "chassis",
+      "wheel_fr"
+    ],
+    [
+      "knuckle_fr",
+      "track"
+    ],
+    [
+      "chassis",
+      "wheel_rl"
+    ],
+    [
+      "knuckle_rl",
+      "track"
+    ],
+    [
+      "chassis",
+      "wheel_rr"
+    ],
+    [
+      "knuckle_rr",
+      "track"
+    ]
+  ],
+  "checks": [
+    {
+      "label": "car traverses mogul field and climbs onto plateau (>= 7.5 m)",
+      "type": "value",
+      "body": "chassis",
+      "observable": "com.x",
+      "at": 3.2,
+      "min": 7.5
+    },
+    {
+      "label": "chassis climbs ramp (final com.z >= 0.38 m)",
+      "type": "value",
+      "body": "chassis",
+      "observable": "com.z",
+      "at": 3.2,
+      "min": 0.38
+    },
+    {
+      "label": "chassis stays upright without roll-over",
+      "type": "value",
+      "body": "chassis",
+      "observable": "tilt",
+      "window": [
+        0.0,
+        3.2
+      ],
+      "reduce": "max",
+      "max": 0.3
+    },
+    {
+      "label": "chassis clears moguls without bottoming",
+      "type": "value",
+      "body": "chassis",
+      "observable": "com.z",
+      "window": [
+        0.0,
+        3.2
+      ],
+      "reduce": "min",
+      "min": 0.24
+    },
+    {
+      "label": "lateral tracking stays in lane",
+      "type": "value",
+      "body": "chassis",
+      "observable": "com.y",
+      "window": [
+        0.0,
+        3.2
+      ],
+      "reduce": "maxabs",
+      "max": 0.35
+    },
+    {
+      "label": "slider and axle joints hold tightly",
+      "type": "joint_error",
+      "max_pos": 0.002,
+      "max_angle": 0.02
+    },
+    {
+      "label": "deepest tire-mogul penetration",
+      "type": "penetration",
+      "frames": "every:6",
+      "max": 0.002
+    },
+    {
+      "label": "active GPU step p50 <= 2.0 ms",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 2.0
+    }
+  ]
+}

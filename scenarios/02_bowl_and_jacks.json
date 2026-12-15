@@ -1,0 +1,377 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "02_bowl_and_jacks",
+  "title": "Thin 5 mm shell bowl catching a 6 m/s sphere and 10 non-convex 6-arm jacks",
+  "dt": 0.004166666666666667,
+  "duration": 3.5,
+  "output_hz": 60,
+  "gravity": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "shapes": {
+    "bowl": {
+      "type": "intersect",
+      "children": [
+        {
+          "type": "shell",
+          "thickness": 0.0025,
+          "round": 0.0005,
+          "child": {
+            "type": "sphere",
+            "r": 0.13
+          }
+        },
+        {
+          "type": "transform",
+          "offset": [
+            0,
+            0,
+            -0.07
+          ],
+          "child": {
+            "type": "box",
+            "half": [
+              0.16,
+              0.16,
+              0.08
+            ]
+          }
+        }
+      ]
+    },
+    "jack": {
+      "type": "union",
+      "round": 0.001,
+      "children": [
+        {
+          "shape": {
+            "type": "capsule",
+            "r": 0.0045,
+            "half_length": 0.022
+          }
+        },
+        {
+          "shape": {
+            "type": "capsule",
+            "r": 0.0045,
+            "half_length": 0.022
+          },
+          "quat": [
+            0.707106781187,
+            0.707106781187,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "shape": {
+            "type": "capsule",
+            "r": 0.0045,
+            "half_length": 0.022
+          },
+          "quat": [
+            0.707106781187,
+            0.0,
+            0.707106781187,
+            0.0
+          ]
+        }
+      ]
+    }
+  },
+  "bodies": [
+    {
+      "name": "pedestal",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.25,
+          0.25,
+          0.015
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        0,
+        0,
+        -0.155
+      ],
+      "mu": 0.6
+    },
+    {
+      "name": "bowl",
+      "motion": "static",
+      "shape": "bowl",
+      "pos": [
+        0,
+        0,
+        0.0
+      ],
+      "mu": 0.55
+    },
+    {
+      "name": "fast_ball",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.012
+      },
+      "pos": [
+        -0.04,
+        0.0,
+        -0.035
+      ],
+      "vel": [
+        6.0,
+        0.0,
+        -1.5
+      ],
+      "density": 1200.0,
+      "mu": 0.5
+    },
+    {
+      "name": "jack_00",
+      "motion": "dynamic",
+      "shape": "jack",
+      "pos": [
+        0.042,
+        0.0,
+        0.035
+      ],
+      "quat": [
+        0.534755090302,
+        0.508343850329,
+        -0.11341516071,
+        0.665402528211
+      ],
+      "density": 1100.0,
+      "mu": 0.6
+    },
+    {
+      "name": "jack_01",
+      "motion": "dynamic",
+      "shape": "jack",
+      "pos": [
+        0.01298,
+        0.03994,
+        0.035
+      ],
+      "quat": [
+        0.433986248026,
+        -0.539594355346,
+        0.632402195598,
+        0.347219428036
+      ],
+      "density": 1100.0,
+      "mu": 0.6
+    },
+    {
+      "name": "jack_02",
+      "motion": "dynamic",
+      "shape": "jack",
+      "pos": [
+        -0.03398,
+        0.02469,
+        0.035
+      ],
+      "quat": [
+        0.262876006068,
+        -0.904240170761,
+        -0.120636387701,
+        -0.314154072038
+      ],
+      "density": 1100.0,
+      "mu": 0.6
+    },
+    {
+      "name": "jack_03",
+      "motion": "dynamic",
+      "shape": "jack",
+      "pos": [
+        -0.03398,
+        -0.02469,
+        0.035
+      ],
+      "quat": [
+        0.922838585116,
+        0.154844654771,
+        0.347394215862,
+        -0.060904330686
+      ],
+      "density": 1100.0,
+      "mu": 0.6
+    },
+    {
+      "name": "jack_04",
+      "motion": "dynamic",
+      "shape": "jack",
+      "pos": [
+        0.01298,
+        -0.03994,
+        0.035
+      ],
+      "quat": [
+        0.60489389003,
+        0.079281841943,
+        -0.633534969183,
+        0.47586890439
+      ],
+      "density": 1100.0,
+      "mu": 0.6
+    },
+    {
+      "name": "jack_05",
+      "motion": "dynamic",
+      "shape": "jack",
+      "pos": [
+        0.04012,
+        0.01241,
+        0.1
+      ],
+      "quat": [
+        0.3048099423,
+        0.441959768701,
+        -0.249115550611,
+        0.806042123197
+      ],
+      "density": 1100.0,
+      "mu": 0.6
+    },
+    {
+      "name": "jack_06",
+      "motion": "dynamic",
+      "shape": "jack",
+      "pos": [
+        0.00059,
+        0.042,
+        0.1
+      ],
+      "quat": [
+        0.987709409165,
+        0.104961749941,
+        -0.115133461304,
+        -0.012547517083
+      ],
+      "density": 1100.0,
+      "mu": 0.6
+    },
+    {
+      "name": "jack_07",
+      "motion": "dynamic",
+      "shape": "jack",
+      "pos": [
+        -0.03976,
+        0.01354,
+        0.1
+      ],
+      "quat": [
+        0.211425963622,
+        -0.732255458458,
+        0.387719181515,
+        0.51843499279
+      ],
+      "density": 1100.0,
+      "mu": 0.6
+    },
+    {
+      "name": "jack_08",
+      "motion": "dynamic",
+      "shape": "jack",
+      "pos": [
+        -0.02517,
+        -0.03363,
+        0.1
+      ],
+      "quat": [
+        0.940630668457,
+        -0.269721971172,
+        -0.200602470376,
+        -0.047145017814
+      ],
+      "density": 1100.0,
+      "mu": 0.6
+    },
+    {
+      "name": "jack_09",
+      "motion": "dynamic",
+      "shape": "jack",
+      "pos": [
+        0.0242,
+        -0.03432,
+        0.1
+      ],
+      "quat": [
+        0.564673946092,
+        -0.663155363727,
+        -0.043535111382,
+        -0.489359777916
+      ],
+      "density": 1100.0,
+      "mu": 0.6
+    }
+  ],
+  "checks": [
+    {
+      "label": "fast ball never tunnels through 5 mm shell",
+      "type": "contained",
+      "bodies": [
+        "fast_ball"
+      ],
+      "at": 3.5,
+      "box": [
+        [
+          -0.125,
+          -0.125,
+          -0.13
+        ],
+        [
+          0.125,
+          0.125,
+          0.1
+        ]
+      ]
+    },
+    {
+      "label": "all jacks captured inside bowl",
+      "type": "contained",
+      "at": 3.5,
+      "box": [
+        [
+          -0.125,
+          -0.125,
+          -0.13
+        ],
+        [
+          0.125,
+          0.125,
+          0.08
+        ]
+      ]
+    },
+    {
+      "label": "deepest shell/jack overlap",
+      "type": "penetration",
+      "window": [
+        2.5,
+        3.5
+      ],
+      "frames": "every:6",
+      "max": 0.0004
+    },
+    {
+      "label": "settled in bowl at 3.5 s",
+      "type": "rms_speed",
+      "at": 3.5,
+      "max": 0.003
+    },
+    {
+      "label": "active GPU step p50 <= 2.0 ms",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 2.0
+    }
+  ]
+}

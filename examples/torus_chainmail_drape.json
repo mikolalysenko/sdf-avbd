@@ -1,0 +1,5134 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "torus_chainmail_drape",
+  "title": "280 interlocked SDF torus chainmail sheet draped onto a rough Gyroid boulder",
+  "dt": 0.002777777777777778,
+  "duration": 2.5,
+  "output_hz": 60,
+  "gravity": [
+    0,
+    0,
+    -9.81
+  ],
+  "shapes": {
+    "mail_ring_h": {
+      "type": "torus",
+      "R": 0.022,
+      "r": 0.0056
+    },
+    "mail_ring_v": {
+      "type": "torus",
+      "R": 0.02,
+      "r": 0.0054
+    }
+  },
+  "bodies": [
+    {
+      "name": "floor",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.55,
+          0.55,
+          0.025
+        ],
+        "round": 0.004
+      },
+      "pos": [
+        0,
+        0,
+        -0.025
+      ],
+      "mu": 0.75
+    },
+    {
+      "name": "rough_gyroid_boulder",
+      "motion": "static",
+      "shape": {
+        "type": "expr",
+        "bounds": [
+          0.22,
+          0.22,
+          0.2
+        ],
+        "lipschitz": 2.35,
+        "expr": "let r = hypot(hypot(x, y), (z + 0.04) * 1.12) - 0.165; let gyr = 0.014 * (sin(26.0*x)*cos(26.0*y) + sin(26.0*y)*cos(26.0*z) + sin(26.0*z)*cos(26.0*x)); let crag = 0.007 * sin(45.0*x + 1.2)*sin(45.0*y - 0.7)*cos(40.0*z); return r + gyr + crag;"
+      },
+      "pos": [
+        0,
+        0,
+        0.13
+      ],
+      "mu": 0.85
+    },
+    {
+      "name": "ring_h_0_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.2475,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_0_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.2475,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_0_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.2475,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_0_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.2475,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_0_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.2475,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_0_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.2475,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_0_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.2475,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_0_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.2475,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_0_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.2475,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_0_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.2475,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_1_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1925,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_1_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1925,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_1_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1925,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_1_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1925,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_1_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1925,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_1_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1925,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_1_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1925,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_1_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1925,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_1_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1925,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_1_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1925,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_2_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1375,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_2_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1375,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_2_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1375,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_2_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1375,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_2_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1375,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_2_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1375,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_2_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1375,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_2_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1375,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_2_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1375,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_2_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.1375,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_3_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.08249999999999999,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_3_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.08249999999999999,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_3_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.08249999999999999,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_3_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.08249999999999999,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_3_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.08249999999999999,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_3_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.08249999999999999,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_3_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.08249999999999999,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_3_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.08249999999999999,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_3_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.08249999999999999,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_3_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.08249999999999999,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_4_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.027499999999999997,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_4_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.027499999999999997,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_4_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.027499999999999997,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_4_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.027499999999999997,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_4_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.027499999999999997,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_4_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.027499999999999997,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_4_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.027499999999999997,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_4_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.027499999999999997,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_4_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.027499999999999997,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_4_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        -0.027499999999999997,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_5_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.027500000000000024,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_5_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.027500000000000024,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_5_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.027500000000000024,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_5_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.027500000000000024,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_5_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.027500000000000024,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_5_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.027500000000000024,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_5_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.027500000000000024,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_5_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.027500000000000024,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_5_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.027500000000000024,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_5_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.027500000000000024,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_6_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.08250000000000002,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_6_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.08250000000000002,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_6_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.08250000000000002,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_6_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.08250000000000002,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_6_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.08250000000000002,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_6_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.08250000000000002,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_6_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.08250000000000002,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_6_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.08250000000000002,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_6_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.08250000000000002,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_6_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.08250000000000002,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_7_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1375,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_7_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1375,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_7_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1375,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_7_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1375,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_7_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1375,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_7_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1375,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_7_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1375,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_7_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1375,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_7_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1375,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_7_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1375,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_8_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1925,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_8_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1925,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_8_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1925,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_8_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1925,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_8_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1925,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_8_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1925,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_8_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1925,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_8_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1925,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_8_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1925,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_8_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.1925,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_9_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.2475,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_9_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.2475,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_9_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.2475,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_9_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.2475,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_9_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.2475,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_9_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.2475,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_9_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.2475,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_9_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.2475,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_9_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.2475,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_h_9_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_h",
+      "pos": [
+        0.2475,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_0_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.22,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_0_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.22,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_0_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.22,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_0_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.22,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_0_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.22,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_0_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.22,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_0_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.22,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_0_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.22,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_0_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.22,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_0_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.22,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_1_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.16499999999999998,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_1_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.16499999999999998,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_1_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.16499999999999998,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_1_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.16499999999999998,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_1_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.16499999999999998,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_1_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.16499999999999998,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_1_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.16499999999999998,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_1_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.16499999999999998,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_1_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.16499999999999998,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_1_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.16499999999999998,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_2_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.10999999999999999,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_2_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.10999999999999999,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_2_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.10999999999999999,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_2_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.10999999999999999,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_2_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.10999999999999999,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_2_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.10999999999999999,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_2_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.10999999999999999,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_2_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.10999999999999999,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_2_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.10999999999999999,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_2_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.10999999999999999,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_3_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.05499999999999999,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_3_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.05499999999999999,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_3_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.05499999999999999,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_3_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.05499999999999999,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_3_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.05499999999999999,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_3_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.05499999999999999,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_3_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.05499999999999999,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_3_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.05499999999999999,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_3_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.05499999999999999,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_3_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.05499999999999999,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_4_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_4_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_4_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_4_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_4_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_4_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_4_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_4_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_4_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_4_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_5_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.05499999999999999,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_5_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.05499999999999999,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_5_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.05499999999999999,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_5_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.05499999999999999,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_5_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.05499999999999999,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_5_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.05499999999999999,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_5_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.05499999999999999,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_5_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.05499999999999999,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_5_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.05499999999999999,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_5_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.05499999999999999,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_6_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.10999999999999999,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_6_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.10999999999999999,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_6_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.10999999999999999,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_6_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.10999999999999999,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_6_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.10999999999999999,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_6_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.10999999999999999,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_6_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.10999999999999999,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_6_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.10999999999999999,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_6_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.10999999999999999,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_6_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.10999999999999999,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_7_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.16499999999999998,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_7_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.16499999999999998,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_7_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.16499999999999998,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_7_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.16499999999999998,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_7_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.16499999999999998,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_7_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.16499999999999998,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_7_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.16499999999999998,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_7_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.16499999999999998,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_7_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.16499999999999998,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_7_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.16499999999999998,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_8_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.22000000000000003,
+        -0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_8_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.22000000000000003,
+        -0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_8_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.22000000000000003,
+        -0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_8_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.22000000000000003,
+        -0.08249999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_8_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.22000000000000003,
+        -0.027499999999999997,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_8_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.22000000000000003,
+        0.027500000000000024,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_8_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.22000000000000003,
+        0.08250000000000002,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_8_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.22000000000000003,
+        0.1375,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_8_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.22000000000000003,
+        0.1925,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vx_8_9",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.22000000000000003,
+        0.2475,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_0_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.2475,
+        -0.22,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_0_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.2475,
+        -0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_0_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.2475,
+        -0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_0_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.2475,
+        -0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_0_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.2475,
+        0,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_0_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.2475,
+        0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_0_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.2475,
+        0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_0_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.2475,
+        0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_0_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.2475,
+        0.22000000000000003,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_1_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1925,
+        -0.22,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_1_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1925,
+        -0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_1_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1925,
+        -0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_1_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1925,
+        -0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_1_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1925,
+        0,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_1_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1925,
+        0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_1_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1925,
+        0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_1_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1925,
+        0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_1_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1925,
+        0.22000000000000003,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_2_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1375,
+        -0.22,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_2_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1375,
+        -0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_2_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1375,
+        -0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_2_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1375,
+        -0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_2_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1375,
+        0,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_2_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1375,
+        0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_2_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1375,
+        0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_2_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1375,
+        0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_2_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.1375,
+        0.22000000000000003,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_3_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.08249999999999999,
+        -0.22,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_3_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.08249999999999999,
+        -0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_3_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.08249999999999999,
+        -0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_3_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.08249999999999999,
+        -0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_3_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.08249999999999999,
+        0,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_3_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.08249999999999999,
+        0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_3_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.08249999999999999,
+        0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_3_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.08249999999999999,
+        0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_3_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.08249999999999999,
+        0.22000000000000003,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_4_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.027499999999999997,
+        -0.22,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_4_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.027499999999999997,
+        -0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_4_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.027499999999999997,
+        -0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_4_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.027499999999999997,
+        -0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_4_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.027499999999999997,
+        0,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_4_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.027499999999999997,
+        0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_4_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.027499999999999997,
+        0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_4_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.027499999999999997,
+        0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_4_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        -0.027499999999999997,
+        0.22000000000000003,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_5_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.027500000000000024,
+        -0.22,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_5_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.027500000000000024,
+        -0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_5_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.027500000000000024,
+        -0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_5_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.027500000000000024,
+        -0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_5_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.027500000000000024,
+        0,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_5_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.027500000000000024,
+        0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_5_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.027500000000000024,
+        0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_5_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.027500000000000024,
+        0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_5_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.027500000000000024,
+        0.22000000000000003,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_6_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.08250000000000002,
+        -0.22,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_6_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.08250000000000002,
+        -0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_6_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.08250000000000002,
+        -0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_6_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.08250000000000002,
+        -0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_6_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.08250000000000002,
+        0,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_6_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.08250000000000002,
+        0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_6_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.08250000000000002,
+        0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_6_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.08250000000000002,
+        0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_6_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.08250000000000002,
+        0.22000000000000003,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_7_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1375,
+        -0.22,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_7_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1375,
+        -0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_7_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1375,
+        -0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_7_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1375,
+        -0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_7_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1375,
+        0,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_7_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1375,
+        0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_7_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1375,
+        0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_7_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1375,
+        0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_7_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1375,
+        0.22000000000000003,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_8_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1925,
+        -0.22,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_8_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1925,
+        -0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_8_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1925,
+        -0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_8_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1925,
+        -0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_8_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1925,
+        0,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_8_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1925,
+        0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_8_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1925,
+        0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_8_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1925,
+        0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_8_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.1925,
+        0.22000000000000003,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_9_0",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.2475,
+        -0.22,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_9_1",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.2475,
+        -0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_9_2",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.2475,
+        -0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_9_3",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.2475,
+        -0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_9_4",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.2475,
+        0,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_9_5",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.2475,
+        0.05499999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_9_6",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.2475,
+        0.10999999999999999,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_9_7",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.2475,
+        0.16499999999999998,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    },
+    {
+      "name": "ring_vy_9_8",
+      "motion": "dynamic",
+      "shape": "mail_ring_v",
+      "pos": [
+        0.2475,
+        0.22000000000000003,
+        0.3
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ],
+      "density": 7800,
+      "mu": 0.45
+    }
+  ],
+  "checks": [
+    {
+      "type": "contained",
+      "label": "all 280 chainmail rings stay above floor and within arena",
+      "at": 2.5,
+      "box": [
+        [
+          -0.65,
+          -0.65,
+          -0.01
+        ],
+        [
+          0.65,
+          0.65,
+          0.6
+        ]
+      ]
+    },
+    {
+      "type": "penetration",
+      "label": "deepest ring/boulder SDF penetration <= 2.5 mm",
+      "max": 0.0025,
+      "window": [
+        2,
+        2.5
+      ]
+    }
+  ]
+}

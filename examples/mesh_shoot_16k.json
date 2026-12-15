@@ -1,0 +1,671 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "mesh_shoot_16k",
+ "title": "Stack and shoot: 16,384 baked meshes in a bin, 576 launcher bodies (shoot mode: click or hold to fire)",
+ "source": "review (scripts/mesh_scenes.mjs)",
+ "notes": "16,384 bodies, sampled-SDF meshes baked by scripts/mesh_sdf.mjs (res 96) from src/core/mesh_gen.js: a trefoil knot, a (2,5) knot, a 42-spike urchin, an 18-tooth gear, an S hook, a level-2 Menger sponge, a rock, about 50 mm across, interleaved on a 82 x 82 x 58 mm lattice (lying flat, pitch from the rotated extents).",
+ "dt": 0.008333333333333333,
+ "duration": 3,
+ "output_hz": 10,
+ "gravity": [
+  0,
+  0,
+  -9.81
+ ],
+ "shapes": {
+  "trefoil_knot": {
+   "type": "grid",
+   "file": "meshes/trefoil_knot.sdfgrid"
+  },
+  "cinquefoil_knot": {
+   "type": "grid",
+   "file": "meshes/cinquefoil_knot.sdfgrid"
+  },
+  "urchin": {
+   "type": "grid",
+   "file": "meshes/urchin.sdfgrid"
+  },
+  "gear": {
+   "type": "grid",
+   "file": "meshes/gear.sdfgrid"
+  },
+  "s_hook": {
+   "type": "grid",
+   "file": "meshes/s_hook.sdfgrid"
+  },
+  "menger_sponge": {
+   "type": "grid",
+   "file": "meshes/menger_sponge.sdfgrid"
+  },
+  "rock": {
+   "type": "grid",
+   "file": "meshes/rock.sdfgrid"
+  }
+ },
+ "bodies": [
+  {
+   "name": "floor",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     42.765,
+     42.765,
+     0.05
+    ],
+    "round": 0.01
+   },
+   "pos": [
+    0,
+    0,
+    -0.05
+   ],
+   "mu": 0.55
+  },
+  {
+   "name": "wall_x0",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.05,
+     2.765,
+     0.17400000000000002
+    ],
+    "round": 0.01
+   },
+   "pos": [
+    -2.715,
+    0,
+    0.17400000000000002
+   ],
+   "mu": 0.45
+  },
+  {
+   "name": "wall_x1",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.05,
+     2.765,
+     0.17400000000000002
+    ],
+    "round": 0.01
+   },
+   "pos": [
+    2.715,
+    0,
+    0.17400000000000002
+   ],
+   "mu": 0.45
+  },
+  {
+   "name": "wall_y0",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     2.665,
+     0.05,
+     0.17400000000000002
+    ],
+    "round": 0.01
+   },
+   "pos": [
+    0,
+    -2.715,
+    0.17400000000000002
+   ],
+   "mu": 0.45
+  },
+  {
+   "name": "wall_y1",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     2.665,
+     0.05,
+     0.17400000000000002
+    ],
+    "round": 0.01
+   },
+   "pos": [
+    0,
+    2.715,
+    0.17400000000000002
+   ],
+   "mu": 0.45
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "trefoil_knot0_",
+   "motion": "dynamic",
+   "shape": "trefoil_knot",
+   "count": [
+    32,
+    32,
+    2
+   ],
+   "origin": [
+    -2.583,
+    -2.583,
+    0.03095000286815268
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    0.116
+   ],
+   "quat": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "yaw_step_per_z": 0.37,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "cinquefoil_knot1_",
+   "motion": "dynamic",
+   "shape": "cinquefoil_knot",
+   "count": [
+    32,
+    32,
+    2
+   ],
+   "origin": [
+    -2.5010000000000003,
+    -2.583,
+    0.03095000286815268
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    0.116
+   ],
+   "quat": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "yaw_step_per_z": 0.48,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "urchin2_",
+   "motion": "dynamic",
+   "shape": "urchin",
+   "count": [
+    32,
+    32,
+    2
+   ],
+   "origin": [
+    -2.583,
+    -2.5010000000000003,
+    0.03095000286815268
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    0.116
+   ],
+   "quat": [
+    0.7071068,
+    0,
+    0.7071068,
+    0
+   ],
+   "yaw_step_per_z": 0.59,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "gear3_",
+   "motion": "dynamic",
+   "shape": "gear",
+   "count": [
+    32,
+    32,
+    2
+   ],
+   "origin": [
+    -2.5010000000000003,
+    -2.5010000000000003,
+    0.03095000286815268
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    0.116
+   ],
+   "quat": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "yaw_step_per_z": 0.7,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "s_hook4_",
+   "motion": "dynamic",
+   "shape": "s_hook",
+   "count": [
+    32,
+    32,
+    2
+   ],
+   "origin": [
+    -2.583,
+    -2.583,
+    0.08895000286815269
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    0.116
+   ],
+   "quat": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "yaw_step_per_z": 0.81,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "menger_sponge5_",
+   "motion": "dynamic",
+   "shape": "menger_sponge",
+   "count": [
+    32,
+    32,
+    2
+   ],
+   "origin": [
+    -2.5010000000000003,
+    -2.583,
+    0.08895000286815269
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    0.116
+   ],
+   "quat": [
+    0.7071068,
+    0,
+    0.7071068,
+    0
+   ],
+   "yaw_step_per_z": 0.92,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "rock6_",
+   "motion": "dynamic",
+   "shape": "rock",
+   "count": [
+    32,
+    32,
+    2
+   ],
+   "origin": [
+    -2.583,
+    -2.5010000000000003,
+    0.08895000286815269
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    0.116
+   ],
+   "quat": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "yaw_step_per_z": 1.03,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "menger_sponge7_",
+   "motion": "dynamic",
+   "shape": "menger_sponge",
+   "count": [
+    32,
+    32,
+    2
+   ],
+   "origin": [
+    -2.5010000000000003,
+    -2.5010000000000003,
+    0.08895000286815269
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    0.116
+   ],
+   "quat": [
+    0.7071068,
+    0,
+    0.7071068,
+    0
+   ],
+   "yaw_step_per_z": 1.1400000000000001,
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "name": "ammo_plate",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     1.025,
+     1.025,
+     0.05
+    ],
+    "round": 0.01
+   },
+   "pos": [
+    0,
+    0,
+    -50.05
+   ],
+   "mu": 0.6
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "ammo_trefoil_knot0_",
+   "motion": "dynamic",
+   "shape": "trefoil_knot",
+   "count": [
+    12,
+    6,
+    1
+   ],
+   "origin": [
+    -0.943,
+    -0.943,
+    -49.96904999713185
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    1
+   ],
+   "quat": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "ammo_cinquefoil_knot1_",
+   "motion": "dynamic",
+   "shape": "cinquefoil_knot",
+   "count": [
+    12,
+    6,
+    1
+   ],
+   "origin": [
+    -0.861,
+    -0.943,
+    -49.96904999713185
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    1
+   ],
+   "quat": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "ammo_urchin2_",
+   "motion": "dynamic",
+   "shape": "urchin",
+   "count": [
+    12,
+    6,
+    1
+   ],
+   "origin": [
+    -0.943,
+    -0.861,
+    -49.96904999713185
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    1
+   ],
+   "quat": [
+    0.7071068,
+    0,
+    0.7071068,
+    0
+   ],
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "ammo_gear3_",
+   "motion": "dynamic",
+   "shape": "gear",
+   "count": [
+    12,
+    6,
+    1
+   ],
+   "origin": [
+    -0.861,
+    -0.861,
+    -49.96904999713185
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    1
+   ],
+   "quat": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "ammo_s_hook4_",
+   "motion": "dynamic",
+   "shape": "s_hook",
+   "count": [
+    12,
+    6,
+    1
+   ],
+   "origin": [
+    -0.943,
+    0.041000000000000036,
+    -49.96904999713185
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    1
+   ],
+   "quat": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "ammo_menger_sponge5_",
+   "motion": "dynamic",
+   "shape": "menger_sponge",
+   "count": [
+    12,
+    6,
+    1
+   ],
+   "origin": [
+    -0.861,
+    0.041000000000000036,
+    -49.96904999713185
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    1
+   ],
+   "quat": [
+    0.7071068,
+    0,
+    0.7071068,
+    0
+   ],
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "ammo_rock6_",
+   "motion": "dynamic",
+   "shape": "rock",
+   "count": [
+    12,
+    6,
+    1
+   ],
+   "origin": [
+    -0.943,
+    0.123,
+    -49.96904999713185
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    1
+   ],
+   "quat": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "generator": "grid_3d",
+   "name_prefix": "ammo_menger_sponge7_",
+   "motion": "dynamic",
+   "shape": "menger_sponge",
+   "count": [
+    12,
+    6,
+    1
+   ],
+   "origin": [
+    -0.861,
+    0.123,
+    -49.96904999713185
+   ],
+   "spacing": [
+    0.164,
+    0.164,
+    1
+   ],
+   "quat": [
+    0.7071068,
+    0,
+    0.7071068,
+    0
+   ],
+   "density": 1200,
+   "mu": 0.5
+  }
+ ],
+ "checks": [
+  {
+   "type": "inside_box",
+   "label": "all 16,384 bodies end inside the bin",
+   "lo": [
+    -2.665,
+    -2.665,
+    0
+   ],
+   "hi": [
+    2.665,
+    2.665,
+    0.406
+   ],
+   "skip_prefix": "ammo_"
+  },
+  {
+   "type": "penetration",
+   "label": "sampled penetration at the end <= 3 mm",
+   "max": 0.003,
+   "frames": "final"
+  },
+  {
+   "type": "speed",
+   "label": "pile at rest at the end: every body under 0.1 m/s",
+   "max": 0.1,
+   "skip_prefix": "ammo_"
+  }
+ ],
+ "demo": {
+  "shoot": true,
+  "aim_z": 0.232,
+  "frame_exclude": [
+   "ammo_",
+   "floor"
+  ],
+  "launch_speed": 12
+ }
+}

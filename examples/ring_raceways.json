@@ -1,0 +1,346 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "ring_raceways",
+ "title": "16 beads orbit inside free rings at 1 turn/s while each ring recoils around the shared mass centre",
+ "source": "sdf-reimplementation-challenge/models/ring-raceways.js (ringRaceways)",
+ "notes": "Zero gravity, frictionless, 32 free bodies and nothing else. The bead starts exactly touching the inner equator of the torus and is kept on a circle only by the contact normal force. Exact solution: bead and ring centres stay 71 mm apart and rotate about their common mass centre at 1 turn/s; the momentum of every pair stays exactly zero and the energy is constant (review/tools/example_oracles.py, review/tools/pair_budget.py). The run is only 0.5 s (half a lap) on purpose: the bead rides on the convex side of the tube, an equilibrium that is unstable out of plane with an e-folding time near 0.1 s, so longer runs are not a fair test of any engine.",
+ "dt": 0.004166666666666667,
+ "duration": 0.5,
+ "output_hz": 120,
+ "gravity": [0, 0, 0],
+ "shapes": {
+  "ring": {
+   "type": "torus",
+   "R": 0.1,
+   "r": 0.017
+  },
+  "bead": {
+   "type": "sphere",
+   "r": 0.012
+  }
+ },
+ "bodies": [
+  {
+   "name": "ring0",
+   "shape": "ring",
+   "pos": [-1.466625, -1.44, 0],
+   "vel": [0, -0.167289809, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead0",
+   "shape": "bead",
+   "pos": [-1.395625, -1.44, 0],
+   "vel": [0, 0.278816348, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring1",
+   "shape": "ring",
+   "pos": [-0.742270818, -1.45459114, 0],
+   "vel": [-0.0916788196, 0.139931677, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead1",
+   "shape": "bead",
+   "pos": [-0.68288197, -1.41568144, 0],
+   "vel": [0.152798033, -0.233219461, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring2",
+   "shape": "ring",
+   "pos": [-0.010632415, -1.46440988, 0],
+   "vel": [0.153371817, -0.0668054335, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead2",
+   "shape": "bead",
+   "pos": [0.0177206916, -1.39931686, 0],
+   "vel": [-0.255619695, 0.111342389, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring3",
+   "shape": "ring",
+   "pos": [0.724483582, -1.46624477, 0],
+   "vel": [-0.164900773, -0.0281711769, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead3",
+   "shape": "bead",
+   "pos": [0.712527363, -1.39625871, 0],
+   "vel": [0.274834622, 0.0469519615, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring4",
+   "shape": "ring",
+   "pos": [-1.4647257, -0.729875757, 0],
+   "vel": [-0.0620512144, 0.155356129, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead4",
+   "shape": "bead",
+   "pos": [-1.39879051, -0.703540404, 0],
+   "vel": [0.103418691, -0.258926882, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring5",
+   "shape": "ring",
+   "pos": [-0.73526997, -0.741810976, 0],
+   "vel": [0.137042401, -0.0959440488, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead5",
+   "shape": "bead",
+   "pos": [-0.694550051, -0.683648374, 0],
+   "vel": [-0.228404001, 0.159906748, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring6",
+   "shape": "ring",
+   "pos": [-0.000819822598, -0.746612375, 0],
+   "vel": [-0.167210485, 0.0051510973, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead6",
+   "shape": "bead",
+   "pos": [0.001366371, -0.675646041, 0],
+   "vel": [0.278684142, -0.00858516217, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring7",
+   "shape": "ring",
+   "pos": [0.733898468, -0.74270954, 0],
+   "vel": [0.14268825, 0.0873266478, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead7",
+   "shape": "bead",
+   "pos": [0.696835887, -0.682150766, 0],
+   "vel": [-0.23781375, -0.145544413, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring8",
+   "shape": "ring",
+   "pos": [-1.45929876, -0.0183425335, 0],
+   "vel": [0.115249537, -0.121257678, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead8",
+   "shape": "bead",
+   "pos": [-1.4078354, 0.0305708891, 0],
+   "vel": [-0.192082561, 0.202096129, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring9",
+   "shape": "ring",
+   "pos": [-0.726090544, -0.0259190259, 0],
+   "vel": [-0.162854043, 0.0382680135, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead9",
+   "shape": "bead",
+   "pos": [-0.709849094, 0.0431983765, 0],
+   "vel": [0.271423405, -0.0637800225, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring10",
+   "shape": "ring",
+   "pos": [0.00910973446, -0.0250180607, 0],
+   "vel": [0.157193112, 0.0572381497, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead10",
+   "shape": "bead",
+   "pos": [-0.0151828908, 0.0416967679, 0],
+   "vel": [-0.261988519, -0.0953969162, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring11",
+   "shape": "ring",
+   "pos": [0.741330449, -0.0159343208, 0],
+   "vel": [-0.100118291, -0.134023162, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead11",
+   "shape": "bead",
+   "pos": [0.684449252, 0.0265572014, 0],
+   "vel": [0.166863818, 0.223371937, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring12",
+   "shape": "ring",
+   "pos": [-1.45111845, 0.695807633, 0],
+   "vel": [-0.152005124, 0.0698593047, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead12",
+   "shape": "bead",
+   "pos": [-1.42146924, 0.760320611, 0],
+   "vel": [0.253341873, -0.116432175, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring13",
+   "shape": "ring",
+   "pos": [-0.716042175, 0.69367081, 0],
+   "vel": [0.16543118, 0.0248677472, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead13",
+   "shape": "bead",
+   "pos": [-0.726596375, 0.763881983, 0],
+   "vel": [-0.275718633, -0.0414462454, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring14",
+   "shape": "ring",
+   "pos": [0.0177395991, 0.700145599, 0],
+   "vel": [-0.124748882, -0.111461188, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead14",
+   "shape": "bead",
+   "pos": [-0.0295659984, 0.753090669, 0],
+   "vel": [0.207914804, 0.185768647, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "ring15",
+   "shape": "ring",
+   "pos": [0.745719199, 0.71311426, 0],
+   "vel": [0.0432643816, 0.161598494, 0],
+   "mass": 1,
+   "mu": 0,
+   "motion": "dynamic"
+  },
+  {
+   "name": "bead15",
+   "shape": "bead",
+   "pos": [0.677134668, 0.731476234, 0],
+   "vel": [-0.0721073026, -0.269330824, 0],
+   "mass": 0.6,
+   "mu": 0,
+   "motion": "dynamic"
+  }
+ ],
+ "checks": [
+  {
+   "label": "total momentum conserved to 1 % of one body (0.167 kg m/s)",
+   "type": "momentum",
+   "max_dP": 0.0017,
+   "max_dL": 0.00012
+  },
+  {
+   "label": "first pair keeps zero net momentum",
+   "type": "momentum",
+   "bodies": [
+    "ring0",
+    "bead0"
+   ],
+   "max_dP": 0.0017,
+   "max_dL": 1
+  },
+  {
+   "label": "frictionless sliding contact never creates energy",
+   "type": "energy",
+   "max_rise": 0.00001
+  },
+  {
+   "label": "frictionless sliding contact loses under 2 % of the energy",
+   "type": "energy",
+   "max_drop": 0.0119
+  },
+  {
+   "label": "bead does not sink into the ring",
+   "type": "penetration",
+   "frames": "every:6",
+   "max": 0.0003
+  }
+ ]
+}

@@ -1,0 +1,194 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "heavy_top_box_stack",
+ "title": "Ten 1 m cubes stacked, the top one 1000 times heavier than the nine below it",
+ "source": "sdf-contact/mjbench/external.py (three_stackheavy, from three-avbd)",
+ "notes": "The classic high-mass-ratio stress test. Pass rule in the original: no box moves more than 10 mm in 3 s. The original GPU engine fails it (0 of 12 seeds, median 16.8 mm). RESEARCH_NOTES.md section 10 claims 0.5 mm for this engine.",
+ "dt": 0.0020833333333333333,
+ "duration": 3.0,
+ "output_hz": 120,
+ "gravity": [
+  0,
+  0,
+  -9.81
+ ],
+ "shapes": {
+  "cube": {
+   "type": "box",
+   "half": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "round": 0.01
+  }
+ },
+ "bodies": [
+  {
+   "name": "ground",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     100.0,
+     100.0,
+     0.5
+    ]
+   },
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "mu": 0.5
+  },
+  {
+   "name": "cube_0",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "density": 1.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_1",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    2.0
+   ],
+   "density": 1.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_2",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    3.0
+   ],
+   "density": 1.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_3",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    4.0
+   ],
+   "density": 1.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_4",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    5.0
+   ],
+   "density": 1.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_5",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    6.0
+   ],
+   "density": 1.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_6",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    7.0
+   ],
+   "density": 1.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_7",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    8.0
+   ],
+   "density": 1.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_8",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    9.0
+   ],
+   "density": 1.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_9",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    10.0
+   ],
+   "density": 1000.0,
+   "mu": 0.5
+  }
+ ],
+ "checks": [
+  {
+   "label": "no cube moves more than 10 mm",
+   "type": "displaced_count",
+   "at": 3.0,
+   "min_displacement": 0.01,
+   "max": 0
+  },
+  {
+   "label": "no cube moves more than 1 mm (RESEARCH_NOTES section 10 claims 0.5 mm)",
+   "type": "displaced_count",
+   "at": 3.0,
+   "min_displacement": 0.001,
+   "max": 0
+  },
+  {
+   "label": "stack at rest",
+   "type": "rms_speed",
+   "at": 3.0,
+   "max": 0.002
+  },
+  {
+   "label": "cube overlap",
+   "type": "penetration",
+   "frames": "every:60",
+   "max": 0.005
+  }
+ ]
+}

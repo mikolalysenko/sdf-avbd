@@ -1,0 +1,478 @@
+{
+ "size": [
+  960,
+  540
+ ],
+ "fps": 30,
+ "scenes": {
+  "box_stack_ten_high": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview, back x1.12",
+   "bytes": 16755
+  },
+  "burr_puzzle_three_ways": {
+   "frames": 121,
+   "speed": 1,
+   "seconds": 4,
+   "camera": "following, x2.66 closer",
+   "bytes": 57881
+  },
+  "chainmail_four_in_one_2304": {
+   "frames": 121,
+   "speed": 1,
+   "seconds": 4,
+   "camera": "Overview",
+   "bytes": 183988
+  },
+  "chainmail_four_in_one": {
+   "frames": 121,
+   "speed": 1,
+   "seconds": 4,
+   "camera": "Overview",
+   "bytes": 249427
+  },
+  "complex_sdf_tower": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 156668
+  },
+  "domino_run": {
+   "frames": 61,
+   "speed": 1,
+   "seconds": 2,
+   "camera": "Overview",
+   "bytes": 24233
+  },
+  "gyroid_interlock_array_1296": {
+   "frames": 61,
+   "speed": 1,
+   "seconds": 2,
+   "camera": "Overview",
+   "bytes": 232658
+  },
+  "gyroid_interlock_array_64": {
+   "frames": 61,
+   "speed": 1,
+   "seconds": 2,
+   "camera": "Overview",
+   "bytes": 207989
+  },
+  "gyroid_interlock_pair": {
+   "frames": 61,
+   "speed": 1,
+   "seconds": 2,
+   "camera": "Overview, back x1.08",
+   "bytes": 65069
+  },
+  "heavy_tip_torus_chain": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 52789
+  },
+  "heavy_top_box_stack": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview, back x1.12",
+   "bytes": 16949
+  },
+  "linked_rings_chain": {
+   "frames": 181,
+   "speed": 1,
+   "seconds": 6,
+   "camera": "Overview, back x1.12",
+   "bytes": 208371
+  },
+  "lobed_rotors": {
+   "frames": 61,
+   "speed": 0.75,
+   "seconds": 2,
+   "camera": "Overview",
+   "bytes": 142993
+  },
+  "loco_caterpillar": {
+   "frames": 241,
+   "speed": 1.25,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 87824
+  },
+  "loco_circle": {
+   "frames": 241,
+   "speed": 2,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 86287
+  },
+  "loco_course": {
+   "frames": 241,
+   "speed": 2,
+   "seconds": 8,
+   "camera": "Overview, back x1.08",
+   "bytes": 94057
+  },
+  "loco_crabs": {
+   "frames": 241,
+   "speed": 1.25,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 98800
+  },
+  "loco_crawlers": {
+   "frames": 241,
+   "speed": 1.25,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 75751
+  },
+  "loco_crowd": {
+   "frames": 241,
+   "speed": 1.5,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 298684
+  },
+  "loco_hoppers": {
+   "frames": 241,
+   "speed": 1,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 69659
+  },
+  "loco_millipede": {
+   "frames": 241,
+   "speed": 1.25,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 72473
+  },
+  "loco_octopus": {
+   "frames": 241,
+   "speed": 1.5,
+   "seconds": 8,
+   "camera": "Overview, back x1.04",
+   "bytes": 124483
+  },
+  "loco_pen": {
+   "frames": 241,
+   "speed": 1.5,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 121936
+  },
+  "loco_tidepool": {
+   "frames": 241,
+   "speed": 2,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 93496
+  },
+  "loco_walkers": {
+   "frames": 241,
+   "speed": 1.25,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 90234
+  },
+  "loco_wave_bars": {
+   "frames": 181,
+   "speed": 1,
+   "seconds": 6,
+   "camera": "Overview",
+   "bytes": 54828
+  },
+  "long_spiked_wheel": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 42801
+  },
+  "marble_conveyor": {
+   "frames": 61,
+   "speed": 1,
+   "seconds": 2,
+   "camera": "Overview",
+   "bytes": 28425
+  },
+  "mesh_drop_pair": {
+   "frames": 61,
+   "speed": 1,
+   "seconds": 2,
+   "camera": "Overview, back x1.27",
+   "bytes": 20701
+  },
+  "mesh_pile_16k": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 664267
+  },
+  "mesh_pile_4k": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 397912
+  },
+  "mesh_pile_512": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 146434
+  },
+  "mesh_rain_4k_stress": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 316680
+  },
+  "mesh_shoot_16k": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 232684
+  },
+  "mesh_shoot_200k": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 289688
+  },
+  "mesh_shoot_4k": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 172908
+  },
+  "painted_tunnel": {
+   "frames": 61,
+   "speed": 0.6,
+   "seconds": 2,
+   "camera": "Overview",
+   "bytes": 14762
+  },
+  "pendulum_wave": {
+   "frames": 181,
+   "speed": 1,
+   "seconds": 6,
+   "camera": "Overview",
+   "bytes": 257591
+  },
+  "puffer_press": {
+   "frames": 61,
+   "speed": 1,
+   "seconds": 2,
+   "camera": "Overview",
+   "bytes": 31175
+  },
+  "ring_raceways": {
+   "frames": 61,
+   "speed": 0.25,
+   "seconds": 2,
+   "camera": "Overview, back x1.08",
+   "bytes": 48467
+  },
+  "ring_toss": {
+   "frames": 76,
+   "speed": 1,
+   "seconds": 2.5,
+   "camera": "Overview, back x1.22",
+   "bytes": 20005
+  },
+  "rings_on_tilted_rod": {
+   "frames": 121,
+   "speed": 1,
+   "seconds": 4,
+   "camera": "Overview",
+   "bytes": 30060
+  },
+  "rolling_ball": {
+   "frames": 61,
+   "speed": 1,
+   "seconds": 2,
+   "camera": "following",
+   "bytes": 39980
+  },
+  "sprung_lander": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 28989
+  },
+  "squeeze_toy": {
+   "frames": 121,
+   "speed": 1,
+   "seconds": 4,
+   "camera": "Overview",
+   "bytes": 59760
+  },
+  "tentacle_anemones": {
+   "frames": 241,
+   "speed": 1.5,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 137738
+  },
+  "tentacle_conveyor": {
+   "frames": 241,
+   "speed": 1.25,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 262271
+  },
+  "tentacle_stir": {
+   "frames": 241,
+   "speed": 1.5,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 231592
+  },
+  "tentacle_tangle": {
+   "frames": 241,
+   "speed": 1.25,
+   "seconds": 8,
+   "camera": "Overview",
+   "bytes": 277516
+  },
+  "torus_chainmail_drape": {
+   "frames": 76,
+   "speed": 1,
+   "seconds": 2.5,
+   "camera": "Overview",
+   "bytes": 59171
+  },
+  "toy_box": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 36567
+  },
+  "01_crossed_lenses": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 21636
+  },
+  "02_bowl_and_jacks": {
+   "frames": 106,
+   "speed": 1,
+   "seconds": 3.5,
+   "camera": "Overview",
+   "bytes": 32801
+  },
+  "03_gyroid_sorter": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 15363
+  },
+  "04_vthread_nut_and_bolt": {
+   "frames": 106,
+   "speed": 1,
+   "seconds": 3.5,
+   "camera": "Overview, back x1.27",
+   "bytes": 52579
+  },
+  "05_mechanical_clock": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview, back x1.12",
+   "bytes": 163715
+  },
+  "06_all_terrain_car": {
+   "frames": 97,
+   "speed": 1,
+   "seconds": 3.2,
+   "camera": "following, x4.98 closer",
+   "bytes": 76351
+  },
+  "07_squishy_toy_stack": {
+   "frames": 76,
+   "speed": 1,
+   "seconds": 2.5,
+   "camera": "Overview",
+   "bytes": 22474
+  },
+  "08_portable_hole_and_wave": {
+   "frames": 121,
+   "speed": 1,
+   "seconds": 4,
+   "camera": "Overview",
+   "bytes": 63946
+  },
+  "09_conservation_oracles": {
+   "frames": 61,
+   "speed": 1,
+   "seconds": 2,
+   "camera": "Overview",
+   "bytes": 20417
+  },
+  "10_chains_squash_and_scale": {
+   "frames": 61,
+   "speed": 0.75,
+   "seconds": 2,
+   "camera": "Overview",
+   "bytes": 27291
+  },
+  "11_deformable_zoo_pile": {
+   "frames": 121,
+   "speed": 1,
+   "seconds": 4,
+   "camera": "Overview",
+   "bytes": 72344
+  },
+  "12_thin_plates_and_cards": {
+   "frames": 61,
+   "speed": 1,
+   "seconds": 2,
+   "camera": "Overview",
+   "bytes": 14548
+  },
+  "13_gyroid_blocks_16k": {
+   "frames": 181,
+   "speed": 0.267,
+   "seconds": 6,
+   "camera": "Overview",
+   "bytes": 128392
+  },
+  "14_gyroid_stack_100k": {
+   "frames": 181,
+   "speed": 0.25,
+   "seconds": 6,
+   "camera": "Overview",
+   "bytes": 264229
+  },
+  "box_stack_ten_high_contacts": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview, back x1.12",
+   "bytes": 21499
+  },
+  "mesh_pile_512_contacts": {
+   "frames": 91,
+   "speed": 1,
+   "seconds": 3,
+   "camera": "Overview",
+   "bytes": 173615
+  }
+ }
+}

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signed Distance Physics</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1420'/%3E%3Ccircle cx='13' cy='13.5' r='7.5' fill='none' stroke='%23338ced' stroke-width='3'/%3E%3Ccircle cx='20' cy='19.5' r='6' fill='none' stroke='%23e76624' stroke-width='3'/%3E%3C/svg%3E">
+<meta name="description" content="A GPU physics engine in which every body is a signed distance function: contact from the two functions alone, solved with augmented vertex block descent, all in WebGPU compute shaders. Live demo, method and measured results.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Signed Distance Physics">
+<meta property="og:description" content="A GPU physics engine in which every body is a signed distance function. Live WebGPU demo, the contact method step by step, and measured results.">
+<meta property="og:image" content="https://mikolalysenko.github.io/sdf-avbd/media/14_gyroid_stack_100k_1.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="site.css">
+<style>
+  .hero { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: 36px; align-items: center; padding: 52px 0 18px; }
+  @media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 22px; padding-top: 34px; } }
+  .hero .shot { border: 1px solid var(--line); border-radius: 14px; }
+  .hero figcaption a { color: var(--dim); text-decoration: underline; text-underline-offset: 2px; }
+  .start a.card { display: block; color: var(--text); padding: 18px 20px; transition: border-color 0.15s; }
+  .start a.card:hover { text-decoration: none; border-color: var(--link); }
+  .start a.card h3 { margin: 0 0 4px; font-size: 17px; }
+  .start a.card h3::after { content: " →"; color: var(--link); }
+  .start a.card p { margin: 0; color: var(--dim); font-size: 14.5px; }
+  .feature figcaption b { color: var(--text); font-weight: 600; }
+  .three h3 { margin-top: 0; }
+  .three p { color: #c9d1d9; font-size: 15px; }
+</style>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="index.html">Signed Distance Physics</a>
+  <nav>
+    <a href="demo/index.html">Live demo</a>
+    <a href="method/index.html">How contact works</a>
+    <a href="results/index.html">Results</a>
+    <a href="scenes/index.html">Scenes</a>
+    <a href="principles/index.html">2D principles</a>
+    <a href="https://github.com/mikolalysenko/sdf-avbd">Source</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+<section class="hero">
+  <div>
+    <p class="kicker">WebGPU · signed distance fields · block descent</p>
+    <h1>Physics where every body is a function</h1>
+    <p class="lead">A rigid, elastic or self-moving body is a signed distance function, and contact between any two
+      of them is found from the two functions alone. The broad phase, the contact search, the solve and the
+      integration all run in WebGPU compute shaders: the same ones in your browser and on the command line.</p>
+    <div class="btn-row">
+      <a class="btn primary" href="demo/index.html?play=1">Open the live demo</a>
+      <a class="btn" href="method/index.html">How contact works</a>
+      <a class="btn" href="results/index.html">Results</a>
+    </div>
+    <p class="small dim" style="margin-top:14px">The demo needs a browser with WebGPU. Without one, the
+      <a href="scenes/index.html">recordings</a> show every scene.</p>
+  </div>
+  <figure id="hero-media"></figure>
+</section>
+
+<section>
+  <div class="grid c4" id="tiles"></div>
+</section>
+
+<section class="start">
+  <h2>Start here</h2>
+  <div class="grid c3">
+    <a class="card" href="demo/index.html"><h3>Live demo</h3><p>All 65 scenes running in your browser. Grab a body and throw it, shoot marbles into a pile, load your own scene file.</p></a>
+    <a class="card" href="method/index.html"><h3>How contact works</h3><p>One pair of shapes followed through every stage of the method, then the engine's own counts for a hundred thousand bodies.</p></a>
+    <a class="card" href="results/index.html"><h3>Results</h3><p>Every scene simulated and checked, more than once: what passes, what fails, and how long a step takes.</p></a>
+    <a class="card" href="scenes/index.html"><h3>Scenes</h3><p>A recording of every scene, from two crossed lenses to a 102,401-body impact, each one click from the live demo.</p></a>
+    <a class="card" href="principles/index.html"><h3>The ideas in 2D</h3><p>Three small pages that cut the method down to two dimensions and 920 lines of plain JavaScript you can read in one sitting.</p></a>
+    <a class="card" href="https://github.com/mikolalysenko/sdf-avbd"><h3>Source</h3><p>The engine, the specification it is written against, the benchmark scenes with their independent checker, and the tests.</p></a>
+  </div>
+</section>
+
+<section>
+  <h2>A few scenes</h2>
+  <p class="prose dim">Recorded with the engine's own renderer. Point at one to play it.</p>
+  <div class="grid c3 feature" id="featured" style="margin-top:14px"></div>
+  <p style="margin-top:14px"><a href="scenes/index.html">All scenes →</a></p>
+</section>
+
+<section>
+  <h2>What it is</h2>
+  <div class="grid c3 three">
+    <div class="card pad">
+      <h3>Any shape, one contact routine</h3>
+      <p>Spheres, boxes, tori and gyroids, unions and cuts of them, free expressions, and meshes baked into grids
+        are all compiled into shader functions. There is no sphere-against-box or box-against-box code anywhere:
+        every pair goes through the same search, which may only evaluate the two functions.</p>
+    </div>
+    <div class="card pad">
+      <h3>Rigid, elastic, and moving by itself</h3>
+      <p>A map from material to space gives a body up to four extra coordinates. Left free with a material law they
+        make it elastic; driven by a program they make it crawl, walk or stir. The contact code does not change:
+        only the material's own speed at the contact is new.</p>
+    </div>
+    <div class="card pad">
+      <h3>Everything on the GPU</h3>
+      <p>Nothing is read back to the CPU while stepping. Poses come back only at output frames, so a step of the
+        largest benchmark scene, 102,401 bodies, is a few milliseconds of GPU time. The browser demo and the command-line simulator load the
+        very same modules.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Where it stands</h2>
+  <div class="note-box" id="status"><p>Loading the latest results…</p></div>
+</section>
+
+<section>
+  <h2>Run it yourself</h2>
+<pre><code>git clone https://github.com/mikolalysenko/sdf-avbd && cd sdf-avbd
+npm ci
+npm start                                  # the pages and the live demo on http://127.0.0.1:8080
+./sdf-sim scenarios/05_mechanical_clock.json out/clock
+uv run --with numpy python3 verify.py check scenarios/05_mechanical_clock.json out/clock
+npm test</code></pre>
+  <p class="small dim">Made and measured with Node 26. The simulator runs headless through Dawn (the <code>webgpu</code> package); the checker needs Python with numpy.</p>
+</section>
+</main>
+
+<footer class="site"><div class="wrap">
+  <span>Signed Distance Physics</span>
+  <span id="rev"></span>
+  <a href="https://github.com/mikolalysenko/sdf-avbd">Source on GitHub</a>
+</div></footer>
+
+<script type="module">
+import { h, tryJSON, fmtInt, fmtMs, verdict, stepMs, clip } from './site.js';
+
+const $ = (id) => document.getElementById(id);
+const [results, media, build] = await Promise.all([tryJSON('data/results.json'), tryJSON('media/media.json'), tryJSON('data/build.json')]);
+const short = (id) => id.replace(/_/g, ' ');
+const has = (id) => media && media.scenes && media.scenes[id];
+
+// hero: the first recording that exists
+const HERO = ['14_gyroid_stack_100k', '13_gyroid_blocks_16k', '07_squishy_toy_stack'];
+const hero = HERO.find(has);
+if (hero) {
+  const info = results?.scenes.find((sc) => sc.id === hero);
+  $('hero-media').append(clip(hero, { autoplay: true }),
+    h('figcaption', null, info ? `${info.title}. ${fmtInt(info.dynamic)} moving bodies, ${fmtMs(stepMs(info))} per step. ` : '', h('a', { href: `scenes/index.html#${hero}` }, 'About this scene')));
+}
+
+const FEATURED = [
+  ['05_mechanical_clock', 'A watch escapement: gears, a balance and its hairspring, driven through contact'],
+  ['07_squishy_toy_stack', 'A stack of squishy creatures whose eyes bulge when they are squashed'],
+  ['loco_tidepool', 'An octopus, two crabs and an anemone that move by changing shape'],
+  ['12_thin_plates_and_cards', 'Steel pellets at 18 m/s against a 3 mm shell, and a stack of slotted cards'],
+  ['chainmail_four_in_one_2304', 'Mail of 2,304 rings: lifting one drags a tent of rings up through the weave'],
+  ['mesh_pile_4k', '4,096 triangle meshes baked into grids, settling in a bin'],
+];
+const shown = FEATURED.filter(([id]) => has(id));
+$('featured').replaceChildren(...shown.map(([id, text]) => h('figure', null, clip(id, { thumb: false }),
+  h('figcaption', null, h('b', null, short(id)), ` · ${text}. `, h('a', { href: `demo/index.html?scene=${id}&play=1` }, 'Run live')))));
+if (shown.length === 0) $('featured').replaceChildren(h('p', { class: 'dim small' }, 'Recordings are not part of this copy of the site; the Scenes page lists every scene.'));
+
+if (results) {
+  const scenes = results.scenes.filter((sc) => sc.runs.some((r) => r.total > 0 || r.sim_failed));
+  const off = scenes.filter((sc) => sc.group === 'official'), ex = scenes.filter((sc) => sc.group === 'example');
+  const pass = (list) => list.filter((sc) => verdict(sc) === 'pass').length;
+  const big = (off.length ? off : scenes).reduce((m, sc) => (m && m.dynamic >= sc.dynamic ? m : sc), null);
+  const N = results.runs, runs = N === 1 ? 'one run' : `all ${N} runs`;
+  const tile = (label, value, unit, note) => h('div', { class: 'card tile' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value, unit ? h('small', null, ` ${unit}`) : null), h('div', { class: 'note' }, note));
+  $('tiles').replaceChildren(...[
+    big ? tile('Largest benchmark scene', fmtInt(big.dynamic), 'bodies', `${fmtMs(stepMs(big))} of GPU time per step`) : null,
+    tile('Benchmark scenes passing', String(pass(off)), `of ${off.length}`, `every check, in ${runs}`),
+    tile('Example scenes passing', String(pass(ex)), `of ${ex.length}`, `every check, in ${runs}`),
+    tile('Scenes to try', String(results.scenes.length), '', 'in the live demo and as recordings'),
+  ].filter(Boolean));
+  const failingOff = off.filter((sc) => verdict(sc) !== 'pass');
+  const names = (list) => list.map((sc) => short(sc.id)).join(', ');
+  $('status').replaceChildren(...[
+    h('p', null, h('b', null, `${pass(off)} of ${off.length} benchmark scenes and ${pass(ex)} of ${ex.length} example scenes pass every one of their checks in ${runs}`),
+      ` (measured ${(results.finished || results.started || '').slice(0, 10)} on ${results.environment.gpu}).`),
+    failingOff.length ? h('p', null, `In the benchmark suite, not passing: ${names(failingOff)}. `, `The suite’s rule is that a failing check is a bug in the engine, so ${failingOff.length === 1 ? 'this is an open bug' : 'these are open bugs'}.`) : null,
+    h('p', null, 'The examples are further scenes with checks of their own, several of them deliberately hard (momentum and energy kept, exact rest positions, puzzles that must stay assembled). The ', h('a', { href: 'results/index.html' }, 'results page'), ' lists every scene and every check, with the verifier’s output for the ones that fail.'),
+  ].filter(Boolean));
+} else {
+  $('status').replaceChildren(h('p', null, 'Results are not part of this copy of the site.'));
+}
+if (build) $('rev').textContent = `revision ${build.commit}`;
+</script>
+</body>
+</html>

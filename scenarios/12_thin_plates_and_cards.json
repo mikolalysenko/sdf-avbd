@@ -1,0 +1,599 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "12_thin_plates_and_cards",
+  "title": "18 m/s steel pellets hitting a 3 mm thin shell shield plus 10 slotted 2.4 mm SDF cards stacking",
+  "dt": 0.004166666666666667,
+  "duration": 2.0,
+  "output_hz": 60,
+  "gravity": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "shapes": {
+    "thin_shield": {
+      "type": "intersect",
+      "children": [
+        {
+          "type": "shell",
+          "thickness": 0.0012,
+          "round": 0.0003,
+          "child": {
+            "type": "transform",
+            "offset": [
+              -0.35,
+              0,
+              0
+            ],
+            "child": {
+              "type": "sphere",
+              "r": 0.35
+            }
+          }
+        },
+        {
+          "type": "box",
+          "half": [
+            0.08,
+            0.16,
+            0.16
+          ]
+        }
+      ]
+    },
+    "slotted_card": {
+      "type": "difference",
+      "base": {
+        "type": "box",
+        "half": [
+          0.055,
+          0.038,
+          0.0012
+        ],
+        "round": 0.0003
+      },
+      "subtract": {
+        "type": "union",
+        "children": [
+          {
+            "shape": {
+              "type": "extrude",
+              "half_height": 0.01,
+              "child": {
+                "type": "sphere",
+                "r": 0.012
+              }
+            },
+            "offset": [
+              -0.022,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "shape": {
+              "type": "extrude",
+              "half_height": 0.01,
+              "child": {
+                "type": "sphere",
+                "r": 0.012
+              }
+            },
+            "offset": [
+              0.022,
+              0.0,
+              0.0
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "bodies": [
+    {
+      "name": "catch_floor",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.18,
+          0.18,
+          0.015
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        -0.14,
+        -0.25,
+        -0.16
+      ],
+      "mu": 0.6
+    },
+    {
+      "name": "catch_back",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.01,
+          0.18,
+          0.16
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        -0.31,
+        -0.25,
+        0.0
+      ],
+      "mu": 0.5
+    },
+    {
+      "name": "catch_y0",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.18,
+          0.01,
+          0.16
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        -0.14,
+        -0.42,
+        0.0
+      ],
+      "mu": 0.5
+    },
+    {
+      "name": "catch_y1",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.18,
+          0.01,
+          0.16
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        -0.14,
+        -0.08,
+        0.0
+      ],
+      "mu": 0.5
+    },
+    {
+      "name": "thin_shield",
+      "motion": "static",
+      "shape": "thin_shield",
+      "pos": [
+        0.0,
+        -0.25,
+        0.0
+      ],
+      "mu": 0.45
+    },
+    {
+      "name": "card_table",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.12,
+          0.12,
+          0.015
+        ],
+        "round": 0.001
+      },
+      "pos": [
+        0.0,
+        0.25,
+        -0.015
+      ],
+      "mu": 0.65
+    },
+    {
+      "name": "pellet_0",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.009
+      },
+      "pos": [
+        -0.18,
+        -0.295,
+        0.0025
+      ],
+      "vel": [
+        18.0,
+        0.0,
+        0.5
+      ],
+      "density": 7800.0,
+      "mu": 0.4
+    },
+    {
+      "name": "pellet_1",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.009
+      },
+      "pos": [
+        -0.205,
+        -0.25,
+        0.0025
+      ],
+      "vel": [
+        18.0,
+        0.0,
+        0.5
+      ],
+      "density": 7800.0,
+      "mu": 0.4
+    },
+    {
+      "name": "pellet_2",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.009
+      },
+      "pos": [
+        -0.18,
+        -0.205,
+        0.0025
+      ],
+      "vel": [
+        18.0,
+        0.0,
+        0.5
+      ],
+      "density": 7800.0,
+      "mu": 0.4
+    },
+    {
+      "name": "pellet_3",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.009
+      },
+      "pos": [
+        -0.205,
+        -0.295,
+        0.0575
+      ],
+      "vel": [
+        18.0,
+        0.0,
+        0.5
+      ],
+      "density": 7800.0,
+      "mu": 0.4
+    },
+    {
+      "name": "pellet_4",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.009
+      },
+      "pos": [
+        -0.18,
+        -0.25,
+        0.0575
+      ],
+      "vel": [
+        18.0,
+        0.0,
+        0.5
+      ],
+      "density": 7800.0,
+      "mu": 0.4
+    },
+    {
+      "name": "pellet_5",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.009
+      },
+      "pos": [
+        -0.205,
+        -0.205,
+        0.0575
+      ],
+      "vel": [
+        18.0,
+        0.0,
+        0.5
+      ],
+      "density": 7800.0,
+      "mu": 0.4
+    },
+    {
+      "name": "card_00",
+      "motion": "dynamic",
+      "shape": "slotted_card",
+      "pos": [
+        -0.002,
+        0.25,
+        0.0025
+      ],
+      "quat": [
+        0.999800006667,
+        -0.0,
+        -0.0,
+        -0.019998666693
+      ],
+      "density": 1200.0,
+      "mu": 0.65
+    },
+    {
+      "name": "card_01",
+      "motion": "dynamic",
+      "shape": "slotted_card",
+      "pos": [
+        0.0,
+        0.25,
+        0.008
+      ],
+      "quat": [
+        0.999800006667,
+        0.0,
+        0.0,
+        0.019998666693
+      ],
+      "density": 1200.0,
+      "mu": 0.65
+    },
+    {
+      "name": "card_02",
+      "motion": "dynamic",
+      "shape": "slotted_card",
+      "pos": [
+        0.002,
+        0.25,
+        0.0135
+      ],
+      "quat": [
+        0.999800006667,
+        -0.0,
+        -0.0,
+        -0.019998666693
+      ],
+      "density": 1200.0,
+      "mu": 0.65
+    },
+    {
+      "name": "card_03",
+      "motion": "dynamic",
+      "shape": "slotted_card",
+      "pos": [
+        -0.002,
+        0.25,
+        0.019
+      ],
+      "quat": [
+        0.999800006667,
+        0.0,
+        0.0,
+        0.019998666693
+      ],
+      "density": 1200.0,
+      "mu": 0.65
+    },
+    {
+      "name": "card_04",
+      "motion": "dynamic",
+      "shape": "slotted_card",
+      "pos": [
+        0.0,
+        0.25,
+        0.0245
+      ],
+      "quat": [
+        0.999800006667,
+        -0.0,
+        -0.0,
+        -0.019998666693
+      ],
+      "density": 1200.0,
+      "mu": 0.65
+    },
+    {
+      "name": "card_05",
+      "motion": "dynamic",
+      "shape": "slotted_card",
+      "pos": [
+        0.002,
+        0.25,
+        0.03
+      ],
+      "quat": [
+        0.999800006667,
+        0.0,
+        0.0,
+        0.019998666693
+      ],
+      "density": 1200.0,
+      "mu": 0.65
+    },
+    {
+      "name": "card_06",
+      "motion": "dynamic",
+      "shape": "slotted_card",
+      "pos": [
+        -0.002,
+        0.25,
+        0.0355
+      ],
+      "quat": [
+        0.999800006667,
+        -0.0,
+        -0.0,
+        -0.019998666693
+      ],
+      "density": 1200.0,
+      "mu": 0.65
+    },
+    {
+      "name": "card_07",
+      "motion": "dynamic",
+      "shape": "slotted_card",
+      "pos": [
+        0.0,
+        0.25,
+        0.041
+      ],
+      "quat": [
+        0.999800006667,
+        0.0,
+        0.0,
+        0.019998666693
+      ],
+      "density": 1200.0,
+      "mu": 0.65
+    },
+    {
+      "name": "card_08",
+      "motion": "dynamic",
+      "shape": "slotted_card",
+      "pos": [
+        0.002,
+        0.25,
+        0.0465
+      ],
+      "quat": [
+        0.999800006667,
+        -0.0,
+        -0.0,
+        -0.019998666693
+      ],
+      "density": 1200.0,
+      "mu": 0.65
+    },
+    {
+      "name": "card_09",
+      "motion": "dynamic",
+      "shape": "slotted_card",
+      "pos": [
+        -0.002,
+        0.25,
+        0.052
+      ],
+      "quat": [
+        0.999800006667,
+        0.0,
+        0.0,
+        0.019998666693
+      ],
+      "density": 1200.0,
+      "mu": 0.65
+    }
+  ],
+  "checks": [
+    {
+      "label": "zero 18 m/s pellets tunnel past 3 mm shell (x <= +0.005 m)",
+      "type": "contained",
+      "bodies": [
+        "pellet_0",
+        "pellet_1",
+        "pellet_2",
+        "pellet_3",
+        "pellet_4",
+        "pellet_5"
+      ],
+      "at": 2.0,
+      "box": [
+        [
+          -0.32,
+          -0.43,
+          -0.16
+        ],
+        [
+          0.005,
+          -0.07,
+          0.25
+        ]
+      ]
+    },
+    {
+      "label": "all 10 thin 2.4 mm cards stay stacked above table",
+      "type": "contained",
+      "bodies": [
+        "card_00",
+        "card_01",
+        "card_02",
+        "card_03",
+        "card_04",
+        "card_05",
+        "card_06",
+        "card_07",
+        "card_08",
+        "card_09"
+      ],
+      "at": 2.0,
+      "box": [
+        [
+          -0.08,
+          0.17,
+          0.0008
+        ],
+        [
+          0.08,
+          0.33,
+          0.04
+        ]
+      ]
+    },
+    {
+      "label": "top card rests at ~10-card height (>= 21 mm)",
+      "type": "value",
+      "body": "card_09",
+      "observable": "com.z",
+      "at": 2.0,
+      "min": 0.021
+    },
+    {
+      "label": "card stack overlap <= 0.25 mm",
+      "type": "penetration",
+      "bodies": [
+        "card_table",
+        "card_00",
+        "card_01",
+        "card_02",
+        "card_03",
+        "card_04",
+        "card_05",
+        "card_06",
+        "card_07",
+        "card_08",
+        "card_09"
+      ],
+      "window": [
+        1.5,
+        2.0
+      ],
+      "frames": "every:6",
+      "max": 0.00025
+    },
+    {
+      "label": "cards and pellets settle quietly",
+      "type": "rms_speed",
+      "at": 2.0,
+      "max": 0.005
+    },
+    {
+      "label": "active GPU step p50 <= 2.5 ms",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 2.5
+    }
+  ]
+}

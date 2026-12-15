@@ -1,0 +1,201 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "painted_tunnel",
+ "title": "Painted tunnel: the runner passes through the painted disc and the bore behind it, the pursuer stops on the paint, a third ball stops on the wall",
+ "source": "sdf-contact/webgpu/shapedemos.js (painted tunnel) and docs/cartoon-physics.md",
+ "notes": "Zero gravity, frictionless. A wall with a bore (difference of a box and a capsule) is plugged by a thin painted disc; no_collide lets the runner ignore the paint. Exact outcome: runner keeps 0.32 m/s and ends at x = +0.194 m; pursuer stops at x = -0.028 m at t = 0.506 s; the wide ball stops on the wall face at x = -0.026 m at t = 0.5125 s.",
+ "dt": 0.004166666666666667,
+ "duration": 1.2,
+ "output_hz": 120,
+ "gravity": [
+  0,
+  0,
+  0
+ ],
+ "shapes": {},
+ "bodies": [
+  {
+   "name": "wall",
+   "motion": "static",
+   "shape": {
+    "type": "difference",
+    "base": {
+     "type": "box",
+     "half": [
+      0.012,
+      0.19,
+      0.105
+     ]
+    },
+    "subtract": {
+     "type": "transform",
+     "quat": [
+      0.7071067811865476,
+      0.0,
+      0.7071067811865476,
+      0.0
+     ],
+     "child": {
+      "type": "capsule",
+      "r": 0.068,
+      "half_length": 0.06
+     }
+    }
+   },
+   "pos": [
+    0,
+    0,
+    0.1
+   ],
+   "mu": 0.0
+  },
+  {
+   "name": "paint",
+   "motion": "static",
+   "shape": {
+    "type": "expr",
+    "bounds": [
+     0.068,
+     0.068,
+     0.006
+    ],
+    "lipschitz": 1.0,
+    "vars": {
+     "r": 0.068,
+     "h": 0.006
+    },
+    "expr": "let rr = hypot(x, y) - r; let zz = abs(z) - h; return hypot(max(rr, 0.0), max(zz, 0.0)) + min(max(rr, zz), 0.0)"
+   },
+   "pos": [
+    -0.008,
+    0,
+    0.1
+   ],
+   "quat": [
+    0.7071067811865476,
+    0.0,
+    0.7071067811865476,
+    0.0
+   ],
+   "mu": 0.0
+  },
+  {
+   "name": "runner",
+   "motion": "dynamic",
+   "shape": {
+    "type": "sphere",
+    "r": 0.014
+   },
+   "pos": [
+    -0.19,
+    -0.026,
+    0.1
+   ],
+   "vel": [
+    0.32,
+    0,
+    0
+   ],
+   "density": 1000.0,
+   "mu": 0.0
+  },
+  {
+   "name": "pursuer",
+   "motion": "dynamic",
+   "shape": {
+    "type": "sphere",
+    "r": 0.014
+   },
+   "pos": [
+    -0.19,
+    0.026,
+    0.1
+   ],
+   "vel": [
+    0.32,
+    0,
+    0
+   ],
+   "density": 1000.0,
+   "mu": 0.0
+  },
+  {
+   "name": "wide",
+   "motion": "dynamic",
+   "shape": {
+    "type": "sphere",
+    "r": 0.014
+   },
+   "pos": [
+    -0.19,
+    0.125,
+    0.1
+   ],
+   "vel": [
+    0.32,
+    0,
+    0
+   ],
+   "density": 1000.0,
+   "mu": 0.0
+  }
+ ],
+ "no_collide": [
+  [
+   "runner",
+   "paint"
+  ],
+  [
+   "wide",
+   "paint"
+  ]
+ ],
+ "checks": [
+  {
+   "label": "runner passes through paint and bore at unchanged speed (x = 0.194)",
+   "type": "value",
+   "body": "runner",
+   "observable": "pos.x",
+   "at": 1.2,
+   "target": 0.194,
+   "tol": 0.0005
+  },
+  {
+   "label": "runner is not deflected",
+   "type": "value",
+   "body": "runner",
+   "observable": "pos.y",
+   "at": 1.2,
+   "target": -0.026,
+   "tol": 0.0002
+  },
+  {
+   "label": "pursuer stops on the paint (x = -0.028)",
+   "type": "value",
+   "body": "pursuer",
+   "observable": "pos.x",
+   "at": 1.2,
+   "target": -0.028,
+   "tol": 0.0005
+  },
+  {
+   "label": "wide ball stops on the wall (x = -0.026)",
+   "type": "value",
+   "body": "wide",
+   "observable": "pos.x",
+   "at": 1.2,
+   "target": -0.026,
+   "tol": 0.0005
+  },
+  {
+   "label": "stopped balls are at rest",
+   "type": "rms_speed",
+   "bodies": [
+    "pursuer",
+    "wide"
+   ],
+   "at": 1.2,
+   "max": 0.002
+  }
+ ]
+}

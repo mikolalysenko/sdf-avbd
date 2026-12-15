@@ -1,0 +1,109 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "mesh_drop_pair",
+ "title": "Two baked triangle meshes (trefoil knot, gear) dropped on a slab",
+ "source": "review",
+ "notes": "Smallest scene with grid shapes (sampled SDFs baked from triangle meshes by scripts/mesh_sdf.mjs). Both must come to rest on the slab without sinking into it or into each other.",
+ "dt": 0.004166666666666667,
+ "duration": 2.0,
+ "output_hz": 60,
+ "gravity": [
+  0,
+  0,
+  -9.81
+ ],
+ "shapes": {
+  "trefoil": {
+   "type": "grid",
+   "file": "meshes/trefoil_knot.sdfgrid"
+  },
+  "gear": {
+   "type": "grid",
+   "file": "meshes/gear.sdfgrid"
+  }
+ },
+ "bodies": [
+  {
+   "name": "slab",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.2,
+     0.2,
+     0.02
+    ],
+    "round": 0.003
+   },
+   "pos": [
+    0,
+    0,
+    -0.02
+   ],
+   "mu": 0.6
+  },
+  {
+   "name": "gear",
+   "motion": "dynamic",
+   "shape": "gear",
+   "pos": [
+    0,
+    0,
+    0.03
+   ],
+   "quat": [
+    0.9659258,
+    0.258819,
+    0,
+    0
+   ],
+   "density": 1200,
+   "mu": 0.5
+  },
+  {
+   "name": "knot",
+   "motion": "dynamic",
+   "shape": "trefoil",
+   "pos": [
+    0.01,
+    0.005,
+    0.08
+   ],
+   "quat": [
+    0.9238795,
+    0,
+    0.3826834,
+    0
+   ],
+   "density": 1200,
+   "mu": 0.5
+  }
+ ],
+ "checks": [
+  {
+   "type": "penetration",
+   "label": "no body sinks more than 1 mm into another or the slab",
+   "max": 0.001,
+   "frames": "all"
+  },
+  {
+   "type": "speed",
+   "label": "both at rest at the end",
+   "max": 0.02
+  },
+  {
+   "type": "inside_box",
+   "label": "both stay on the slab",
+   "lo": [
+    -0.2,
+    -0.2,
+    -0.005
+   ],
+   "hi": [
+    0.2,
+    0.2,
+    0.2
+   ]
+  }
+ ]
+}

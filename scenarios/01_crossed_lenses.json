@@ -1,0 +1,214 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "01_crossed_lenses",
+  "title": "Sharp biconvex intersect lenses in a 4-point crossed crease saddle under reversing shear",
+  "dt": 0.004166666666666667,
+  "duration": 3.0,
+  "output_hz": 60,
+  "gravity": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "shapes": {
+    "lens": {
+      "type": "intersect",
+      "children": [
+        {
+          "type": "transform",
+          "offset": [
+            0,
+            0,
+            -0.096
+          ],
+          "child": {
+            "type": "sphere",
+            "r": 0.12
+          }
+        },
+        {
+          "type": "transform",
+          "offset": [
+            0,
+            0,
+            0.096
+          ],
+          "child": {
+            "type": "sphere",
+            "r": 0.12
+          }
+        }
+      ]
+    },
+    "x_blade": {
+      "type": "union",
+      "children": [
+        {
+          "shape": "lens",
+          "quat": [
+            0.653281482438,
+            0.653281482438,
+            0.270598050073,
+            0.270598050073
+          ]
+        },
+        {
+          "shape": "lens",
+          "quat": [
+            0.653281482438,
+            0.653281482438,
+            -0.270598050073,
+            -0.270598050073
+          ]
+        }
+      ]
+    }
+  },
+  "bodies": [
+    {
+      "name": "floor",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.28,
+          0.28,
+          0.02
+        ],
+        "round": 0.002
+      },
+      "pos": [
+        0,
+        0,
+        -0.095
+      ],
+      "mu": 0.8
+    },
+    {
+      "name": "rail_front",
+      "motion": "static",
+      "shape": "lens",
+      "pos": [
+        0.0,
+        -0.025,
+        0.0
+      ],
+      "quat": [
+        0.706541171182,
+        0.706541171182,
+        0.028276729379,
+        0.028276729379
+      ],
+      "mu": 0.85
+    },
+    {
+      "name": "rail_back",
+      "motion": "static",
+      "shape": "lens",
+      "pos": [
+        0.0,
+        0.025,
+        0.0
+      ],
+      "quat": [
+        0.706541171182,
+        0.706541171182,
+        -0.028276729379,
+        -0.028276729379
+      ],
+      "mu": 0.85
+    },
+    {
+      "name": "bridge_lens",
+      "motion": "dynamic",
+      "shape": "x_blade",
+      "pos": [
+        0.0,
+        0.0,
+        0.1325
+      ],
+      "density": 900.0,
+      "mu": 0.85
+    },
+    {
+      "name": "cap_lens",
+      "motion": "dynamic",
+      "shape": "lens",
+      "pos": [
+        0.0,
+        0.0,
+        0.2305
+      ],
+      "density": 900.0,
+      "mu": 0.85
+    }
+  ],
+  "forces": [
+    {
+      "body": "cap_lens",
+      "point": [
+        0,
+        0,
+        0.005
+      ],
+      "force": [
+        0.22,
+        0.1,
+        0.0
+      ],
+      "t0": 0.6,
+      "t1": 1.1
+    },
+    {
+      "body": "cap_lens",
+      "point": [
+        0,
+        0,
+        0.005
+      ],
+      "force": [
+        -0.22,
+        -0.1,
+        0.0
+      ],
+      "t0": 1.2,
+      "t1": 1.7
+    }
+  ],
+  "checks": [
+    {
+      "label": "deepest crease overlap",
+      "type": "penetration",
+      "max": 0.0004,
+      "frames": "every:3"
+    },
+    {
+      "label": "bridge stays upright on rails",
+      "type": "value",
+      "body": "bridge_lens",
+      "observable": "com.z",
+      "at": 3.0,
+      "min": 0.12
+    },
+    {
+      "label": "cap lens stays supported above bridge",
+      "type": "value",
+      "body": "cap_lens",
+      "observable": "com.z",
+      "at": 3.0,
+      "min": 0.21
+    },
+    {
+      "label": "stack settles quietly after shear",
+      "type": "rms_speed",
+      "at": 3.0,
+      "max": 0.004
+    },
+    {
+      "label": "active GPU step p50 <= 1.5 ms",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 1.5
+    }
+  ]
+}

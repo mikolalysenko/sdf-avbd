@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two fields in contact · Signed Distance Physics</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1420'/%3E%3Ccircle cx='13' cy='13.5' r='7.5' fill='none' stroke='%23338ced' stroke-width='3'/%3E%3Ccircle cx='20' cy='19.5' r='6' fill='none' stroke='%23e76624' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="principles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">Signed Distance Physics · principles</a>
+  <nav>
+    <a class="here" href="contact.html">1 · Two fields in contact</a>
+    <a href="solver.html">2 · A contact solver</a>
+    <a href="moving.html">3 · A field that moves</a>
+    <a href="../demo/index.html">3D demo</a>
+    <a href="../index.html">Overview</a>
+  </nav>
+</header>
+
+<h1>Two fields in contact</h1>
+<p class="lead">A shape is a function that is <b>negative inside</b> and grows with distance outside. Finding where two
+shapes touch is then one question asked of two functions, and the code that answers it never learns what the shapes are.
+Drag shape B against shape A.</p>
+<span class="scope">2D · CPU · a teaching reduction of the 3D GPU engine</span>
+
+<div class="stage">
+  <div class="canvas-wrap">
+    <canvas id="view"></canvas>
+    <div class="hud" id="hud"></div>
+    <div class="hint">drag B · ← → turn it</div>
+  </div>
+  <aside class="panel">
+    <h3>Shapes</h3>
+    <label class="pick">A (fixed) <select id="a"></select></label>
+    <label class="pick">B (drag) <select id="b"></select></label>
+    <div class="buttons">
+      <button id="ccw" title="turn B anticlockwise">↺ turn</button>
+      <button id="cw" title="turn B clockwise">turn ↻</button>
+      <button id="reset">reset</button>
+    </div>
+    <h3>Show</h3>
+    <label class="check"><input type="checkbox" id="fields" checked><span>the two fields<small>level sets outside each shape</small></span></label>
+    <label class="check"><input type="checkbox" id="probes" checked><span>1 · two probes<small>one evaluation at each centre</small></span></label>
+    <label class="check"><input type="checkbox" id="search" checked><span>2 · search<small>cells dropped whole, cells kept</small></span></label>
+    <label class="check"><input type="checkbox" id="polish" checked><span>3 · polish<small>from the best cells down to a witness</small></span></label>
+    <h3>Settings</h3>
+    <label class="row" title="as a share of the smaller shape's feature size">contact band <input type="range" id="margin" min="0.05" max="0.8" step="0.05" value="0.35"><output for="margin"></output></label>
+    <label class="row">rows per pair <input type="range" id="maxWitness" min="1" max="4" step="1" value="4"><output for="maxWitness"></output></label>
+    <label class="check"><input type="checkbox" id="mollify" checked><span>smoothing stencil<small>read the fields through three points, so the gradient does not jump at a corner</small></span></label>
+    <h3>This search</h3>
+    <dl class="read">
+      <dt>outcome</dt><dd id="r-pass"></dd>
+      <dt>cells kept / visited</dt><dd id="r-cells"></dd>
+      <dt>field evaluations</dt><dd id="r-evals"></dd>
+      <dt>witnesses</dt><dd id="r-wit"></dd>
+      <dt>closest gap</dt><dd id="r-gap"></dd>
+    </dl>
+    <h3>The solver's last step</h3>
+    <dl class="read">
+      <dt>how it got its rows</dt><dd id="r-step"></dd>
+      <dt>field evaluations</dt><dd id="r-stepevals"></dd>
+    </dl>
+    <p class="cap">The picture always shows a full search. The running solver searches only when the pair has moved; otherwise
+    it polishes the witnesses it already has (“carried”).</p>
+  </aside>
+</div>
+
+<section class="notes">
+  <h2>What happens, in order</h2>
+  <ol>
+    <li><b>Two probes.</b> Evaluate A's field at B's centre. The answer is a radius inside which there is certainly none
+      of A (solid circle). If that circle holds all of B plus the contact band (dashed circle), the pair is done:
+      one evaluation each way rejects most pairs whose boxes overlap.</li>
+    <li><b>Search.</b> At any point <code>p</code>, <code>dA(p) + dB(p)</code> is at least the gap between the two
+      surfaces, and <code>T(p) = 2·max(dA, dB)</code> is at least that sum. <code>T</code> changes by at most 2 per unit
+      length, so a square whose centre has <code>T</code> larger than the band plus twice its half-diagonal cannot hold
+      a contact and is <span class="key" style="border:1px solid #6e7681"></span>dropped whole. The others are split
+      until they are small: <span class="key" style="background:#58a6ff"></span>kept cells.</li>
+    <li><b>Polish.</b> From the deepest kept cell, and from cells far from it, walk downhill on <code>T</code> to a
+      point where the two fields are equal and their gradients oppose. That point is a <b>witness</b>: it sits midway
+      between the closest pair of surface points. The fields are read through a small three-point stencil, which keeps
+      the gradient continuous across a corner or a tip.</li>
+    <li><b>Row.</b> A witness becomes two material points (one on each surface), a normal and a gap. That is all the
+      solver is given. On a flat face every point is a closest point, so extra rows are held spread over the face to
+      carry the moment.</li>
+    <li><b>Carry.</b> On the next step each witness is polished again from its own two material points. The search
+      runs again only when the pair has moved by more than half a percent of its size, and now and then regardless.</li>
+  </ol>
+  <div class="try"><b>Try</b> the gear against the crescent's tips (several witnesses at once); the ring as A, which
+    starts with B inside it (contact from the inside); a sharp box corner on a flat side with the smoothing stencil
+    off; a contact band of 0.05, where the search has almost nothing left to look at.</div>
+  <h2>Two things worth noticing</h2>
+  <p><b>The gear is not a distance.</b> Its field is the formula <code>r − R(1 + a·cos 6φ)</code>, whose slope is larger
+    than 1 on the flanks of the teeth. It declares a bound on that slope; the search divides by it, and the polish
+    divides each value by the local slope. Nothing else changes.</p>
+  <p><b>A field built with min and max is a lower bound, not always the distance.</b> Near the cut-away part of the
+    crescent the field still “sees” the disc that was removed. A witness far from contact can therefore stand between
+    points that are not both on a surface (drawn dashed, its gap marked ≥). As the gap closes the bound becomes exact,
+    which is the only place the solver needs it.</p>
+</section>
+
+<footer>The code on this page is <a href="sdf2d.js">sdf2d.js</a> (fields, search, solver) and
+<a href="view2d.js">view2d.js</a> (drawing). B is held off A by the solver of page 2, with gravity off and a brake so
+that it stays where you leave it. The engine does the same search in 3D on the GPU for every pair at once, and adds
+a swept test for thin walls that this page leaves out.</footer>
+
+<script type="module">
+import * as S from './sdf2d.js';
+import * as SC from './scenes2d.js';
+import * as V from './view2d.js';
+
+const $ = (id) => document.getElementById(id);
+const names = Object.keys(SC.SHAPES);
+const selA = V.choice('a', names, () => build()), selB = V.choice('b', names, () => build());
+if (!V.query.has('a')) selA.set('crescent');
+if (!V.query.has('b')) selB.set('gear');
+const layers = {};
+for (const id of ['fields', 'probes', 'search', 'polish']) layers[id] = V.toggle(id, () => {});
+const band = V.slider('margin', (v) => { sc.world.opts.margin = v; }, (v) => v.toFixed(2));
+const rowsMax = V.slider('maxWitness', (v) => { sc.world.opts.maxWitness = v; });
+const smooth = V.toggle('mollify', (on) => { sc.world.opts.mollify = on; });
+
+let sc, spin = 0, trace = {}, wit = [], pass = '', evals = 0;
+const view = V.makeView($('view'), [-0.95, -0.68, 0.95, 0.68]);
+
+function build() {
+  sc = SC.pair({ a: selA.value, b: selB.value, margin: band.value, maxWitness: rowsMax.value, mollify: smooth.on });
+  // the page opens on the gear sitting in the crescent's mouth; any other pair starts with B clear of A
+  const start = selA.value === 'crescent' && selB.value === 'gear' ? [0.297, 0.018, 0.26] : [sc.B.x, sc.B.y, sc.B.a];
+  S.setPose(sc.B, V.num('bx', start[0]), V.num('by', start[1]), V.num('ba', start[2]));
+  window.sim = { t: 0, steps: 0, deepest: 0, watch: () => ({ x: sc.B.x, y: sc.B.y, grabbed: !!sc.world.grab, deepest: window.sim.deepest }) };
+}
+
+function step() {
+  const w = sc.world, B = sc.B;
+  if (spin) B.w = 2.2 * spin;
+  S.stepWorld(w);
+  // the page's brake (not part of the solver): B stays where it is left
+  const keep = w.grab ? 0.9 : 0.8;
+  B.vx *= keep; B.vy *= keep; B.w *= keep;
+  window.sim.t = w.t; window.sim.steps = w.step; window.sim.deepest = Math.min(window.sim.deepest, w.stats.minGap);
+}
+
+// a full search at the pose on screen, recorded
+function look() {
+  const w = sc.world;
+  S.beginStep(sc.A, w.t, w.t); S.beginStep(sc.B, w.t, w.t);
+  const cache = { id: 0, wit: [], searched: null }, e0 = S.counters.evals;
+  trace = {};
+  pass = S.pairContacts(sc.A, sc.B, cache, { h: w.h, step: 0, opts: w.opts }, trace);
+  evals = S.counters.evals - e0;
+  wit = cache.wit;
+}
+
+const onSurface = (b, X) => Math.abs(b.shape(X[0], X[1], 0)) < 0.015 * b.scale;
+
+function draw() {
+  const { ctx } = view, { A, B, world } = sc, cA = V.colorOf(A), cB = V.colorOf(B);
+  look();
+  view.begin();
+  if (layers.fields.on) { V.drawLevels(view, A, { step: 0.04, count: 6 }); V.drawLevels(view, B, { step: 0.04, count: 6 }); }
+  if (layers.search.on && trace.cells) {
+    ctx.beginPath();
+    for (const c of trace.cells) if (!c[4]) ctx.rect(c[0] - c[2], c[1] - c[3], 2 * c[2], 2 * c[3]);
+    ctx.lineWidth = view.px; ctx.strokeStyle = 'rgba(139, 148, 158, 0.38)'; ctx.stroke();
+    ctx.beginPath();
+    for (const c of trace.cells) if (c[4]) ctx.rect(c[0] - c[2], c[1] - c[3], 2 * c[2], 2 * c[3]);
+    ctx.fillStyle = 'rgba(88, 166, 255, 0.55)'; ctx.fill();
+  }
+  V.drawBody(view, A, { mark: false });
+  V.drawBody(view, B);
+  if (pass === 'apart') {
+    for (const b of [A, B]) { ctx.beginPath(); ctx.rect(b.box[0], b.box[1], b.box[2] - b.box[0], b.box[3] - b.box[1]); ctx.setLineDash([5 * view.px, 5 * view.px]); ctx.lineWidth = view.px; ctx.strokeStyle = V.colorOf(b); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  if (layers.probes.on && trace.probes) {
+    const pr = trace.probes, ring = (b, r, color, dash) => { ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(r, 0), 0, 2 * Math.PI); ctx.setLineDash(dash ? [6 * view.px, 5 * view.px] : []); ctx.lineWidth = 1.2 * view.px; ctx.strokeStyle = color; ctx.stroke(); ctx.setLineDash([]); };
+    const out = pass === 'rejected';
+    // at B's centre: the circle that certainly holds none of A, and the circle that holds all of B plus the band
+    ring(B, pr.fa, out && pr.fa > pr.rb + trace.reach ? V.INK.good : cA, false); ring(B, pr.rb + trace.reach, cB, true);
+    ring(A, pr.fb, out && pr.fb > pr.ra + trace.reach ? V.INK.good : cB, false); ring(A, pr.ra + trace.reach, cA, true);
+    view.dot(A.x, A.y, 2.5, cA); view.dot(B.x, B.y, 2.5, cB);
+  }
+  if (layers.polish.on && trace.paths) {
+    for (const { path, full } of trace.paths) {
+      ctx.beginPath();
+      path.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+      ctx.lineWidth = 1.2 * view.px; ctx.strokeStyle = full ? V.INK.warn : 'rgba(240, 136, 62, 0.5)'; ctx.stroke();
+      view.dot(path[0][0], path[0][1], 2, V.INK.warn);
+    }
+  }
+  let closest = Infinity;
+  for (const w of wit) {
+    const a = S.place(A, w.XA[0], w.XA[1], [0, 0]), b = S.place(B, w.XB[0], w.XB[1], [0, 0]);
+    const exact = onSurface(A, w.XA) && onSurface(B, w.XB);
+    view.line(a[0], a[1], b[0], b[1], V.INK.text, exact ? 2 : 1, exact ? null : [4, 4]);
+    if (exact) { view.dot(a[0], a[1], 3, cA); view.dot(b[0], b[1], 3, cB); }
+    view.dot(w.px, w.py, 3.2, V.INK.text, 1.4);
+    view.text(`${exact ? '' : '≥ '}${V.fmt.mm(w.gap)}`, w.px, w.py, { color: exact ? V.INK.text : V.INK.dim, dx: 9, dy: -10 });
+    if (exact) closest = Math.min(closest, w.gap);
+  }
+  V.drawGrab(view, world);
+  view.text('A', A.x, A.y, { color: cA, size: 13, dx: 8, dy: 10 });
+  view.text('B', B.x, B.y, { color: cB, size: 13, dx: 8, dy: 10 });
+
+  const kept = trace.cells ? trace.cells.filter((c) => c[4]).length : 0, visited = trace.cells ? trace.cells.length : 0;
+  const outcome = { apart: 'boxes apart', rejected: 'rejected by the probes', searched: 'searched', carried: 'carried' }[pass];
+  $('r-pass').textContent = outcome; $('r-pass').className = pass === 'searched' ? '' : 'good';
+  $('r-cells').textContent = pass === 'searched' ? `${kept} / ${visited}` : '–';
+  $('r-evals').textContent = evals;
+  $('r-wit').textContent = wit.length;
+  $('r-gap').textContent = Number.isFinite(closest) ? V.fmt.mm(closest) : '–';
+  const st = world.stats, how = st.searched ? 'searched' : st.carried ? 'carried' : st.rejected ? 'rejected by the probes' : 'boxes apart';
+  $('r-step').textContent = how; $('r-step').className = how === 'searched' ? '' : 'good';
+  $('r-stepevals').textContent = st.evals;
+  $('hud').innerHTML = `<span>outcome <b>${outcome}</b></span><span>field evaluations <b>${evals}</b></span><span>witnesses <b>${wit.length}</b></span>`;
+}
+
+V.grabWithPointer(view, () => sc.world);
+const hold = (id, dir) => { const el = $(id); el.addEventListener('pointerdown', () => { spin = dir; }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => { spin = 0; }); };
+hold('ccw', 1); hold('cw', -1);
+window.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') spin = 1; if (e.key === 'ArrowRight') spin = -1; });
+window.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') spin = 0; });
+$('reset').addEventListener('click', build);
+
+build();
+if (V.query.has('still')) {
+  for (let i = 0; i < 2; i++) step();
+  draw();
+  window.ready = true;
+} else {
+  V.loop({ h: sc.world.h, step, draw });
+}
+</script>
+</body>
+</html>

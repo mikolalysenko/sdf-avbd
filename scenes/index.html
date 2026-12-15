@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scenes · Signed Distance Physics</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1420'/%3E%3Ccircle cx='13' cy='13.5' r='7.5' fill='none' stroke='%23338ced' stroke-width='3'/%3E%3Ccircle cx='20' cy='19.5' r='6' fill='none' stroke='%23e76624' stroke-width='3'/%3E%3C/svg%3E">
+<meta name="description" content="Every scene of the engine as a recording: the fourteen of the benchmark suite and fifty-one examples, each one click from the live WebGPU demo.">
+<link rel="stylesheet" href="../site.css">
+<style>
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+  .scene { display: flex; flex-direction: column; overflow: hidden; }
+  .scene .shot { border-radius: 0; }
+  .scene .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .scene h3 { margin: 0; font-size: 15.5px; }
+  .scene .title { color: var(--dim); font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .scene .meta { font-size: 12.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .scene .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: auto; padding-top: 4px; font-size: 13.5px; }
+  .scene .foot .status { margin-right: auto; }
+  .scene button.link { all: unset; cursor: pointer; color: var(--link); }
+  .scene button.link:hover { text-decoration: underline; }
+  .noshot { display: grid; place-items: center; color: var(--dim); font-size: 13px; }
+  dialog { width: min(1000px, calc(100vw - 24px)); max-height: calc(100vh - 24px); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); padding: 0; }
+  dialog::backdrop { background: rgba(1, 4, 9, 0.75); }
+  dialog .in { padding: 18px 20px 22px; }
+  dialog h2 { margin: 0 0 4px; font-size: 21px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+  dialog .close { all: unset; cursor: pointer; float: right; font-size: 22px; line-height: 1; padding: 2px 8px; color: var(--dim); border-radius: 6px; }
+  dialog .close:hover { color: var(--text); background: var(--raised); }
+  dialog .strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 0; }
+  dialog .strip figcaption { margin-top: 3px; font-size: 12px; }
+  dialog .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 28px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="../index.html">Signed Distance Physics</a>
+  <nav>
+    <a href="../demo/index.html">Live demo</a>
+    <a href="../method/index.html">How contact works</a>
+    <a href="../results/index.html">Results</a>
+    <a href="index.html" aria-current="page">Scenes</a>
+    <a href="../principles/index.html">2D principles</a>
+    <a href="https://github.com/mikolalysenko/sdf-avbd">Source</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+<section class="page-head">
+  <p class="kicker">Every scene, recorded</p>
+  <h1>Scenes</h1>
+  <p class="lead" id="lead">The fourteen scenes of the benchmark suite and the examples around them. Each recording was
+    made by the engine's own renderer; point at one to play it, or run the same file live in your browser.</p>
+</section>
+
+<section>
+  <div class="filters" id="filters"></div>
+  <div class="cards" id="cards"></div>
+</section>
+</main>
+
+<dialog id="detail" aria-labelledby="detail-title"></dialog>
+
+<footer class="site"><div class="wrap">
+  <span>Signed Distance Physics</span>
+  <a href="../index.html">Overview</a>
+  <a href="../results/index.html">Results</a>
+  <a href="https://github.com/mikolalysenko/sdf-avbd">Source on GitHub</a>
+</div></footer>
+
+<script type="module" src="scenes.js"></script>
+</body>
+</html>

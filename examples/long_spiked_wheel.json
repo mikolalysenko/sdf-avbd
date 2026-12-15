@@ -1,0 +1,171 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "long_spiked_wheel",
+ "title": "A 552 mm drum with ninety tapered spikes rolls across the floor on 4 mm spike tips",
+ "source": "sdf-contact/webgpu/shapedemos.js (wheelDistance, spiked wheel scene)",
+ "notes": "One expr field: a rounded drum, two families of ten-fold spike rings (five and four rings, offset by half a sector) and an axle bore. The wheel starts rolling without slip (0.33 m/s, 3.7 rad/s at a 90 mm tip radius), so the load is handed from spike ring to spike ring. Reference: an ideal rimless wheel with inelastic spike landings keeps 96 % of its angular velocity per handover and travels 0.62-0.65 m before it rocks to rest (review/tools/rimless_wheel.py), so it must reach the far rail 0.44 m away. The axle height stays between 86 and 92 mm and no tip sinks into the floor.",
+ "dt": 0.004166666666666667,
+ "duration": 3.0,
+ "output_hz": 60,
+ "gravity": [
+  0,
+  0,
+  -9.81
+ ],
+ "shapes": {
+  "spiked_wheel": {
+   "type": "expr",
+   "bounds": [
+    0.096,
+    0.288,
+    0.096
+   ],
+   "lipschitz": 1.0,
+   "vars": {
+    "sec": 0.6283185307179586,
+    "slope": 0.25925925925925924,
+    "side": 0.9658077637337258,
+    "k": 0.2684377460965796,
+    "reach": 0.052153619241621194
+   },
+   "expr": "let rad = hypot(x, z); let ang = atan2(z, x); let radial = rad - 0.036; let axial = abs(y) - 0.273; let drum = hypot(max(radial, 0.0), max(axial, 0.0)) + min(max(radial, axial), 0.0) - 0.003; let ring0 = clamp(round((y + 0.248) / 0.124), 0.0, 4.0); let d0 = ang - sec * round(ang / sec); let al0 = rad * cos(d0) - 0.032; let ac0 = hypot(y + 0.248 - 0.124 * ring0, rad * sin(d0)); let u0 = side * al0 - slope * ac0; let w0 = side * ac0 + slope * al0; let c0 = clamp(u0, 0.0, reach); let sp0 = hypot(u0 - c0, w0 - k * c0) - 0.018 + k * c0; let a1 = ang - 0.5 * sec; let ring1 = clamp(round((y + 0.186) / 0.124), 0.0, 3.0); let d1 = a1 - sec * round(a1 / sec); let al1 = rad * cos(d1) - 0.032; let ac1 = hypot(y + 0.186 - 0.124 * ring1, rad * sin(d1)); let u1 = side * al1 - slope * ac1; let w1 = side * ac1 + slope * al1; let c1 = clamp(u1, 0.0, reach); let sp1 = hypot(u1 - c1, w1 - k * c1) - 0.018 + k * c1; return max(min(drum, min(sp0, sp1)), 0.016 - rad)"
+  }
+ },
+ "bodies": [
+  {
+   "name": "floor",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.382,
+     0.322,
+     0.014
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    0,
+    0,
+    -0.014
+   ],
+   "mu": 0.7
+  },
+  {
+   "name": "rail_lo",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.011,
+     0.322,
+     0.037
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    -0.373,
+    0,
+    0.03
+   ],
+   "mu": 0.7
+  },
+  {
+   "name": "rail_hi",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.011,
+     0.322,
+     0.037
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    0.373,
+    0,
+    0.03
+   ],
+   "mu": 0.7
+  },
+  {
+   "name": "wheel",
+   "motion": "dynamic",
+   "shape": "spiked_wheel",
+   "pos": [
+    -0.19,
+    0,
+    0.092
+   ],
+   "vel": [
+    0.33,
+    0,
+    0
+   ],
+   "omega": [
+    0,
+    3.7,
+    0
+   ],
+   "density": 1000.0,
+   "mu": 0.7
+  }
+ ],
+ "checks": [
+  {
+   "label": "axle never drops below 84 mm (spikes carry the wheel)",
+   "type": "value",
+   "body": "wheel",
+   "observable": "pos.z",
+   "window": [
+    0.0,
+    3.0
+   ],
+   "reduce": "min",
+   "min": 0.084
+  },
+  {
+   "label": "axle never hops above 96 mm",
+   "type": "value",
+   "body": "wheel",
+   "observable": "pos.z",
+   "window": [
+    0.0,
+    3.0
+   ],
+   "reduce": "max",
+   "max": 0.096
+  },
+  {
+   "label": "wheel reaches the far rail",
+   "type": "value",
+   "body": "wheel",
+   "observable": "pos.x",
+   "window": [
+    0.0,
+    3.0
+   ],
+   "reduce": "max",
+   "min": 0.25
+  },
+  {
+   "label": "wheel keeps its heading (no yaw drift)",
+   "type": "value",
+   "body": "wheel",
+   "observable": "pos.y",
+   "window": [
+    0.0,
+    3.0
+   ],
+   "reduce": "maxabs",
+   "max": 0.01
+  },
+  {
+   "label": "spike tips do not sink into the floor",
+   "type": "penetration",
+   "frames": "every:6",
+   "max": 0.0006
+  }
+ ]
+}

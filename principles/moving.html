@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A field that moves · Signed Distance Physics</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1420'/%3E%3Ccircle cx='13' cy='13.5' r='7.5' fill='none' stroke='%23338ced' stroke-width='3'/%3E%3Ccircle cx='20' cy='19.5' r='6' fill='none' stroke='%23e76624' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="principles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">Signed Distance Physics · principles</a>
+  <nav>
+    <a href="contact.html">1 · Two fields in contact</a>
+    <a href="solver.html">2 · A contact solver</a>
+    <a class="here" href="moving.html">3 · A field that moves</a>
+    <a href="../demo/index.html">3D demo</a>
+    <a href="../index.html">Overview</a>
+  </nav>
+</header>
+
+<h1>A field that moves</h1>
+<p class="lead">A body's field is written once, in the body's own <b>material</b>. A map says where each bit of
+material is now. Change the map and the same field describes a body that bends, ripples or crawls, and the contact
+code of pages 1 and 2 is not told. What it does get is <b>how fast the material at each contact is moving</b>, and
+that is all a crawler needs.</p>
+<span class="scope">2D · CPU · a teaching reduction of the 3D GPU engine</span>
+
+<div class="stage">
+  <div class="canvas-wrap">
+    <canvas id="view"></canvas>
+    <div class="hud" id="hud"></div>
+    <div class="hint">drag a body</div>
+  </div>
+  <aside class="panel">
+    <h3>Scene</h3>
+    <label class="pick">scene <select id="scene"></select></label>
+    <label class="row" data-scene="crawler" title="height of the wave in the bar's material">wave height <input type="range" id="amplitude" min="0" max="20" step="1" value="12"><output for="amplitude"></output></label>
+    <label class="row" data-scene="crawler" title="how many waves pass a point of the bar each second">wave frequency <input type="range" id="frequency" min="0" max="3" step="0.1" value="1.5"><output for="frequency"></output></label>
+    <label class="row" data-scene="bump" title="how fast the bump travels along the ground">bump speed <input type="range" id="speed" min="0" max="1" step="0.05" value="0.5"><output for="speed"></output></label>
+    <label class="row" data-scene="bump">bump height <input type="range" id="height" min="0" max="100" step="5" value="60"><output for="height"></output></label>
+    <label class="row" title="friction coefficient against the ground">friction <input type="range" id="friction" min="0" max="1" step="0.05" value="0.8"><output for="friction"></output></label>
+    <div class="buttons">
+      <button id="reverse" data-scene="crawler" title="send the wave the other way">reverse wave</button>
+      <button id="play">pause</button>
+      <button id="reset">reset</button>
+    </div>
+    <h3>Show</h3>
+    <label class="check"><input type="checkbox" id="material" checked><span>material lines<small>lines drawn in the body's material: they move as the map moves</small></span></label>
+    <label class="check"><input type="checkbox" id="forces" checked><span>forces<small>green: holding · orange: sliding</small></span></label>
+    <h3>Now</h3>
+    <dl class="read">
+      <dt id="l-a"></dt><dd id="r-a"></dd>
+      <dt id="l-b"></dt><dd id="r-b"></dd>
+      <dt id="l-c"></dt><dd id="r-c"></dd>
+      <dt>deepest overlap so far</dt><dd id="r-gap"></dd>
+    </dl>
+    <p class="cap" id="cap"></p>
+  </aside>
+</div>
+
+<section class="notes">
+  <h2>Two ways for a shape to change</h2>
+  <ol>
+    <li><b>The material moves</b> (the crawler). The bar's field is a rounded box, written in material coordinates
+      <code>X</code>. The map puts material point <code>X</code> at
+      <code>X + a (cos(kX + θ), sin(kX + θ))</code>, <code>θ = 2π f t</code>: a wave that travels along the bar. To ask
+      the field about a world point the code first asks the map which material point is there, and then evaluates the
+      plain box. Each material point goes round a small circle. Along the underside, the points that are lowest are the
+      ones moving backward, at <code>a · 2π f</code>; they are the ones that touch the ground, friction holds them, and
+      so the bar goes forward at that speed. The solver is not told any of this: a row's two material points simply
+      move apart along the surface, and friction acts against that.</li>
+    <li><b>The field itself changes</b> (the bump). The ground is a half plane joined to a disc that slides along
+      under it: the field is a function of time, and no material moves sideways. The surface rises and falls under
+      the box, so the box is lifted and let down, and nothing drags it along. A row here knows only that the gap will
+      close by a known amount during the step.</li>
+  </ol>
+  <h2>Things to try</h2>
+  <p class="try"><b>Crawler · the speed is the wave's.</b> The bar travels at the speed of the material at the
+    bottom of the wave, <code>a · 2π f</code>: 113 mm/s at 12 mm and 1.5 Hz. Change either slider and the measured
+    speed follows; the page changes the wave gradually, so the bar does not jump.</p>
+  <p class="try"><b>Crawler · no friction, no travel.</b> Set friction to 0. The wave runs on and the bar stays
+    where it is: the ground can only push straight up.</p>
+  <p class="try"><b>Crawler · reverse.</b> The wave runs the other way and so does the bar. Left alone it pushes the
+    crate along, over the low hump at the left after 15 s, and follows it over.</p>
+  <p class="try"><b>Bump.</b> The box is lifted 60 mm and let down again each time the bump passes, back and forth.
+    In 20 s of that it never gets further than 50 to 80 mm from where it began, at any bump speed (at 60 mm height):
+    what the crawler covers in half a second. Here the surface moves and the material does not. The ball is another matter: it rolls down the side of
+    the bump and ends against the wall.</p>
+  <h2>What the engine does beyond this page</h2>
+  <p>The same two mechanisms in 3D. A body may carry several patterns (“modes”), each with its own coordinate that is
+    either driven by a program of time, as here, or free and elastic, so that the solver finds it together with the
+    pose. The crab, the octopus, the walkers and the tentacle carpets of the 3D demo are all single bodies with
+    driven modes; the sea anemones there are fields that depend on time.</p>
+</section>
+
+<footer>The code on this page is <a href="sdf2d.js">sdf2d.js</a> (<code>makeBody</code>, <code>toRest</code>,
+<code>beginStep</code>) and <a href="scenes2d.js">scenes2d.js</a> (<code>crawler</code>, <code>bump</code>); the
+crawl speed, the frictionless case, the reversal and the bump are asserted by
+<code>test/principles2d.test.js</code>.</footer>
+
+<script type="module">
+import * as S from './sdf2d.js';
+import * as SC from './scenes2d.js';
+import * as V from './view2d.js';
+
+const $ = (id) => document.getElementById(id);
+const scene = V.choice('scene', Object.keys(SC.MOVING_SCENES), () => build());
+const amplitude = V.slider('amplitude', (v) => { if (sc.set) sc.set({ amplitude: v / 1000 }); }, (v) => `${v} mm`);
+const frequency = V.slider('frequency', (v) => { if (sc.set) sc.set({ frequency: v }); }, (v) => `${v.toFixed(1)} Hz`);
+const speed = V.slider('speed', () => build(), (v) => `${v.toFixed(2)} m/s`);
+const height = V.slider('height', () => build(), (v) => `${v} mm`);
+const friction = V.slider('friction', (v) => grip(v), (v) => v.toFixed(2));
+const material = V.toggle('material', () => {}), forces = V.toggle('forces', () => {});
+
+let sc, name, main, start = 0, paused = false, direction = 1, trail = [];
+const view = V.makeView($('view'), [-1.9, -0.25, 1.5, 0.95]);
+
+// the ground's coefficient is 1 and a pair's is the geometric mean of its two bodies', so a body's is the square
+function grip(mu) { for (const b of sc.world.bodies) if (!b.fixed && b.name !== 'crate') b.mu = mu * mu; }
+
+function build() {
+  name = scene.value;
+  direction = 1;
+  sc = name === 'crawler'
+    ? SC.crawler({ mu: friction.value, amplitude: amplitude.value / 1000, frequency: frequency.value, direction })
+    : SC.bump({ mu: friction.value, speed: speed.value, height: height.value / 1000 });
+  main = name === 'crawler' ? sc.bar : sc.box;
+  start = main.x; trail = [];
+  view.setBounds(sc.view);
+  for (const el of document.querySelectorAll('[data-scene]')) el.style.display = el.dataset.scene === name ? '' : 'none';
+  $('l-a').textContent = name === 'crawler' ? 'speed of the bar' : 'box above the ground';
+  $('l-b').textContent = name === 'crawler' ? 'material at the wave’s bottom' : 'highest it has been';
+  $('l-c').textContent = name === 'crawler' ? 'travelled' : 'box moved sideways';
+  $('cap').textContent = name === 'crawler'
+    ? 'The bar’s speed is measured over the last second. With friction it matches the speed of the material at the bottom of the wave.'
+    : 'The bump lifts the box and lets it down again; the box stays close to where it started. The ball rolls away.';
+  let last = main;
+  window.sim = { t: 0, steps: 0, deepest: 0, top: 0, watch: () => {
+    if (sc.world.grab) last = sc.world.grab.body;
+    return { scene: name, x: last.x, y: last.y, grabbed: !!sc.world.grab, deepest: window.sim.deepest, main: main.x, start, speed: measured(), ideal: sc.ideal ? sc.ideal() : 0, top: window.sim.top };
+  } };
+}
+
+// the main body's speed along x over the last second
+function measured() {
+  if (trail.length < 2) return 0;
+  const a = trail[0], b = trail[trail.length - 1];
+  return b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
+}
+
+function step() {
+  const w = sc.world;
+  S.stepWorld(w);
+  trail.push([w.t, main.x]);
+  while (trail.length > 241) trail.shift();
+  window.sim.t = w.t; window.sim.steps = w.step; window.sim.deepest = Math.min(window.sim.deepest, w.stats.minGap);
+  if (w.t > 0.25) window.sim.top = Math.max(window.sim.top, main.y); // after it has settled from its start height
+}
+
+const mmps = (v) => `${(v * 1e3).toFixed(0)} mm/s`;
+
+function draw() {
+  const world = sc.world;
+  view.begin();
+  for (const b of world.bodies) {
+    V.drawBody(view, b, b.fixed ? { fill: V.colorOf(b), mark: false } : { mark: !b.deforms });
+    if (material.on && b.deforms) V.drawMaterial(view, b, 0.05);
+  }
+  if (forces.on) V.drawRows(view, world, { forceScale: 0.6 / (9.81 * world.bodies.reduce((m, b) => m + (b.fixed ? 0 : b.mass), 0)) });
+  V.drawGrab(view, world);
+  if (name === 'crawler') {
+    const v = measured(), ideal = sc.ideal() * -sc.params.direction;
+    $('r-a').textContent = mmps(v);
+    $('r-b').textContent = mmps(ideal);
+    $('r-c').textContent = `${((main.x - start) * 1e3).toFixed(0)} mm`;
+    $('r-a').className = Math.abs(ideal) > 0.01 && Math.abs(v - ideal) < 0.1 * Math.abs(ideal) ? 'good' : '';
+    $('hud').innerHTML = `<span>t <b>${world.t.toFixed(1)} s</b></span><span>bar <b>${mmps(v)}</b></span><span>wave <b>${mmps(ideal)}</b></span>`;
+  } else {
+    const lift = main.y - 0.08;
+    $('r-a').textContent = V.fmt.mm(lift);
+    $('r-b').textContent = V.fmt.mm(Math.max(window.sim.top - 0.08, 0));
+    $('r-c').textContent = `${((main.x - start) * 1e3).toFixed(0)} mm`;
+    $('r-a').className = '';
+    $('hud').innerHTML = `<span>t <b>${world.t.toFixed(1)} s</b></span><span>box lifted <b>${V.fmt.mm(lift)}</b></span><span>moved sideways <b>${((main.x - start) * 1e3).toFixed(0)} mm</b></span>`;
+  }
+  $('r-gap').textContent = V.fmt.mm(-window.sim.deepest);
+}
+
+V.grabWithPointer(view, () => sc.world);
+$('reverse').addEventListener('click', () => { direction = -direction; sc.set({ direction }); });
+$('play').addEventListener('click', () => { paused = !paused; $('play').textContent = paused ? 'play' : 'pause'; });
+$('reset').addEventListener('click', build);
+
+build();
+if (V.query.has('still')) {
+  for (let i = 0, n = Math.round(V.num('run', 3) / sc.world.h); i < n; i++) step();
+  draw();
+  window.ready = true;
+} else {
+  V.loop({ h: sc.world.h, step, draw, paused: () => paused });
+}
+</script>
+</body>
+</html>

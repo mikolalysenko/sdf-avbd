@@ -1,0 +1,552 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "05_mechanical_clock",
+  "title": "Cylinder-escapement mechanical watch with 2:1 SDF gear reduction and 2.5 Hz hairspring balance",
+  "dt": 0.0020833333333333333,
+  "duration": 3.0,
+  "output_hz": 120,
+  "gravity": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "shapes": {
+    "barrel_gear": {
+      "type": "transform",
+      "offset": [
+        0,
+        0,
+        -0.012
+      ],
+      "child": {
+        "type": "extrude",
+        "half_height": 0.003,
+        "round": 0.0002,
+        "child": {
+          "type": "difference",
+          "base": {
+            "type": "union",
+            "children": [
+              {
+                "type": "sphere",
+                "r": 0.08600000000000001
+              },
+              {
+                "type": "polar_repeat",
+                "count": 24,
+                "child": {
+                  "type": "expr",
+                  "bounds": [
+                    0.11200000000000002,
+                    0.10400000000000001,
+                    0.013000000000000001
+                  ],
+                  "lipschitz": 1.0,
+                  "vars": {
+                    "x_lo": 0.082,
+                    "rt": 0.10400000000000001,
+                    "w0": 0.04059600926601705,
+                    "slope": 0.36397023426620234,
+                    "cos20": 0.9396926207859084
+                  },
+                  "expr": "return max(max(x_lo - x, x - rt), (abs(y) - (w0 - slope * x)) * cos20)"
+                }
+              }
+            ]
+          },
+          "subtract": {
+            "type": "sphere",
+            "r": 0.008
+          }
+        }
+      }
+    },
+    "escape_assembly": {
+      "type": "union",
+      "children": [
+        {
+          "type": "transform",
+          "offset": [
+            0,
+            0,
+            -0.012
+          ],
+          "quat": [
+            0.972304460347,
+            0.0,
+            0.0,
+            0.233717856377
+          ],
+          "child": {
+            "type": "extrude",
+            "half_height": 0.003,
+            "round": 0.0002,
+            "child": {
+              "type": "difference",
+              "base": {
+                "type": "union",
+                "children": [
+                  {
+                    "type": "sphere",
+                    "r": 0.038
+                  },
+                  {
+                    "type": "polar_repeat",
+                    "count": 12,
+                    "child": {
+                      "type": "expr",
+                      "bounds": [
+                        0.064,
+                        0.056,
+                        0.013000000000000001
+                      ],
+                      "lipschitz": 1.0,
+                      "vars": {
+                        "x_lo": 0.034,
+                        "rt": 0.056,
+                        "w0": 0.023125438021239342,
+                        "slope": 0.36397023426620234,
+                        "cos20": 0.9396926207859084
+                      },
+                      "expr": "return max(max(x_lo - x, x - rt), (abs(y) - (w0 - slope * x)) * cos20)"
+                    }
+                  }
+                ]
+              },
+              "subtract": {
+                "type": "sphere",
+                "r": 0.006
+              }
+            }
+          }
+        },
+        {
+          "type": "extrude",
+          "half_height": 0.0022,
+          "round": 0.00025,
+          "child": {
+            "type": "polar_repeat",
+            "count": 15,
+            "child": {
+              "type": "expr",
+              "bounds": [
+                0.126,
+                0.016,
+                0.01
+              ],
+              "lipschitz": 1.0,
+              "vars": {
+                "nx": 0.9006946442212821,
+                "ny": 0.4344527107420301
+              },
+              "expr": "return max(max(0.1150 - x, -0.0085 - y), nx * (x - 0.1232) + ny * (y + 0.0085))"
+            }
+          }
+        },
+        {
+          "type": "union",
+          "children": [
+            {
+              "shape": {
+                "type": "extrude",
+                "half_height": 0.008,
+                "child": {
+                  "type": "sphere",
+                  "r": 0.008
+                }
+              },
+              "offset": [
+                0,
+                0,
+                -0.007
+              ]
+            },
+            {
+              "shape": {
+                "type": "extrude",
+                "half_height": 0.0015,
+                "child": {
+                  "type": "difference",
+                  "base": {
+                    "type": "sphere",
+                    "r": 0.1195
+                  },
+                  "subtract": {
+                    "type": "sphere",
+                    "r": 0.095
+                  }
+                }
+              },
+              "offset": [
+                0,
+                0,
+                -0.0065
+              ]
+            },
+            {
+              "shape": {
+                "type": "extrude",
+                "half_height": 0.0015,
+                "child": {
+                  "type": "polar_repeat",
+                  "count": 5,
+                  "child": {
+                    "type": "transform",
+                    "offset": [
+                      0.052,
+                      0,
+                      0
+                    ],
+                    "child": {
+                      "type": "box",
+                      "half": [
+                        0.048,
+                        0.003,
+                        0.01
+                      ]
+                    }
+                  }
+                }
+              },
+              "offset": [
+                0,
+                0,
+                -0.0065
+              ]
+            },
+            {
+              "shape": {
+                "type": "extrude",
+                "half_height": 0.00165,
+                "child": {
+                  "type": "polar_repeat",
+                  "count": 15,
+                  "child": {
+                    "type": "transform",
+                    "offset": [
+                      0.118,
+                      -0.006,
+                      0
+                    ],
+                    "child": {
+                      "type": "sphere",
+                      "r": 0.0015
+                    }
+                  }
+                }
+              },
+              "offset": [
+                0,
+                0,
+                -0.00385
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "balance_wheel": {
+      "type": "union",
+      "children": [
+        {
+          "shape": {
+            "type": "extrude",
+            "half_height": 0.00695,
+            "round": 0.00015,
+            "child": {
+              "type": "expr",
+              "bounds": [
+                0.016,
+                0.016,
+                0.01
+              ],
+              "lipschitz": 1.0,
+              "vars": {
+                "rlip": 0.0128,
+                "w": 0.001,
+                "cx": 0.0022226966741367093,
+                "cy": 0.012605539238556264
+              },
+              "expr": "let ey = sign(y) * cy; let d_caps = hypot(x - cx, y - ey) - w; let d_arc = abs(hypot(x, y) - rlip) - w; let in_arc = clamp(sign(x * cy - abs(y) * cx), 0.0, 1.0); return in_arc * d_arc + (1.0 - in_arc) * d_caps"
+            }
+          },
+          "offset": [
+            0,
+            0,
+            0.0053
+          ]
+        },
+        {
+          "shape": {
+            "type": "torus",
+            "R": 0.045,
+            "r": 0.0035
+          },
+          "offset": [
+            0,
+            0,
+            0.012
+          ]
+        },
+        {
+          "shape": {
+            "type": "extrude",
+            "half_height": 0.0016,
+            "child": {
+              "type": "difference",
+              "base": {
+                "type": "sphere",
+                "r": 0.0142
+              },
+              "subtract": {
+                "type": "sphere",
+                "r": 0.0112
+              }
+            }
+          },
+          "offset": [
+            0,
+            0,
+            0.012
+          ]
+        },
+        {
+          "shape": {
+            "type": "extrude",
+            "half_height": 0.0016,
+            "child": {
+              "type": "polar_repeat",
+              "count": 3,
+              "child": {
+                "type": "transform",
+                "offset": [
+                  0.029,
+                  0,
+                  0
+                ],
+                "child": {
+                  "type": "box",
+                  "half": [
+                    0.0165,
+                    0.0022,
+                    0.01
+                  ]
+                }
+              }
+            }
+          },
+          "offset": [
+            0,
+            0,
+            0.012
+          ]
+        }
+      ]
+    }
+  },
+  "bodies": [
+    {
+      "name": "barrel",
+      "motion": "dynamic",
+      "shape": "barrel_gear",
+      "pos": [
+        -0.147,
+        0.0,
+        0.0
+      ],
+      "mass": 0.008,
+      "mu": 0.01
+    },
+    {
+      "name": "escape",
+      "motion": "dynamic",
+      "shape": "escape_assembly",
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "quat": [
+        0.994492562748,
+        -0.0,
+        -0.0,
+        -0.104807168829
+      ],
+      "mass": 0.003,
+      "mu": 0.012
+    },
+    {
+      "name": "balance",
+      "motion": "dynamic",
+      "shape": "balance_wheel",
+      "pos": [
+        0.12,
+        0.0,
+        0.0
+      ],
+      "quat": [
+        0.930507621912,
+        -0.0,
+        -0.0,
+        -0.366272529086
+      ],
+      "mass": 0.014,
+      "mu": 0.012
+    }
+  ],
+  "joints": [
+    {
+      "type": "hinge",
+      "a": null,
+      "pa": [
+        -0.147,
+        0,
+        0
+      ],
+      "b": "barrel",
+      "pb": [
+        0,
+        0,
+        0
+      ],
+      "axis_a": [
+        0,
+        0,
+        1
+      ],
+      "axis_b": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "type": "hinge",
+      "a": null,
+      "pa": [
+        0,
+        0,
+        0
+      ],
+      "b": "escape",
+      "pb": [
+        0,
+        0,
+        0
+      ],
+      "axis_a": [
+        0,
+        0,
+        1
+      ],
+      "axis_b": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "type": "hinge",
+      "a": null,
+      "pa": [
+        0.12,
+        0,
+        0
+      ],
+      "b": "balance",
+      "pb": [
+        0,
+        0,
+        0
+      ],
+      "axis_a": [
+        0,
+        0,
+        1
+      ],
+      "axis_b": [
+        0,
+        0,
+        1
+      ],
+      "spring": {
+        "stiffness": 0.00587685,
+        "damping": 0.0,
+        "rest": 0.0,
+        "ref_a": [
+          1,
+          0,
+          0
+        ],
+        "ref_b": [
+          1,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "forces": [
+    {
+      "body": "barrel",
+      "torque": [
+        0.0,
+        0.0,
+        -0.0056
+      ],
+      "t0": 0.0,
+      "t1": 3.0
+    }
+  ],
+  "checks": [
+    {
+      "label": "balance wheel sustains oscillation (span >= 0.70 rad in last 1 s)",
+      "type": "value",
+      "body": "balance",
+      "observable": "angle_z",
+      "window": [
+        2.0,
+        3.0
+      ],
+      "reduce": "span",
+      "min": 0.7
+    },
+    {
+      "label": "escapement regulates escape wheel advance (+2.2 to +5.5 rad in 3 s)",
+      "type": "value",
+      "body": "escape",
+      "observable": "angle_z",
+      "at": 3.0,
+      "delta_from": 0.0,
+      "min": 2.2,
+      "max": 5.5
+    },
+    {
+      "label": "2:1 SDF tooth mesh ratio (escape / barrel = -2.0)",
+      "type": "ratio",
+      "body_a": "escape",
+      "body_b": "barrel",
+      "observable": "angle_z",
+      "target": -2.0,
+      "tol": 0.08
+    },
+    {
+      "label": "hinge bearings stay tight",
+      "type": "joint_error",
+      "max_pos": 0.0002,
+      "max_angle": 0.005
+    },
+    {
+      "label": "deepest tooth / hollow-lip penetration",
+      "type": "penetration",
+      "frames": "every:8",
+      "max": 0.0003
+    },
+    {
+      "label": "active GPU step p50 <= 2.0 ms",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 2.0
+    }
+  ]
+}

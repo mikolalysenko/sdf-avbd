@@ -1,0 +1,247 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "09_conservation_oracles",
+  "title": "Zero-gravity invariants: nonlinear zero-momentum swirl, Dzhanibekov flip, and overlap separation",
+  "dt": 0.004166666666666667,
+  "duration": 2.0,
+  "output_hz": 60,
+  "gravity": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "bodies": [
+    {
+      "name": "swirl_ball",
+      "motion": "dynamic",
+      "shape": {
+        "type": "sphere",
+        "r": 0.05
+      },
+      "pos": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "density": 1000.0,
+      "modes": [
+        {
+          "type": "linear",
+          "terms": [
+            {
+              "c": [
+                -1,
+                0,
+                0
+              ],
+              "pow": [
+                0,
+                1,
+                0
+              ],
+              "bump": [
+                0,
+                0,
+                0
+              ],
+              "radius": 0.05
+            },
+            {
+              "c": [
+                0,
+                1,
+                0
+              ],
+              "pow": [
+                1,
+                0,
+                0
+              ],
+              "bump": [
+                0,
+                0,
+                0
+              ],
+              "radius": 0.05
+            }
+          ]
+        }
+      ],
+      "coords": [
+        {
+          "role": "driven",
+          "program": {
+            "amp": 0.325,
+            "omega": 3.141592653589793,
+            "phase": -1.5707963267948966
+          }
+        }
+      ]
+    },
+    {
+      "name": "triaxial_box",
+      "motion": "dynamic",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.1,
+          0.05,
+          0.02
+        ]
+      },
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "omega": [
+        0.02,
+        6.0,
+        0.03
+      ],
+      "density": 1000.0
+    },
+    {
+      "name": "overlap_a",
+      "motion": "dynamic",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.05,
+          0.03,
+          0.02
+        ],
+        "round": 0.003
+      },
+      "pos": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vel": [
+        0.08,
+        0.0,
+        0.0
+      ],
+      "omega": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "density": 700.0,
+      "mu": 0.5
+    },
+    {
+      "name": "overlap_b",
+      "motion": "dynamic",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.05,
+          0.03,
+          0.02
+        ],
+        "round": 0.003
+      },
+      "pos": [
+        1.094,
+        0.01,
+        0.0
+      ],
+      "quat": [
+        0.995004165278,
+        0.0,
+        0.0,
+        0.099833416647
+      ],
+      "vel": [
+        -0.04,
+        0.02,
+        0.0
+      ],
+      "omega": [
+        0.5,
+        0.0,
+        0.0
+      ],
+      "density": 700.0,
+      "mu": 0.5
+    }
+  ],
+  "checks": [
+    {
+      "label": "swirl orientation matches zero-momentum ODE",
+      "type": "oracle_rotation",
+      "body": "swirl_ball",
+      "oracle": "zero_momentum",
+      "window": [
+        0.0,
+        1.0
+      ],
+      "max_angle": 0.002
+    },
+    {
+      "label": "swirl conserves zero momentum",
+      "type": "momentum",
+      "bodies": [
+        "swirl_ball"
+      ],
+      "max_dP": 5e-05,
+      "max_dL": 5e-05
+    },
+    {
+      "label": "triaxial box matches exact Euler top flip",
+      "type": "oracle_rotation",
+      "body": "triaxial_box",
+      "oracle": "torque_free",
+      "max_angle": 0.01
+    },
+    {
+      "label": "triaxial box conserves rotational energy",
+      "type": "energy",
+      "bodies": [
+        "triaxial_box"
+      ],
+      "max_rise": 5e-05,
+      "max_drop": 5e-05
+    },
+    {
+      "label": "overlap pair separates without injecting energy",
+      "type": "energy",
+      "bodies": [
+        "overlap_a",
+        "overlap_b"
+      ],
+      "max_rise": 5e-05
+    },
+    {
+      "label": "overlap pair conserves linear & world angular momentum",
+      "type": "momentum",
+      "bodies": [
+        "overlap_a",
+        "overlap_b"
+      ],
+      "max_dP": 5e-05,
+      "max_dL": 0.0001
+    },
+    {
+      "label": "overlap pair fully separated after 0.5 s",
+      "type": "penetration",
+      "bodies": [
+        "overlap_a",
+        "overlap_b"
+      ],
+      "window": [
+        0.5,
+        2.0
+      ],
+      "max": 2e-05
+    },
+    {
+      "label": "active GPU step p50 <= 1.0 ms",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 1.0
+    }
+  ]
+}

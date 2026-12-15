@@ -1,0 +1,187 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "box_stack_ten_high",
+ "title": "Ten identical 50 mm cubes stacked face to face, equal masses, starting at rest",
+ "source": "reduced from sdf-contact/mjbench/external.py (three_stackheavy): same stack at 1/20 scale with equal densities",
+ "notes": "The simplest stacking test: no mass ratio, no impact, faces exactly touching at t = 0, mu 0.5. The stack must simply stay where it is. Added by the 2026-12-01 review as the minimal reproduction of lateral creep in resting box-on-box contact.",
+ "dt": 0.0020833333333333333,
+ "duration": 3.0,
+ "output_hz": 120,
+ "gravity": [
+  0,
+  0,
+  -9.81
+ ],
+ "shapes": {
+  "cube": {
+   "type": "box",
+   "half": [
+    0.025,
+    0.025,
+    0.025
+   ],
+   "round": 0.0005
+  }
+ },
+ "bodies": [
+  {
+   "name": "ground",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     5.0,
+     5.0,
+     0.025
+    ]
+   },
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "mu": 0.5
+  },
+  {
+   "name": "cube_0",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    0.05
+   ],
+   "density": 1000.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_1",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "density": 1000.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_2",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    0.15000000000000002
+   ],
+   "density": 1000.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_3",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    0.2
+   ],
+   "density": 1000.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_4",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    0.25
+   ],
+   "density": 1000.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_5",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    0.30000000000000004
+   ],
+   "density": 1000.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_6",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    0.35000000000000003
+   ],
+   "density": 1000.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_7",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "density": 1000.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_8",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    0.45
+   ],
+   "density": 1000.0,
+   "mu": 0.5
+  },
+  {
+   "name": "cube_9",
+   "motion": "dynamic",
+   "shape": "cube",
+   "pos": [
+    0.0,
+    0.0,
+    0.5
+   ],
+   "density": 1000.0,
+   "mu": 0.5
+  }
+ ],
+ "checks": [
+  {
+   "label": "no cube moves more than 0.5 mm",
+   "type": "displaced_count",
+   "at": 3.0,
+   "min_displacement": 0.0005,
+   "max": 0
+  },
+  {
+   "label": "stack at rest",
+   "type": "rms_speed",
+   "at": 3.0,
+   "max": 0.001
+  },
+  {
+   "label": "cube overlap",
+   "type": "penetration",
+   "frames": "every:60",
+   "max": 0.0003
+  }
+ ]
+}

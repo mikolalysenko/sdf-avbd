@@ -1,0 +1,176 @@
+{
+ "what": "Mean GPU time of one step by stage, in ms; written by scripts/stage_times.mjs.",
+ "gpu": "Apple M6",
+ "stages": [
+  {
+   "key": "predict",
+   "name": "Predict"
+  },
+  {
+   "key": "broad",
+   "name": "Broad phase"
+  },
+  {
+   "key": "narrow",
+   "name": "Contact search"
+  },
+  {
+   "key": "graph",
+   "name": "Colouring"
+  },
+  {
+   "key": "solve",
+   "name": "Solve"
+  },
+  {
+   "key": "recover",
+   "name": "Velocities"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "02_bowl_and_jacks",
+   "title": "Thin 5 mm shell bowl catching a 6 m/s sphere and 10 non-convex 6-arm jacks",
+   "bodies": 13,
+   "dynamic": 11,
+   "steps": 840,
+   "total_ms": 0.32275,
+   "ms": {
+    "predict": 0.00569,
+    "broad": 0.0168,
+    "narrow": 0.22564,
+    "graph": 0.00725,
+    "solve": 0.05439,
+    "recover": 0.01298
+   }
+  },
+  {
+   "id": "07_squishy_toy_stack",
+   "title": "Stack of squishy creatures whose eyes bulge on compression, strike a paddle, and settle",
+   "bodies": 10,
+   "dynamic": 6,
+   "steps": 900,
+   "total_ms": 0.34845,
+   "ms": {
+    "predict": 0.03496,
+    "broad": 0.0147,
+    "narrow": 0.19929,
+    "graph": 0.00799,
+    "solve": 0.07883,
+    "recover": 0.01268
+   }
+  },
+  {
+   "id": "11_deformable_zoo_pile",
+   "title": "64 deformable non-convex cogged rings and 6-arm jacks settling into a scalloped CSG bin",
+   "bodies": 69,
+   "dynamic": 64,
+   "steps": 960,
+   "total_ms": 0.36261,
+   "ms": {
+    "predict": 0.02408,
+    "broad": 0.02303,
+    "narrow": 0.22438,
+    "graph": 0.01713,
+    "solve": 0.06958,
+    "recover": 0.00441
+   }
+  },
+  {
+   "id": "12_thin_plates_and_cards",
+   "title": "18 m/s steel pellets hitting a 3 mm thin shell shield plus 10 slotted 2.4 mm SDF cards stacking",
+   "bodies": 22,
+   "dynamic": 16,
+   "steps": 480,
+   "total_ms": 0.34638,
+   "ms": {
+    "predict": 0.00639,
+    "broad": 0.01712,
+    "narrow": 0.23604,
+    "graph": 0.00839,
+    "solve": 0.06609,
+    "recover": 0.01235
+   }
+  },
+  {
+   "id": "loco_tidepool",
+   "title": "Tide pool: an octopus and two crabs circle a sea anemone, with pebbles and shells to push about, all draggable",
+   "bodies": 14,
+   "dynamic": 11,
+   "steps": 3840,
+   "total_ms": 1.26575,
+   "ms": {
+    "predict": 0.16709,
+    "broad": 0.01434,
+    "narrow": 0.63627,
+    "graph": 0.00465,
+    "solve": 0.42894,
+    "recover": 0.01446
+   }
+  },
+  {
+   "id": "chainmail_four_in_one_2304",
+   "title": "European four-in-one mail (2304 rings): the centre ring is lifted 85 mm and drags a tent of rings up through the weave",
+   "bodies": 2304,
+   "dynamic": 2303,
+   "steps": 960,
+   "total_ms": 2.05902,
+   "ms": {
+    "predict": 0.01488,
+    "broad": 0.04449,
+    "narrow": 0.23045,
+    "graph": 0.07248,
+    "solve": 1.67058,
+    "recover": 0.02614
+   }
+  },
+  {
+   "id": "mesh_pile_4k",
+   "title": "4,096 mixed baked meshes settling into a stack in a bin",
+   "bodies": 4101,
+   "dynamic": 4096,
+   "steps": 360,
+   "total_ms": 9.46484,
+   "ms": {
+    "predict": 0.0174,
+    "broad": 0.12583,
+    "narrow": 8.52152,
+    "graph": 0.06439,
+    "solve": 0.67571,
+    "recover": 0.05999
+   }
+  },
+  {
+   "id": "13_gyroid_blocks_16k",
+   "title": "16,384 non-convex Gyroid-carved SDF blocks settling in a walled bin",
+   "bodies": 16389,
+   "dynamic": 16384,
+   "steps": 192,
+   "total_ms": 2.22187,
+   "ms": {
+    "predict": 0.03708,
+    "broad": 0.08374,
+    "narrow": 1.27394,
+    "graph": 0.07073,
+    "solve": 0.61612,
+    "recover": 0.14026
+   }
+  },
+  {
+   "id": "14_gyroid_stack_100k",
+   "title": "102,400 non-convex Gyroid-carved SDF bricks in a 20-course masonry array struck by a 14 m/s spiked wrecker",
+   "bodies": 102402,
+   "dynamic": 102401,
+   "steps": 180,
+   "total_ms": 8.9887,
+   "ms": {
+    "predict": 0.43452,
+    "broad": 0.51923,
+    "narrow": 4.57528,
+    "graph": 0.25378,
+    "solve": 2.42254,
+    "recover": 0.78335
+   }
+  }
+ ]
+}

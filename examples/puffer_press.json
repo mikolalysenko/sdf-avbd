@@ -1,0 +1,556 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "puffer_press",
+ "title": "Puffer: a press squashes a soft ball, 16 spikes slide out of it and topple a ring of pegs",
+ "source": "examples/tools/make_parametric_toys.py",
+ "notes": "s0 is a material squash; s1 is one shape coordinate that slides all 16 spike features outward (polar_repeat over a transform.coord_offset). A unilateral coord_coupling makes the spikes follow the squash.",
+ "dt": 0.002777777777777778,
+ "duration": 2.0,
+ "output_hz": 60,
+ "gravity": [
+  0.0,
+  0.0,
+  -9.81
+ ],
+ "shapes": {
+  "puffer": {
+   "type": "union",
+   "children": [
+    {
+     "shape": {
+      "type": "sphere",
+      "r": 0.04
+     }
+    },
+    {
+     "type": "polar_repeat",
+     "count": 8,
+     "child": {
+      "type": "transform",
+      "offset": [
+       0.016,
+       0.0,
+       0.0
+      ],
+      "quat": [
+       0.707106781187,
+       -0.0,
+       0.707106781187,
+       0.0
+      ],
+      "coord_offset": [
+       [
+        1,
+        0.04,
+        0.0,
+        0.0
+       ]
+      ],
+      "child": {
+       "type": "capsule",
+       "r": 0.0065,
+       "half_length": 0.016
+      }
+     }
+    },
+    {
+     "type": "transform",
+     "quat": [
+      0.980785280403,
+      0.0,
+      0.0,
+      0.195090322016
+     ],
+     "child": {
+      "type": "polar_repeat",
+      "count": 4,
+      "child": {
+       "type": "transform",
+       "quat": [
+        0.987688340595,
+        0.0,
+        -0.15643446504,
+        0.0
+       ],
+       "child": {
+        "type": "transform",
+        "offset": [
+         0.016,
+         0.0,
+         0.0
+        ],
+        "quat": [
+         0.707106781187,
+         -0.0,
+         0.707106781187,
+         0.0
+        ],
+        "coord_offset": [
+         [
+          1,
+          0.04,
+          0.0,
+          0.0
+         ]
+        ],
+        "child": {
+         "type": "capsule",
+         "r": 0.0065,
+         "half_length": 0.016
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "transform",
+     "quat": [
+      0.980785280403,
+      0.0,
+      0.0,
+      0.195090322016
+     ],
+     "child": {
+      "type": "polar_repeat",
+      "count": 4,
+      "child": {
+       "type": "transform",
+       "quat": [
+        0.987688340595,
+        0.0,
+        0.15643446504,
+        0.0
+       ],
+       "child": {
+        "type": "transform",
+        "offset": [
+         0.016,
+         0.0,
+         0.0
+        ],
+        "quat": [
+         0.707106781187,
+         -0.0,
+         0.707106781187,
+         0.0
+        ],
+        "coord_offset": [
+         [
+          1,
+          0.04,
+          0.0,
+          0.0
+         ]
+        ],
+        "child": {
+         "type": "capsule",
+         "r": 0.0065,
+         "half_length": 0.016
+        }
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "bodies": [
+  {
+   "name": "floor",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.2,
+     0.2,
+     0.02
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    0.0,
+    0.0,
+    -0.02
+   ],
+   "mu": 0.7
+  },
+  {
+   "name": "puffer",
+   "motion": "dynamic",
+   "shape": "puffer",
+   "pos": [
+    0.0,
+    0.0,
+    0.0405
+   ],
+   "density": 700.0,
+   "mu": 0.6,
+   "modes": [
+    {
+     "type": "exp_diag",
+     "g": [
+      -0.5,
+      -0.5,
+      1.0
+     ]
+    },
+    {
+     "type": "linear",
+     "terms": []
+    }
+   ],
+   "coords": [
+    {
+     "min": -0.36,
+     "max": 0.3,
+     "spring": {
+      "k": 0.0,
+      "d": 0.5,
+      "rest": 0.0
+     }
+    },
+    {
+     "min": 0.0,
+     "max": 1.0,
+     "spring": {
+      "k": 0.4,
+      "d": 0.04,
+      "rest": 0.0
+     }
+    }
+   ],
+   "material": {
+    "E": 6000.0,
+    "nu": 0.35
+   }
+  },
+  {
+   "name": "press",
+   "motion": "kinematic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.03,
+     0.03,
+     0.008
+    ],
+    "round": 0.004
+   },
+   "pos": [
+    0.0,
+    0.0,
+    0.091
+   ],
+   "mu": 0.6,
+   "kinematic": {
+    "osc_pos": {
+     "axis": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "amp": -0.024,
+     "omega": 3.141592653589793,
+     "phase": 0.0
+    }
+   }
+  },
+  {
+   "name": "peg_0",
+   "motion": "dynamic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.006,
+     0.014,
+     0.034
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    0.066,
+    0.0,
+    0.0342
+   ],
+   "quat": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "density": 500.0,
+   "mu": 0.5
+  },
+  {
+   "name": "peg_1",
+   "motion": "dynamic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.006,
+     0.014,
+     0.034
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    0.046669,
+    0.046669,
+    0.0342
+   ],
+   "quat": [
+    0.923879532511,
+    0.0,
+    0.0,
+    0.382683432365
+   ],
+   "density": 500.0,
+   "mu": 0.5
+  },
+  {
+   "name": "peg_2",
+   "motion": "dynamic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.006,
+     0.014,
+     0.034
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    0.0,
+    0.066,
+    0.0342
+   ],
+   "quat": [
+    0.707106781187,
+    0.0,
+    0.0,
+    0.707106781187
+   ],
+   "density": 500.0,
+   "mu": 0.5
+  },
+  {
+   "name": "peg_3",
+   "motion": "dynamic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.006,
+     0.014,
+     0.034
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    -0.046669,
+    0.046669,
+    0.0342
+   ],
+   "quat": [
+    0.382683432365,
+    0.0,
+    0.0,
+    0.923879532511
+   ],
+   "density": 500.0,
+   "mu": 0.5
+  },
+  {
+   "name": "peg_4",
+   "motion": "dynamic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.006,
+     0.014,
+     0.034
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    -0.066,
+    0.0,
+    0.0342
+   ],
+   "quat": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "density": 500.0,
+   "mu": 0.5
+  },
+  {
+   "name": "peg_5",
+   "motion": "dynamic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.006,
+     0.014,
+     0.034
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    -0.046669,
+    -0.046669,
+    0.0342
+   ],
+   "quat": [
+    -0.382683432365,
+    0.0,
+    0.0,
+    0.923879532511
+   ],
+   "density": 500.0,
+   "mu": 0.5
+  },
+  {
+   "name": "peg_6",
+   "motion": "dynamic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.006,
+     0.014,
+     0.034
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    -0.0,
+    -0.066,
+    0.0342
+   ],
+   "quat": [
+    -0.707106781187,
+    0.0,
+    0.0,
+    0.707106781187
+   ],
+   "density": 500.0,
+   "mu": 0.5
+  },
+  {
+   "name": "peg_7",
+   "motion": "dynamic",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.006,
+     0.014,
+     0.034
+    ],
+    "round": 0.002
+   },
+   "pos": [
+    0.046669,
+    -0.046669,
+    0.0342
+   ],
+   "quat": [
+    -0.923879532511,
+    0.0,
+    0.0,
+    0.382683432365
+   ],
+   "density": 500.0,
+   "mu": 0.5
+  }
+ ],
+ "joints": [
+  {
+   "type": "coord_coupling",
+   "unilateral": true,
+   "bias": 0.0,
+   "terms": [
+    {
+     "body": "puffer",
+     "coord": 1,
+     "weight": 1.0
+    },
+    {
+     "body": "puffer",
+     "coord": 0,
+     "weight": 2.631579
+    }
+   ]
+  }
+ ],
+ "checks": [
+  {
+   "label": "press squashes the puffer (s.0 <= -0.25)",
+   "type": "value",
+   "body": "puffer",
+   "observable": "s.0",
+   "window": [
+    0.2,
+    2.0
+   ],
+   "reduce": "min",
+   "max": -0.25
+  },
+  {
+   "label": "spikes slide out past 65 % of their travel",
+   "type": "value",
+   "body": "puffer",
+   "observable": "s.1",
+   "window": [
+    0.2,
+    2.0
+   ],
+   "reduce": "max",
+   "min": 0.65
+  },
+  {
+   "label": "spikes are back in after the press lifts (t = 1.6 s)",
+   "type": "value",
+   "body": "puffer",
+   "observable": "s.1",
+   "at": 1.6,
+   "max": 0.15
+  },
+  {
+   "label": "pegs stand until the press comes down (t = 0.1 s)",
+   "type": "value",
+   "body": "peg_0",
+   "observable": "tilt",
+   "at": 0.1,
+   "max": 0.02
+  },
+  {
+   "label": "all 8 pegs are pushed over",
+   "type": "displaced_count",
+   "bodies": [
+    "peg_0",
+    "peg_1",
+    "peg_2",
+    "peg_3",
+    "peg_4",
+    "peg_5",
+    "peg_6",
+    "peg_7"
+   ],
+   "at": 2.0,
+   "min_displacement": 0.015,
+   "min": 8
+  },
+  {
+   "label": "material map stays invertible (det F >= 0.3)",
+   "type": "min_detF",
+   "min": 0.3
+  },
+  {
+   "label": "deepest overlap",
+   "type": "penetration",
+   "frames": "every:3",
+   "max": 0.0015
+  }
+ ]
+}

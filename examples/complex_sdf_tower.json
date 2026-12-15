@@ -1,0 +1,819 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "complex_sdf_tower",
+  "title": "Multi-column stack of 35 fluted polar-repeat drums, hollow CSG lanterns, Gyroid keystones & crown rings",
+  "dt": 0.004166666666666667,
+  "duration": 3,
+  "output_hz": 60,
+  "gravity": [
+    0,
+    0,
+    -9.81
+  ],
+  "shapes": {
+    "fluted_drum": {
+      "type": "difference",
+      "base": {
+        "type": "extrude",
+        "half_height": 0.032,
+        "round": 0.002,
+        "child": {
+          "type": "sphere",
+          "r": 0.056
+        }
+      },
+      "subtract": {
+        "type": "polar_repeat",
+        "count": 10,
+        "child": {
+          "type": "transform",
+          "offset": [
+            0.058,
+            0,
+            0
+          ],
+          "child": {
+            "type": "capsule",
+            "r": 0.009,
+            "half_length": 0.05
+          }
+        }
+      }
+    },
+    "hollow_lantern": {
+      "type": "difference",
+      "base": {
+        "type": "box",
+        "half": [
+          0.044,
+          0.044,
+          0.04
+        ],
+        "round": 0.004
+      },
+      "subtract": {
+        "type": "union",
+        "children": [
+          {
+            "shape": {
+              "type": "sphere",
+              "r": 0.038
+            }
+          },
+          {
+            "shape": {
+              "type": "box",
+              "half": [
+                0.06,
+                0.022,
+                0.022
+              ]
+            }
+          },
+          {
+            "shape": {
+              "type": "box",
+              "half": [
+                0.022,
+                0.06,
+                0.022
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "gyroid_keystone": {
+      "type": "intersect",
+      "children": [
+        {
+          "type": "box",
+          "half": [
+            0.042,
+            0.042,
+            0.036
+          ],
+          "round": 0.003
+        },
+        {
+          "type": "expr",
+          "bounds": [
+            0.05,
+            0.05,
+            0.045
+          ],
+          "lipschitz": 1.5,
+          "expr": "let k = 65.0; let g = (sin(k*x)*cos(k*y) + sin(k*y)*cos(k*z) + sin(k*z)*cos(k*x)) / k; return abs(g) - 0.0085;"
+        }
+      ]
+    },
+    "crown_ring": {
+      "type": "union",
+      "children": [
+        {
+          "shape": {
+            "type": "torus",
+            "R": 0.052,
+            "r": 0.01
+          }
+        },
+        {
+          "shape": {
+            "type": "polar_repeat",
+            "count": 8,
+            "child": {
+              "type": "transform",
+              "offset": [
+                0.052,
+                0,
+                0.014
+              ],
+              "child": {
+                "type": "sphere",
+                "r": 0.009
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "bodies": [
+    {
+      "name": "pedestal",
+      "motion": "static",
+      "shape": {
+        "type": "box",
+        "half": [
+          0.42,
+          0.42,
+          0.03
+        ],
+        "round": 0.004
+      },
+      "pos": [
+        0,
+        0,
+        -0.03
+      ],
+      "mu": 0.75
+    },
+    {
+      "name": "col_0_tier_0",
+      "motion": "dynamic",
+      "shape": "fluted_drum",
+      "pos": [
+        -0.14,
+        -0.14,
+        0.035
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_0_tier_1",
+      "motion": "dynamic",
+      "shape": "hollow_lantern",
+      "pos": [
+        -0.14,
+        -0.14,
+        0.11050000000000001
+      ],
+      "quat": [
+        0.992197667229329,
+        0,
+        0,
+        0.12467473338522769
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_0_tier_2",
+      "motion": "dynamic",
+      "shape": "gyroid_keystone",
+      "pos": [
+        -0.14,
+        -0.14,
+        0.18800000000000003
+      ],
+      "quat": [
+        0.9689124217106447,
+        0,
+        0,
+        0.24740395925452294
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_0_tier_3",
+      "motion": "dynamic",
+      "shape": "fluted_drum",
+      "pos": [
+        -0.14,
+        -0.14,
+        0.25950000000000006
+      ],
+      "quat": [
+        0.9305076219123143,
+        0,
+        0,
+        0.36627252908604757
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_0_tier_4",
+      "motion": "dynamic",
+      "shape": "hollow_lantern",
+      "pos": [
+        -0.14,
+        -0.14,
+        0.335
+      ],
+      "quat": [
+        0.8775825618903728,
+        0,
+        0,
+        0.479425538604203
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_0_tier_5",
+      "motion": "dynamic",
+      "shape": "gyroid_keystone",
+      "pos": [
+        -0.14,
+        -0.14,
+        0.41250000000000003
+      ],
+      "quat": [
+        0.8109631195052179,
+        0,
+        0,
+        0.5850972729404622
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_0_tier_6",
+      "motion": "dynamic",
+      "shape": "crown_ring",
+      "pos": [
+        -0.14,
+        -0.14,
+        0.4730000000000001
+      ],
+      "quat": [
+        0.7316888688738209,
+        0,
+        0,
+        0.6816387600233341
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_1_tier_0",
+      "motion": "dynamic",
+      "shape": "fluted_drum",
+      "pos": [
+        0.14,
+        -0.14,
+        0.035
+      ],
+      "quat": [
+        0.9800665778412416,
+        0,
+        0,
+        0.19866933079506122
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_1_tier_1",
+      "motion": "dynamic",
+      "shape": "hollow_lantern",
+      "pos": [
+        0.14,
+        -0.14,
+        0.11050000000000001
+      ],
+      "quat": [
+        0.9476507264148157,
+        0,
+        0,
+        0.31930878585700095
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_1_tier_2",
+      "motion": "dynamic",
+      "shape": "gyroid_keystone",
+      "pos": [
+        0.14,
+        -0.14,
+        0.18800000000000003
+      ],
+      "quat": [
+        0.9004471023526769,
+        0,
+        0,
+        0.43496553411123023
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_1_tier_3",
+      "motion": "dynamic",
+      "shape": "fluted_drum",
+      "pos": [
+        0.14,
+        -0.14,
+        0.25950000000000006
+      ],
+      "quat": [
+        0.8391923024206541,
+        0,
+        0,
+        0.5438347906836426
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_1_tier_4",
+      "motion": "dynamic",
+      "shape": "hollow_lantern",
+      "pos": [
+        0.14,
+        -0.14,
+        0.335
+      ],
+      "quat": [
+        0.7648421872844885,
+        0,
+        0,
+        0.644217687237691
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_1_tier_5",
+      "motion": "dynamic",
+      "shape": "gyroid_keystone",
+      "pos": [
+        0.14,
+        -0.14,
+        0.41250000000000003
+      ],
+      "quat": [
+        0.6785569656238399,
+        0,
+        0,
+        0.7345477822465786
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_1_tier_6",
+      "motion": "dynamic",
+      "shape": "crown_ring",
+      "pos": [
+        0.14,
+        -0.14,
+        0.4730000000000001
+      ],
+      "quat": [
+        0.5816830894638836,
+        0,
+        0,
+        0.8134155047893737
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_2_tier_0",
+      "motion": "dynamic",
+      "shape": "fluted_drum",
+      "pos": [
+        -0.14,
+        0.14,
+        0.035
+      ],
+      "quat": [
+        0.9210609940028851,
+        0,
+        0,
+        0.3894183423086505
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_2_tier_1",
+      "motion": "dynamic",
+      "shape": "hollow_lantern",
+      "pos": [
+        -0.14,
+        0.14,
+        0.11050000000000001
+      ],
+      "quat": [
+        0.8653239416229412,
+        0,
+        0,
+        0.5012130046737979
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_2_tier_2",
+      "motion": "dynamic",
+      "shape": "gyroid_keystone",
+      "pos": [
+        -0.14,
+        0.14,
+        0.18800000000000003
+      ],
+      "quat": [
+        0.7960837985490559,
+        0,
+        0,
+        0.6051864057360395
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_2_tier_3",
+      "motion": "dynamic",
+      "shape": "fluted_drum",
+      "pos": [
+        -0.14,
+        0.14,
+        0.25950000000000006
+      ],
+      "quat": [
+        0.7144210340559314,
+        0,
+        0,
+        0.6997160753466035
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_2_tier_4",
+      "motion": "dynamic",
+      "shape": "hollow_lantern",
+      "pos": [
+        -0.14,
+        0.14,
+        0.335
+      ],
+      "quat": [
+        0.6216099682706644,
+        0,
+        0,
+        0.7833269096274834
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_2_tier_5",
+      "motion": "dynamic",
+      "shape": "gyroid_keystone",
+      "pos": [
+        -0.14,
+        0.14,
+        0.41250000000000003
+      ],
+      "quat": [
+        0.5190988868333698,
+        0,
+        0,
+        0.8547141894740934
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_2_tier_6",
+      "motion": "dynamic",
+      "shape": "crown_ring",
+      "pos": [
+        -0.14,
+        0.14,
+        0.4730000000000001
+      ],
+      "quat": [
+        0.4084874408841574,
+        0,
+        0,
+        0.912763940260521
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_3_tier_0",
+      "motion": "dynamic",
+      "shape": "fluted_drum",
+      "pos": [
+        0.14,
+        0.14,
+        0.035
+      ],
+      "quat": [
+        0.8253356149096782,
+        0,
+        0,
+        0.5646424733950355
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_3_tier_1",
+      "motion": "dynamic",
+      "shape": "hollow_lantern",
+      "pos": [
+        0.14,
+        0.14,
+        0.11050000000000001
+      ],
+      "quat": [
+        0.748499421966165,
+        0,
+        0,
+        0.6631354426633498
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_3_tier_2",
+      "motion": "dynamic",
+      "shape": "gyroid_keystone",
+      "pos": [
+        0.14,
+        0.14,
+        0.18800000000000003
+      ],
+      "quat": [
+        0.6599831458849821,
+        0,
+        0,
+        0.7512804051402927
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_3_tier_3",
+      "motion": "dynamic",
+      "shape": "fluted_drum",
+      "pos": [
+        0.14,
+        0.14,
+        0.25950000000000006
+      ],
+      "quat": [
+        0.5611680535493414,
+        0,
+        0,
+        0.8277018881672576
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_3_tier_4",
+      "motion": "dynamic",
+      "shape": "hollow_lantern",
+      "pos": [
+        0.14,
+        0.14,
+        0.335
+      ],
+      "quat": [
+        0.4535961214255773,
+        0,
+        0,
+        0.8912073600614354
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_3_tier_5",
+      "motion": "dynamic",
+      "shape": "gyroid_keystone",
+      "pos": [
+        0.14,
+        0.14,
+        0.41250000000000003
+      ],
+      "quat": [
+        0.3389459735361172,
+        0,
+        0,
+        0.9408058391738721
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_3_tier_6",
+      "motion": "dynamic",
+      "shape": "crown_ring",
+      "pos": [
+        0.14,
+        0.14,
+        0.4730000000000001
+      ],
+      "quat": [
+        0.2190066870930415,
+        0,
+        0,
+        0.9757233578266591
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_4_tier_0",
+      "motion": "dynamic",
+      "shape": "fluted_drum",
+      "pos": [
+        0,
+        0,
+        0.035
+      ],
+      "quat": [
+        0.6967067093471654,
+        0,
+        0,
+        0.7173560908995228
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_4_tier_1",
+      "motion": "dynamic",
+      "shape": "hollow_lantern",
+      "pos": [
+        0,
+        0,
+        0.11050000000000001
+      ],
+      "quat": [
+        0.6018345923821126,
+        0,
+        0,
+        0.7986207631988143
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_4_tier_2",
+      "motion": "dynamic",
+      "shape": "gyroid_keystone",
+      "pos": [
+        0,
+        0,
+        0.18800000000000003
+      ],
+      "quat": [
+        0.49757104789172696,
+        0,
+        0,
+        0.867423225594017
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_4_tier_3",
+      "motion": "dynamic",
+      "shape": "fluted_drum",
+      "pos": [
+        0,
+        0,
+        0.25950000000000006
+      ],
+      "quat": [
+        0.385543073615936,
+        0,
+        0,
+        0.922689838671033
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_4_tier_4",
+      "motion": "dynamic",
+      "shape": "hollow_lantern",
+      "pos": [
+        0,
+        0,
+        0.335
+      ],
+      "quat": [
+        0.26749882862458735,
+        0,
+        0,
+        0.963558185417193
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_4_tier_5",
+      "motion": "dynamic",
+      "shape": "gyroid_keystone",
+      "pos": [
+        0,
+        0,
+        0.41250000000000003
+      ],
+      "quat": [
+        0.14528035387985133,
+        0,
+        0,
+        0.9893905289502953
+      ],
+      "density": 1400,
+      "mu": 0.65
+    },
+    {
+      "name": "col_4_tier_6",
+      "motion": "dynamic",
+      "shape": "crown_ring",
+      "pos": [
+        0,
+        0,
+        0.4730000000000001
+      ],
+      "quat": [
+        0.020794827803092428,
+        0,
+        0,
+        0.999783764189357
+      ],
+      "density": 1400,
+      "mu": 0.65
+    }
+  ],
+  "checks": [
+    {
+      "type": "value",
+      "label": "central 7-tier column crown stays standing (>= 0.42 m)",
+      "body": "col_4_tier_6",
+      "observable": "com.z",
+      "reduce": "final",
+      "min": 0.42
+    },
+    {
+      "type": "value",
+      "label": "outer 7-tier column 0 crown stays standing (>= 0.42 m)",
+      "body": "col_0_tier_6",
+      "observable": "com.z",
+      "reduce": "final",
+      "min": 0.42
+    },
+    {
+      "type": "penetration",
+      "label": "deepest complex SDF tower overlap <= 2.0 mm",
+      "max": 0.002,
+      "window": [
+        2.5,
+        3.0
+      ]
+    }
+  ]
+}

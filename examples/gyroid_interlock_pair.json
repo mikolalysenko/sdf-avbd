@@ -1,0 +1,150 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "gyroid_interlock_pair",
+ "title": "Two complementary gyroid lattices occupy the same bounding box, slide through each other and stop on their interior walls",
+ "source": "sdf-reimplementation-challenge/models/gyroid-pair.js (gyroidPair)",
+ "notes": "Zero gravity, frictionless, zero net momentum. Both bodies have identical AABBs and centres, so no bounding-volume or centre-based shortcut can find the contact. Oracle: the walls meet after 26.77 mm of relative travel (t = 0.765 s) and the inelastic impact stops both bodies.",
+ "dt": 0.004166666666666667,
+ "duration": 2,
+ "output_hz": 120,
+ "gravity": [
+  0,
+  0,
+  0
+ ],
+ "shapes": {
+  "gyroid_teal": {
+   "type": "intersect",
+   "children": [
+    {
+     "type": "box",
+     "half": [
+      0.16,
+      0.16,
+      0.16
+     ]
+    },
+    {
+     "type": "expr",
+     "bounds": [
+      0.16,
+      0.16,
+      0.16
+     ],
+     "lipschitz": 1,
+     "vars": {
+      "k": 31.41592653589793,
+      "c": 108.82796200680501
+     },
+     "expr": "let g = sin(k*x)*cos(k*y) + sin(k*y)*cos(k*z) + sin(k*z)*cos(k*x); return (0.7 + g) / c"
+    }
+   ]
+  },
+  "gyroid_amber": {
+   "type": "intersect",
+   "children": [
+    {
+     "type": "box",
+     "half": [
+      0.16,
+      0.16,
+      0.16
+     ]
+    },
+    {
+     "type": "expr",
+     "bounds": [
+      0.16,
+      0.16,
+      0.16
+     ],
+     "lipschitz": 1,
+     "vars": {
+      "k": 31.41592653589793,
+      "c": 108.82796200680501
+     },
+     "expr": "let g = sin(k*x)*cos(k*y) + sin(k*y)*cos(k*z) + sin(k*z)*cos(k*x); return (0.7 - g) / c"
+    }
+   ]
+  }
+ },
+ "bodies": [
+  {
+   "name": "teal",
+   "motion": "dynamic",
+   "shape": "gyroid_teal",
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "vel": [
+    0.0121243557,
+    0.0121243557,
+    0.0121243557
+   ],
+   "mass": 0.02,
+   "mu": 0
+  },
+  {
+   "name": "amber",
+   "motion": "dynamic",
+   "shape": "gyroid_amber",
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "vel": [
+    -0.00808290377,
+    -0.00808290377,
+    -0.00808290377
+   ],
+   "mass": 0.03,
+   "mu": 0
+  }
+ ],
+ "checks": [
+  {
+   "label": "net momentum stays zero to 1 % of one body (4.2e-4 kg m/s)",
+   "type": "momentum",
+   "max_dP": 0.0000042,
+   "max_dL": 0.0000042
+  },
+  {
+   "label": "contact never creates energy",
+   "type": "energy",
+   "max_rise": 1e-8
+  },
+  {
+   "label": "teal stops where the walls meet (x = 9.27 mm)",
+   "type": "value",
+   "body": "teal",
+   "observable": "pos.x",
+   "at": 2,
+   "target": 0.00927271,
+   "tol": 0.0003
+  },
+  {
+   "label": "amber stops where the walls meet (x = -6.18 mm)",
+   "type": "value",
+   "body": "amber",
+   "observable": "pos.x",
+   "at": 2,
+   "target": -0.0061818,
+   "tol": 0.0003
+  },
+  {
+   "label": "both lattices at rest after the impact",
+   "type": "rms_speed",
+   "at": 2,
+   "max": 0.001
+  },
+  {
+   "label": "lattice walls do not interpenetrate",
+   "type": "penetration",
+   "frames": "every:6",
+   "max": 0.0005
+  }
+ ]
+}

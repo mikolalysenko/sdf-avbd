@@ -1,0 +1,238 @@
+{
+ "format": "sdp-scenario-2",
+ "id": "domino_run",
+ "title": "Twelve 10 mm dominoes: the first is released tilted and the run topples in sequence",
+ "source": "sdf-contact/mjbench/stress.py (domino)",
+ "notes": "Thin plates (10 x 42 x 82 mm) knocking each other over: a chain reaction of edge-on-face impacts followed by a leaning stack at rest. Original pass rule: all 12 end tilted more than 15 degrees from vertical.",
+ "dt": 0.0020833333333333333,
+ "duration": 2.0,
+ "output_hz": 120,
+ "gravity": [
+  0,
+  0,
+  -9.81
+ ],
+ "shapes": {
+  "domino": {
+   "type": "box",
+   "half": [
+    0.005,
+    0.021,
+    0.041
+   ],
+   "round": 0.001
+  }
+ },
+ "bodies": [
+  {
+   "name": "slab",
+   "motion": "static",
+   "shape": {
+    "type": "box",
+    "half": [
+     0.305,
+     0.305,
+     0.025
+    ],
+    "round": 0.005
+   },
+   "pos": [
+    0,
+    0,
+    -0.025
+   ],
+   "mu": 0.6
+  },
+  {
+   "name": "domino_00",
+   "motion": "dynamic",
+   "shape": "domino",
+   "pos": [
+    -0.19,
+    0.0,
+    0.053500000000000006
+   ],
+   "density": 1000.0,
+   "mu": 0.6,
+   "quat": [
+    0.9847265389049334,
+    0.0,
+    0.17410813759359595,
+    0.0
+   ]
+  },
+  {
+   "name": "domino_01",
+   "motion": "dynamic",
+   "shape": "domino",
+   "pos": [
+    -0.155,
+    0.0,
+    0.0415
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "domino_02",
+   "motion": "dynamic",
+   "shape": "domino",
+   "pos": [
+    -0.12,
+    0.0,
+    0.0415
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "domino_03",
+   "motion": "dynamic",
+   "shape": "domino",
+   "pos": [
+    -0.08499999999999999,
+    0.0,
+    0.0415
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "domino_04",
+   "motion": "dynamic",
+   "shape": "domino",
+   "pos": [
+    -0.04999999999999999,
+    0.0,
+    0.0415
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "domino_05",
+   "motion": "dynamic",
+   "shape": "domino",
+   "pos": [
+    -0.014999999999999986,
+    0.0,
+    0.0415
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "domino_06",
+   "motion": "dynamic",
+   "shape": "domino",
+   "pos": [
+    0.020000000000000018,
+    0.0,
+    0.0415
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "domino_07",
+   "motion": "dynamic",
+   "shape": "domino",
+   "pos": [
+    0.05500000000000002,
+    0.0,
+    0.0415
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "domino_08",
+   "motion": "dynamic",
+   "shape": "domino",
+   "pos": [
+    0.09000000000000002,
+    0.0,
+    0.0415
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "domino_09",
+   "motion": "dynamic",
+   "shape": "domino",
+   "pos": [
+    0.12500000000000006,
+    0.0,
+    0.0415
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "domino_10",
+   "motion": "dynamic",
+   "shape": "domino",
+   "pos": [
+    0.16000000000000003,
+    0.0,
+    0.0415
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  },
+  {
+   "name": "domino_11",
+   "motion": "dynamic",
+   "shape": "domino",
+   "pos": [
+    0.195,
+    0.0,
+    0.0415
+   ],
+   "density": 1000.0,
+   "mu": 0.6
+  }
+ ],
+ "checks": [
+  {
+   "label": "last domino has been toppled (tilt > 15 deg)",
+   "type": "value",
+   "body": "domino_11",
+   "observable": "tilt",
+   "at": 2.0,
+   "min": 0.26
+  },
+  {
+   "label": "middle domino has been toppled (tilt > 15 deg)",
+   "type": "value",
+   "body": "domino_06",
+   "observable": "tilt",
+   "at": 2.0,
+   "min": 0.26
+  },
+  {
+   "label": "dominoes stay on the slab",
+   "type": "contained",
+   "at": 2.0,
+   "box": [
+    [
+     -0.3,
+     -0.1,
+     0.0
+    ],
+    [
+     0.35,
+     0.1,
+     0.1
+    ]
+   ]
+  },
+  {
+   "label": "plate overlap",
+   "type": "penetration",
+   "frames": "every:12",
+   "max": 0.0004
+  }
+ ]
+}
