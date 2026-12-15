@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How contact works · Signed Distance Physics</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1420'/%3E%3Ccircle cx='13' cy='13.5' r='7.5' fill='none' stroke='%23338ced' stroke-width='3'/%3E%3Ccircle cx='20' cy='19.5' r='6' fill='none' stroke='%23e76624' stroke-width='3'/%3E%3C/svg%3E">
+<meta name="description" content="The signed distance contact method, one stage at a time: two probes, a search that throws regions away, a polish to a pair of material points, and what the GPU does with it for a hundred thousand bodies.">
+<link rel="stylesheet" href="../site.css">
+<style>
+  .fig { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; margin: 18px 0 8px; }
+  @media (max-width: 900px) { .fig { grid-template-columns: minmax(0, 1fr); } }
+  .stagebox { position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg); }
+  .stagebox canvas { display: block; width: 100%; touch-action: none; }
+  .stagebox canvas.grab { cursor: grab; }
+  .stagebox canvas.grab:active { cursor: grabbing; }
+  .stagebox .hud { position: absolute; left: 12px; right: 12px; top: 9px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--dim); pointer-events: none; }
+  .stagebox .hud b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stagebox .hint { position: absolute; left: 12px; bottom: 9px; font-size: 12.5px; color: var(--dim); pointer-events: none; }
+  ol.stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  ol.stages button {
+    all: unset; box-sizing: border-box; display: grid; grid-template-columns: 26px 1fr; gap: 0 8px; width: 100%; cursor: pointer;
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 14px; color: var(--dim);
+  }
+  ol.stages button:hover { border-color: #4b5563; color: var(--text); }
+  ol.stages button .n { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 12px; font-weight: 650; }
+  ol.stages button .t { font-weight: 600; color: var(--text); }
+  ol.stages button .where { grid-column: 2; font-size: 12px; color: var(--dim); display: none; }
+  ol.stages button[aria-current="step"] { border-color: var(--link); background: var(--raised); }
+  ol.stages button[aria-current="step"] .n { background: var(--link); border-color: var(--link); color: #0d1117; }
+  ol.stages button[aria-current="step"] .where { display: block; }
+  .caption { min-height: 132px; margin: 12px 0 0; padding: 14px 16px; }
+  .caption h3 { margin: 0 0 6px; }
+  .caption p { margin: 0 0 8px; color: #c9d1d9; font-size: 15px; }
+  .caption .engine { color: var(--dim); font-size: 13.5px; margin: 0; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0 0; font-size: 14px; color: var(--dim); }
+  .controls button, .controls select { font: inherit; font-size: 14px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  .controls button:hover { border-color: #4b5563; }
+  .controls label { display: inline-flex; align-items: center; gap: 6px; }
+  .controls input[type="range"] { accent-color: var(--link); width: 180px; }
+  .controls output { color: var(--text); font-variant-numeric: tabular-nums; min-width: 5.5em; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; margin-top: 18px; }
+  .two h3 { margin-top: 0; }
+  .scope { display: inline-block; margin: 0 0 10px; padding: 2px 9px; border-radius: 4px; font-size: 12px; letter-spacing: 0.03em; color: var(--serious); border: 1px solid rgba(241, 138, 89, 0.45); }
+  .readout { font-size: 14px; color: var(--dim); margin: 8px 0 0; min-height: 3.2em; }
+  .readout b { color: var(--text); font-weight: 600; }
+  .funnel-tiles { margin: 14px 0; }
+  #stack-chart .col { cursor: pointer; }
+  table.map td:first-child { white-space: nowrap; color: var(--text); }
+  table.map td { font-size: 14px; }
+</style>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="../index.html">Signed Distance Physics</a>
+  <nav>
+    <a href="../demo/index.html">Live demo</a>
+    <a href="index.html" aria-current="page">How contact works</a>
+    <a href="../results/index.html">Results</a>
+    <a href="../scenes/index.html">Scenes</a>
+    <a href="../principles/index.html">2D principles</a>
+    <a href="https://github.com/mikolalysenko/sdf-avbd">Source</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+<section class="page-head">
+  <p class="kicker">The contact method</p>
+  <h1>Where do two functions touch?</h1>
+  <p class="lead">A body in this engine is a function of position: negative inside, positive outside, and never
+    changing faster than distance does. A torus, a gyroid lattice, a threaded bolt and a mesh baked into a grid are
+    all the same thing to the contact code. It may evaluate each body's function at a point and take its gradient,
+    and nothing else. This page follows one pair of bodies through every stage, then shows what the GPU does with a
+    hundred thousand of them.</p>
+</section>
+
+<section>
+  <h2>One pair, start to finish</h2>
+  <p class="prose dim">The picture below is the algorithm running, not a drawing of it: drag shape B and every stage
+    is recomputed at the new pose. It is the two-dimensional reduction from the
+    <a href="../principles/contact.html">principles pages</a>, in plain JavaScript; each caption says what the same
+    stage is in the 3D engine.</p>
+
+  <div class="fig">
+    <div>
+      <div class="stagebox">
+        <canvas id="pair" class="grab" aria-label="Two shapes and the contact search between them"></canvas>
+        <div class="hud" id="pair-hud"></div>
+        <div class="hint">drag B · ← → turn it</div>
+      </div>
+      <div class="controls">
+        <button id="prev" type="button">← Back</button>
+        <button id="next" type="button">Next →</button>
+        <button id="play" type="button">▶ Play all</button>
+        <label>A <select id="shape-a"></select></label>
+        <label>B <select id="shape-b"></select></label>
+      </div>
+      <div class="card caption" id="caption" aria-live="polite"></div>
+    </div>
+    <ol class="stages" id="stages"></ol>
+  </div>
+</section>
+
+<section>
+  <h2>What the GPU does with it</h2>
+  <p class="prose">Searching every pair on every step would be far too slow: a workgroup of GPU threads per pair is
+    the expensive stage. The engine sorts the pairs first. These are its own counters, read from the GPU along a run
+    of the real 3D scenes: of the pairs the broad phase proposes, how many are <b>dropped</b> by the box tests and
+    the two probes, how many are <b>carried</b> (their stored witnesses polished at the new pose, no search), and how
+    many are <b>searched</b>.</p>
+
+  <div class="filters" id="funnel-filters"></div>
+  <div class="card pad viz" id="funnel">
+    <h3 id="funnel-title">Pairs by stage</h3>
+    <p class="sub" id="funnel-sub"></p>
+    <div class="grid c4 funnel-tiles" id="funnel-tiles"></div>
+    <ul class="legend" id="funnel-legend"></ul>
+    <div class="segbar" id="funnel-bar" role="img"></div>
+    <h3 style="margin-top:22px">Along the run</h3>
+    <p class="sub">Pairs per step at each sampled step, stacked. Hover or use the arrow keys to read a step; click to pin it above.</p>
+    <div id="stack-chart" tabindex="0" aria-label="Stacked columns of pairs per stage over simulated time"></div>
+    <details class="table-toggle"><summary>Table</summary><div class="tablewrap" id="funnel-table"></div></details>
+  </div>
+  <p class="small dim" id="funnel-note"></p>
+</section>
+
+<section>
+  <h2>Two stages the flat picture leaves out</h2>
+  <div class="two">
+    <div class="card pad">
+      <h3>The broad phase</h3>
+      <p class="scope">an illustration in 2D</p>
+      <p class="small dim">Which pairs are worth a look at all? Every body goes into a grid, at the level whose cells
+        are just larger than the body, so a marble and the floor under it sit in different levels and the marble never
+        meets every other marble on the same floor. A body asks its own cells and the coarser levels above them.
+        Move the pointer over a body.</p>
+      <div class="stagebox"><canvas id="broad" aria-label="Bodies in a two-level grid"></canvas></div>
+      <p class="readout" id="broad-out"></p>
+      <p class="small dim">In the engine this is a hash table with several cell sizes, built and queried in compute
+        shaders (<code>wgsl_broadphase.js</code>). Every body's box is grown by how far it can move in the step.</p>
+    </div>
+    <div class="card pad">
+      <h3>The swept guard</h3>
+      <p class="scope">an illustration in 2D</p>
+      <p class="small dim">A fast body can be on one side of a thin wall at the start of a step and on the other at
+        the end. Looking only at the end, the pair is either apart or, worse, overlapping with the normal pointing
+        out of the far side. When a pair moves by more than about a third of its feature size in a step, the engine
+        tests many moments along the motion at once and anchors the contact where the body first arrives.</p>
+      <div class="stagebox"><canvas id="swept" aria-label="A ball crossing a thin wall within one step"></canvas></div>
+      <div class="controls">
+        <label>speed <input type="range" id="speed" min="1" max="30" step="0.5" value="18"> <output for="speed"></output></label>
+      </div>
+      <p class="readout" id="swept-out"></p>
+      <p class="small dim">In the engine: <code>narrow_swept_guard</code>, one workgroup of 64 threads per fast pair,
+        each testing one moment of the step; the search then runs at the entry pose. Scene
+        <a href="../scenes/index.html#12_thin_plates_and_cards">12</a> fires steel pellets at 18 m/s at a 3 mm shell.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>From witnesses to motion</h2>
+  <div class="two">
+    <div>
+      <p class="prose">Each witness becomes a row: the two material points may not pass each other along the normal,
+        and friction resists their sliding across it. The solver (augmented vertex block descent) takes one body at a
+        time and moves it to the pose that best suits its momentum and all its rows at once, a 6 × 6 system for a
+        rigid body and larger for one with elastic coordinates. Bodies that share no row are solved at the same time,
+        so the bodies are coloured like a map. Every row remembers the force it carried, which is why a stack that
+        was at rest last step is still at rest in this one.</p>
+      <p class="prose">The arrows on the right are those remembered forces in a small 2D stack: each contact carries
+        the weight above it. <a href="../principles/solver.html">Page 2 of the principles</a> lets you change the
+        sweeps, the mass ratio and the warm start; <a href="../principles/moving.html">page 3</a> shows the same rows
+        moving a body whose shape changes.</p>
+      <div class="controls"><button id="stack-reset" type="button">Drop the stack again</button></div>
+    </div>
+    <div class="stagebox"><canvas id="stack" class="grab" aria-label="A stack of boxes with the force each contact row carries"></canvas>
+      <div class="hud" id="stack-hud"></div><div class="hint">drag a box</div></div>
+  </div>
+
+  <h3>The same rows in 3D</h3>
+  <p class="prose dim">Recordings of the engine with its contact overlay on: every mark is one row that reached the
+    solver on that step.</p>
+  <div class="grid c3" id="contact-clips"></div>
+</section>
+
+<section>
+  <h2>Where each stage lives</h2>
+  <div class="tablewrap card">
+  <table class="data map">
+    <thead><tr><th>Stage</th><th>In the engine</th><th>File</th></tr></thead>
+    <tbody id="map"></tbody>
+  </table>
+  </div>
+  <p class="small dim" style="margin-top:12px">All of it runs in WebGPU compute shaders with nothing read back to the
+    CPU while stepping; the browser demo and the command-line simulator load the same modules. The method is written
+    out in full in <a href="https://github.com/mikolalysenko/sdf-avbd/blob/main/signed-distance-physics.md">the specification</a>.
+    The solver follows <a href="https://graphics.cs.utah.edu/research/projects/avbd/">Augmented Vertex Block Descent</a> (Giles, Diaz and Yuksel, SIGGRAPH 2025).</p>
+</section>
+</main>
+
+<footer class="site"><div class="wrap">
+  <span>Signed Distance Physics</span>
+  <a href="../index.html">Overview</a>
+  <a href="../results/index.html">Results</a>
+  <a href="https://github.com/mikolalysenko/sdf-avbd">Source on GitHub</a>
+</div></footer>
+
+<script type="module" src="method.js"></script>
+</body>
+</html>

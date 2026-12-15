@@ -509,6 +509,8 @@ async function init() {
 
     if (scenes.length > 0) {
       await loadUrl(sceneSelect.value || scenes[0].url);
+      // a link from the scene pages asks for a running scene; without it the scene waits for Play, as before
+      if (urlParams.get('play') === '1' && engine) setPlaying(true);
     }
 
     sceneSelect.addEventListener('change', () => loadUrl(sceneSelect.value));
