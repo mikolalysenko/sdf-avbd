@@ -36,10 +36,12 @@
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0 0; font-size: 14px; color: var(--dim); }
   .controls button, .controls select { font: inherit; font-size: 14px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
   .controls button:hover { border-color: #4b5563; }
-  .controls label { display: inline-flex; align-items: center; gap: 6px; }
-  .controls input[type="range"] { accent-color: var(--link); width: 180px; }
+  .controls label { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+  .controls input[type="range"] { accent-color: var(--link); width: 180px; min-width: 0; }
   .controls output { color: var(--text); font-variant-numeric: tabular-nums; min-width: 5.5em; }
-  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; margin-top: 18px; }
+  #contact-clips a { display: inline-block; }
+  #contact-clips { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; margin-top: 18px; }
   .two h3 { margin-top: 0; }
   .scope { display: inline-block; margin: 0 0 10px; padding: 2px 9px; border-radius: 4px; font-size: 12px; letter-spacing: 0.03em; color: var(--serious); border: 1px solid rgba(241, 138, 89, 0.45); }
   .readout { font-size: 14px; color: var(--dim); margin: 8px 0 0; min-height: 3.2em; }
@@ -57,6 +59,7 @@
     <a href="../demo/index.html">Live demo</a>
     <a href="index.html" aria-current="page">How contact works</a>
     <a href="../results/index.html">Results</a>
+    <a href="../benchmarks/index.html">Replays</a>
     <a href="../scenes/index.html">Scenes</a>
     <a href="../principles/index.html">2D principles</a>
     <a href="https://github.com/mikolalysenko/sdf-avbd">Source</a>
@@ -179,9 +182,8 @@
   </div>
 
   <h3>The same rows in 3D</h3>
-  <p class="prose dim">Recordings of the engine with its contact overlay on: every mark is one row that reached the
-    solver on that step.</p>
-  <div class="grid c3" id="contact-clips"></div>
+  <p class="prose dim">Each yellow cross marks a contact the solver used on that step. The cyan line points along the contact normal. Pink lines mark swept contacts. In the cutaway, contacts on the far side of the thread can appear over the center of the bolt.</p>
+  <div class="grid" id="contact-clips"></div>
 </section>
 
 <section>

@@ -1,3 +1,70 @@
+// For one unconstrained rotation integrate the gravity torque over
+// the swept angle. The mean torque times the angle is exactly the
+// loss of potential energy. Solve for the midpoint angular increment
+// without subtracting the two nearly equal endpoint heights.
+export const WGSL_HINGE_GRAVITY = /* wgsl */ `
+fn mean_torque(ab: vec2f, angle: f32) -> f32 {
+  let h = 0.5 * angle;
+  let sine = sin(h);
+  var sinc = 1.;
+  if (abs(h) > 1e-5) { sinc = sine / h; }
+  return sinc * dot(ab, vec2f(cos(h), sine));
+}
+
+fn gravity_swing(bi: u32, jb: u32, st: BodyStatic, v: BodyVel) -> bool {
+  let side = select(2u, 1u, bitcast<i32>(scene_tables[jb].x) < 0);
+  let axis = normalize(scene_tables[jb + side + 2u].xyz);
+  let local = normalize(scene_tables[jb + 5u - side].xyz);
+  let pin = scene_tables[jb + 3u - side].xyz;
+  let pivot = scene_tables[jb + side].xyz;
+  let old = poses_prev[bi];
+  let origin = q_rot(old.quat, pin);
+  let pos = pivot - old.home.xyz;
+  if (length(q_rot(old.quat, local) - axis) > 1e-5 ||
+      length(old.delta.xyz - pos + origin) > 2e-5 * st.bbox_c_r.w) { return false; }
+  let dt = params.dt;
+  let arm = q_rot(old.quat, st.com_mass.xyz - pin);
+  let lever = cross(axis, arm);
+  let ip = q_rot_inv(st.q_principal, local);
+  let mass = st.com_mass.w;
+  let inertia = dot(st.eig_mu.xyz * ip, ip) + mass * dot(lever, lever);
+  let g = params.gravity.xyz;
+  let u = dot(v.w.xyz, axis);
+  let tol = 1e-4 * max(abs(u) * st.bbox_c_r.w, dt * length(g));
+  if (length(v.v.xyz + cross(v.w.xyz, origin)) > tol ||
+      length(v.w.xyz - u * axis) * st.bbox_c_r.w > tol) { return false; }
+  let ab = (mass / inertia) * vec2f(dot(g, lever), dot(g, cross(axis, lever)));
+  let k = 0.5 * dt * dt;
+  let bound = k * length(ab);
+  let free = u * dt;
+  var angle = free;
+  if (bound < 0.125) {
+    // The mean torque has slope at most half the peak torque.
+    for (var i = 0u; i < 6u; i++) {
+      let next = free + k * mean_torque(ab, angle);
+      if (next == angle) { break; }
+      angle = next;
+    }
+  } else {
+    // For long steps bracket by the maximum possible torque.
+    var lo = free - bound;
+    var hi = free + bound;
+    for (var i = 0u; i < 32u; i++) {
+      angle = 0.5 * (lo + hi);
+      let next = free + k * mean_torque(ab, angle);
+      if (next == angle || angle == lo || angle == hi) { break; }
+      if (next > angle) { lo = angle; } else { hi = angle; }
+    }
+  }
+  let w = (u + dt * mean_torque(ab, angle)) * axis;
+  let q = q_norm(q_mul(q_from_rotvec(angle * axis), old.quat));
+  let next = q_rot(q, pin);
+  poses_curr[bi] = BodyPose(old.home, vec4f(pos - next, old.delta.w), q, vec4f(0));
+  vels_curr[bi] = BodyVel(vec4f(-cross(w, next), 1), vec4f(w, 0), vec4f(0));
+  return true;
+}
+`;
+
 // Null-space form of the rigid AVBD block for independent world hinges.
 // At the COM the admissible twist is Z = [axis x (COM - pivot), axis].
 // Contracting each term as Z^T H Z and Z^T g eliminates all five hard
@@ -16,11 +83,7 @@ fn align_axis(q: vec4<f32>, local_axis: vec3<f32>, axis: vec3<f32>) -> vec4<f32>
   return q_norm(q_mul(q_norm(rot), q));
 }
 
-fn primal_body_fn(local_idx: u32, pass_x: u32, lane: u32, lanes: u32) {
-  let col = pass_x & 255u;
-  let post = (pass_x & 256u) != 0u;
-  if (local_idx >= sm_col_cnt(col)) { return; }
-  let bi = solver_ws[COLOR_LIST_U32 + sm_col_off(col) + local_idx];
+fn hinge_primal(bi: u32, post: bool, lane: u32, lanes: u32) {
   let st = body_props(bi);
   var pose = poses_curr[bi];
   if (pose.delta.w == 0.0) { return; }
@@ -127,6 +190,11 @@ fn primal_body_fn(local_idx: u32, pass_x: u32, lane: u32, lanes: u32) {
   if (dtheta != 0.0) {
     pose.quat = q_norm(q_mul(q_from_rotvec(axis * dtheta), q));
     pose.delta = vec4<f32>((pivot - pose.home.xyz) - q_rot(pose.quat, pin), pose.delta.w);
+  }
+  // With no other active rows, the recovery pass can finish the
+  // scalar step using its incoming twist. Tag the spare mode slot.
+  if (!post && end == start + 1u && (jh.w & 2) == 0 && any(params.gravity.xyz != vec3f(0))) {
+    pose.s.w = f32(j + 1u);
   }
   poses_curr[bi] = pose;
 }

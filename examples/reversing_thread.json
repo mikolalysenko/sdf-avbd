@@ -1,0 +1,227 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "reversing_thread",
+  "title": "V-thread under reversing torque",
+  "source": "Adapted from 04_vthread_nut_and_bolt",
+  "notes": "Gravity seats a free hex nut. A clockwise torque tightens it against the head. The same torque in reverse lifts it along the thread. A final clockwise pulse brings it back. The nut has no joints or prescribed motion.",
+  "dt": 0.0020833333333333333,
+  "duration": 6,
+  "demo": { "show_spin": true, "z_torque_meter": "nut" },
+  "output_hz": 120,
+  "gravity": [0, 0, -9.81],
+  "shapes": {
+    "bolt": {
+      "type": "expr",
+      "bounds": [0.095, 0.095, 0.125],
+      "lipschitz": 1.08,
+      "vars": {
+        "rb": 0.051,
+        "P": 0.016,
+        "s12": 0.7071067811865476
+      },
+      "expr": "let rho = hypot(x, y); let az = atan2(y, x); let u = z / P - az / (2.0 * pi); let tri = abs((u - floor(u)) - 0.5); let wax = clamp((rho - 0.025) / 0.015, 0.0, 1.0); let th = ((rho - rb) - wax * tri * P) * s12; let tip_chamfer = (z - 0.118 + (rho - rb)) * s12; let shaft = max(max(th, tip_chamfer), abs(z - 0.020) - 0.100); let hex_xy = max(abs(x), 0.5 * abs(x) + 0.86602540378 * abs(y)) - 0.082; let head = max(hex_xy, abs(z + 0.095) - 0.025); return min(shaft, head)"
+    },
+    "nut": {
+      "type": "expr",
+      "bounds": [0.088, 0.088, 0.03],
+      "lipschitz": 1.08,
+      "vars": {
+        "rn": 0.0522,
+        "P": 0.016,
+        "s12": 0.7071067811865476,
+        "hn": 0.028
+      },
+      "expr": "let rho = hypot(x, y); let az = atan2(y, x); let u = z / P - az / (2.0 * pi); let tri = abs((u - floor(u)) - 0.5); let wax = clamp((rho - 0.025) / 0.015, 0.0, 1.0); let r_eff = rn + max(0.0, 0.004 - (z + hn)); let bore = ((r_eff - rho) + wax * tri * P) * s12; let hex_xy = max(abs(x), 0.5 * abs(x) + 0.86602540378 * abs(y)) - 0.074; return max(max(abs(z) - hn, hex_xy), bore)"
+    }
+  },
+  "bodies": [
+    {
+      "name": "bolt",
+      "motion": "static",
+      "shape": "bolt",
+      "pos": [0, 0, 0.12],
+      "mu": 0.012
+    },
+    {
+      "name": "nut",
+      "motion": "dynamic",
+      "shape": "nut",
+      "pos": [0, 0, 0.088],
+      "density": 2700,
+      "mu": 0.012
+    }
+  ],
+  "forces": [
+    {
+      "body": "nut",
+      "torque": [0, 0, -0.2],
+      "t0": 1,
+      "t1": 1.5
+    },
+    {
+      "body": "nut",
+      "torque": [0, 0, 0.2],
+      "t0": 1.5,
+      "t1": 2.5
+    },
+    {
+      "body": "nut",
+      "torque": [0, 0, -0.2],
+      "t0": 2.5,
+      "t1": 4.75
+    }
+  ],
+  "checks": [
+    {
+      "type": "value",
+      "label": "Gravity seats the nut before the first torque pulse",
+      "body": "nut",
+      "observable": "pos.z",
+      "at": 1,
+      "target": 0.078,
+      "tol": 0.00015
+    },
+    {
+      "type": "value",
+      "label": "Tightening keeps the nut on the seat",
+      "body": "nut",
+      "observable": "pos.z",
+      "window": [1, 1.5],
+      "reduce": "max",
+      "max": 0.07815
+    },
+    {
+      "type": "value",
+      "label": "The nut does not spin through the seat",
+      "body": "nut",
+      "observable": "angle_z",
+      "window": [1, 1.5],
+      "reduce": "span",
+      "max": 0.02
+    },
+    {
+      "type": "value",
+      "label": "Reversing the load turns the nut counterclockwise",
+      "body": "nut",
+      "observable": "omega.z",
+      "at": 2.5,
+      "min": 5
+    },
+    {
+      "type": "value",
+      "label": "The nut backs off by at least two full turns",
+      "body": "nut",
+      "observable": "angle_z",
+      "at": 2.5,
+      "delta_from": 1.5,
+      "min": 12.566370614359172
+    },
+    {
+      "type": "value",
+      "label": "The applied torque lifts the nut by at least 25 mm",
+      "body": "nut",
+      "observable": "pos.z",
+      "at": 2.5,
+      "delta_from": 1.5,
+      "min": 0.025
+    },
+    {
+      "type": "value",
+      "label": "The nut keeps climbing briefly after the second reversal",
+      "body": "nut",
+      "observable": "pos.z",
+      "at": 3,
+      "delta_from": 2.5,
+      "min": 0.005
+    },
+    {
+      "type": "value",
+      "label": "The nut spins clockwise on its return",
+      "body": "nut",
+      "observable": "omega.z",
+      "at": 4,
+      "max": -5
+    },
+    {
+      "type": "screw_lead",
+      "label": "The returning nut advances 16 mm per turn from 125 to 90 mm",
+      "body": "nut",
+      "pitch": 0.016,
+      "z_enter": 0.125,
+      "z_exit": 0.09,
+      "max": 0.0005
+    },
+    {
+      "type": "value",
+      "label": "The nut returns to the seat",
+      "body": "nut",
+      "observable": "pos.z",
+      "at": 4.75,
+      "target": 0.078,
+      "tol": 0.00015
+    },
+    {
+      "type": "value",
+      "label": "No axial creep after unloading",
+      "body": "nut",
+      "observable": "pos.z",
+      "window": [4.75, 6],
+      "reduce": "span",
+      "max": 0.0001
+    },
+    {
+      "type": "value",
+      "label": "Spin stops on the seat",
+      "body": "nut",
+      "observable": "omega.z",
+      "window": [4.75, 6],
+      "reduce": "maxabs",
+      "max": 0.05
+    },
+    {
+      "type": "value",
+      "label": "The nut stays coaxial",
+      "body": "nut",
+      "observable": "tilt",
+      "window": [0, 6],
+      "reduce": "max",
+      "max": 0.01
+    },
+    {
+      "type": "value",
+      "label": "Center drift along x stays below 1 mm",
+      "body": "nut",
+      "observable": "pos.x",
+      "window": [0, 6],
+      "reduce": "maxabs",
+      "max": 0.001
+    },
+    {
+      "type": "value",
+      "label": "Center drift along y stays below 1 mm",
+      "body": "nut",
+      "observable": "pos.y",
+      "window": [0, 6],
+      "reduce": "maxabs",
+      "max": 0.001
+    },
+    {
+      "label": "The nut stays at rest",
+      "type": "rms_speed",
+      "at": 6,
+      "max": 0.005
+    },
+    {
+      "label": "deepest V-thread/head penetration",
+      "type": "penetration",
+      "frames": "every:8",
+      "max": 0.0005
+    },
+    {
+      "label": "active GPU step p50 <= 1.5 ms",
+      "type": "self_reported",
+      "key": "step_ms_nosleep_p50",
+      "max": 1.5
+    }
+  ]
+}

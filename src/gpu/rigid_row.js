@@ -39,17 +39,25 @@ export const WGSL_RIGID_ROW = /* wgsl */ `
 // carries the bound to every dual, including cache writeback.
 const IMPACT_PENALTY_LIMIT = 64.0;
 
-// A stale penalty can dominate inertia after just one tilted corner
-// takes over a patch. Limit the normal penalty in units of m_eff / h²
-// on emission and on every multiplier update. Swept rows start fresh.
-const RIGID_MAX_PENALTY = 256.;
+// When the load moves to one corner, a stale penalty can dominate
+// inertia. Scale the limit by m_eff / h² at emission and on each dual.
+// Short gravity ticks refresh the geometry several times per step.
+// Limit the dimensionless multiplier so that adjacent ridges can
+// trade pressure before the patch is rebuilt. Swept rows start fresh.
+fn rigid_penalty_limit(p: SimParams) -> f32 {
+  return select(256., 16., p.counts1.w > 1u);
+}
 
 // margin = min(a * closing, cap). Given the padded gap we observe
 // closing + margin, so the inverse uses a / (1 + a) with the same cap.
-fn rigid_margin(g_ref: f32, gap: f32, size: f32, dense: bool, inverse: bool) -> f32 {
+fn rigid_margin(g_ref: f32, gap: f32, size: f32, p: SimParams, inverse: bool) -> f32 {
+  let dense = p.counts0.y > 32768u;
   // A speculative raise replaces the impact margin when the row is packed.
   if (g_ref > 0.) { return 0.; }
-  let closing = max(0., min(g_ref, 0.) - gap - 0.005 * size);
+  // Do not pad the gravity kick of a supported feature. Subtract
+  // the same dead band when unpacking a physical gap.
+  let fall = select(0., length(p.gravity.xyz) * p.dt * p.dt, p.counts1.w >= 1u);
+  let closing = max(0., min(g_ref, 0.) - gap - max(0.005 * size, 1.4 * fall));
   let a = select(0.30, 0.20, dense);
   return min(select(a, a / (1. + a), inverse) * closing, select(0.024, 0.01, dense) * size);
 }

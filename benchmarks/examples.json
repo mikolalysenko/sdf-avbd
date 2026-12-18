@@ -1,0 +1,1894 @@
+{
+  "revision": "44eaa95",
+  "date": "2026-12-17",
+  "sleeping": false,
+  "groups": {
+    "examples": [
+      {
+        "name": "box_stack_ten_high",
+        "p50_ms": 0.1086,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0 <= 0.5"],
+          [true, "no cube moves more than 0.5 mm: 0 bodies displaced >= 0.0005 m (<= 0)"],
+          [true, "stack at rest: 0 <= 0.001"],
+          [true, "cube overlap: 1.78814e-08 m <= 0.0003 m"]
+        ]
+      },
+      {
+        "name": "burr_puzzle_three_ways",
+        "p50_ms": 0.9705,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 3.4e-06 <= 0.5"],
+          [true, "untouched burr stays assembled and at rest: 1.80226e-06 <= 0.005"],
+          [true, "no stick leaves its burr (untouched): 0 outside"],
+          [true, "no stick leaves its burr (struck): 0 outside"],
+          [true, "notch overlap (untouched burr): 0.00011321 m <= 0.0006 m"]
+        ],
+        "measurements": [
+          "untouched: largest change of a piece-to-piece distance:    1.58 mm over the run,    1.58 mm at the end; fastest piece at the end 0.00 mm/s",
+          "struck   : largest change of a piece-to-piece distance:    3.80 mm over the run,    3.80 mm at the end; fastest piece at the end 0.00 mm/s",
+          "thrown   : largest change of a piece-to-piece distance:    3.76 mm over the run,    3.74 mm at the end; fastest piece at the end 0.00 mm/s",
+          "reference (original engine, 12 s): untouched 2.6-4.2 mm, struck 2.8-3.9 mm, thrown 2.6-6.1 mm; play is 2 mm per joint"
+        ]
+      },
+      {
+        "name": "chainmail_four_in_one",
+        "p50_ms": 1.6762,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 2.4e-05 <= 0.5"],
+          [true, "no ring is thrown out of the sheet: 0 outside"]
+        ],
+        "measurements": [
+          "chainmail_four_in_one: 576 rings, 1081 interlocked pairs at t = 0",
+          "t =  0.50 s: 1081 interlocks, lost 0, reversed 0, new 0",
+          "t =  1.00 s: 1081 interlocks, lost 0, reversed 0, new 0",
+          "t =  2.00 s: 1081 interlocks, lost 0, reversed 0, new 0",
+          "t =  3.00 s: 1081 interlocks, lost 0, reversed 0, new 0",
+          "t =  4.00 s: 1081 interlocks, lost 0, reversed 0, new 0",
+          "RESULT: topology preserved"
+        ]
+      },
+      {
+        "name": "chainmail_four_in_one_2304",
+        "p50_ms": 2.0366,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0 <= 0.5"],
+          [true, "no ring is thrown out of the sheet: 0 outside"]
+        ],
+        "measurements": [
+          "chainmail_four_in_one_2304: 2304 rings, 4465 interlocked pairs at t = 0",
+          "t =  0.50 s: 4465 interlocks, lost 0, reversed 0, new 0",
+          "t =  1.00 s: 4465 interlocks, lost 0, reversed 0, new 0",
+          "t =  2.00 s: 4465 interlocks, lost 0, reversed 0, new 0",
+          "t =  3.00 s: 4465 interlocks, lost 0, reversed 0, new 0",
+          "t =  4.00 s: 4465 interlocks, lost 0, reversed 0, new 0",
+          "RESULT: topology preserved"
+        ]
+      },
+      {
+        "name": "complex_sdf_tower",
+        "p50_ms": 0.4829,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0 <= 0.5"],
+          [true, "central 7-tier column crown stays standing (>= 0.42 m): >= 0.42"],
+          [true, "outer 7-tier column 0 crown stays standing (>= 0.42 m): >= 0.42"],
+          [true, "deepest complex SDF tower overlap <= 2.0 mm: 0.00020436 m <= 0.002 m"]
+        ]
+      },
+      {
+        "name": "domino_run",
+        "p50_ms": 0.3362,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.00351 <= 0.5"],
+          [true, "last domino has been toppled (tilt > 15 deg): >= 0.26"],
+          [true, "middle domino has been toppled (tilt > 15 deg): >= 0.26"],
+          [true, "dominoes stay on the slab: 0 outside"],
+          [true, "plate overlap: 3.94577e-05 m <= 0.0004 m"]
+        ]
+      },
+      {
+        "name": "free_tops",
+        "p50_ms": 0.1031,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 9.65e-19 <= 0.5"],
+          [true, "long-axis rotation: max angle err=9.67e-06 rad <= 0.01"],
+          [true, "intermediate-axis flip: max angle err=0.001867 rad <= 0.01"],
+          [true, "short-axis rotation: max angle err=4.736e-05 rad <= 0.01"],
+          [true, "long-axis energy: rise=4.488e-10 <= 5e-05, drop=4.491e-08 <= 5e-05"],
+          [true, "intermediate-axis energy: rise=4.983e-08 <= 5e-05, drop=3.861e-07 <= 5e-05"],
+          [true, "short-axis energy: rise=1.356e-08 <= 5e-05, drop=5.83e-07 <= 5e-05"],
+          [true, "long-axis momentum: |dP|=2.98e-24, |dL|=7.62e-09"],
+          [true, "intermediate-axis momentum: |dP|=7.71e-24, |dL|=6.03e-08"],
+          [true, "short-axis momentum: |dP|=4.05e-24, |dL|=9.72e-08"]
+        ]
+      },
+      {
+        "name": "gyroid_interlock_array_1296",
+        "p50_ms": 0.8063,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 1.9e-05 <= 0.5"],
+          [true, "first pair: net momentum stays zero to 1 % of one body: |dP|=6.93e-11, |dL|=1.77e-09"],
+          [true, "last pair: net momentum stays zero to 1 % of one body: |dP|=6.93e-11, |dL|=1.55e-09"],
+          [true, "first teal stops where the walls meet: |0.00932217 - 0.00927271| <= 0.0003"],
+          [true, "last teal stops where the walls meet: |0.00931263 - 0.00927271| <= 0.0003"],
+          [true, "all lattices at rest after the impact: 5.41042e-05 <= 0.001"],
+          [true, "lattice walls do not interpenetrate (first and last pair): 9.81309e-05 m <= 0.0005 m"]
+        ],
+        "measurements": [
+          "gyroid_interlock_array_1296: 1296 pairs",
+          "net momentum error of a pair / one body's initial momentum: median 0.000, 90th pct 0.000, max 0.000   (0 = conserved)",
+          "kinetic energy kept at the end: median 0.000, min 0.000, max 0.000"
+        ]
+      },
+      {
+        "name": "gyroid_interlock_array_64",
+        "p50_ms": 0.5207,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 6.62e-06 <= 0.5"],
+          [true, "first pair: net momentum stays zero to 1 % of one body: |dP|=1.57e-10, |dL|=3.82e-09"],
+          [true, "last pair: net momentum stays zero to 1 % of one body: |dP|=1.83e-10, |dL|=3.66e-09"],
+          [true, "first teal stops where the walls meet: |0.00922799 - 0.00927271| <= 0.0003"],
+          [true, "last teal stops where the walls meet: |0.00922763 - 0.00927271| <= 0.0003"],
+          [true, "all lattices at rest after the impact: 4.96732e-05 <= 0.001"],
+          [true, "lattice walls do not interpenetrate (first and last pair): 3.68588e-05 m <= 0.0005 m"]
+        ],
+        "measurements": [
+          "gyroid_interlock_array_64: 64 pairs",
+          "net momentum error of a pair / one body's initial momentum: median 0.000, 90th pct 0.000, max 0.000   (0 = conserved)",
+          "kinetic energy kept at the end: median 0.000, min 0.000, max 0.000"
+        ]
+      },
+      {
+        "name": "gyroid_interlock_pair",
+        "p50_ms": 0.2284,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 9.9e-08 <= 0.5"],
+          [true, "net momentum stays zero to 1 % of one body (4.2e-4 kg m/s): |dP|=2.61e-11, |dL|=2.38e-12"],
+          [true, "contact never creates energy: rise=0 <= 1e-08"],
+          [true, "teal stops where the walls meet (x = 9.27 mm): |0.00925653 - 0.00927271| <= 0.0003"],
+          [true, "amber stops where the walls meet (x = -6.18 mm): |-0.00617065 - -0.0061818| <= 0.0003"],
+          [true, "both lattices at rest after the impact: 2.69081e-05 <= 0.001"],
+          [true, "lattice walls do not interpenetrate: 3.12424e-05 m <= 0.0005 m"]
+        ],
+        "measurements": [
+          "gyroid_interlock_pair: 1 pairs",
+          "net momentum error of a pair / one body's initial momentum: median 0.000, 90th pct 0.000, max 0.000   (0 = conserved)",
+          "kinetic energy kept at the end: median 0.000, min 0.000, max 0.000"
+        ]
+      },
+      {
+        "name": "gyroid_ledges",
+        "p50_ms": 0.5096,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0 <= 0.5"],
+          [true, "The 16 tops with 0 or 15 mm of offset stay on their ledges: 0 outside"],
+          [true, "All 16 overhanging tops land on the floor: 0 outside"],
+          [true, "Exactly 16 blocks move at least 50 mm: 16 bodies displaced >= 0.05 m (>= 16 and <= 16)"],
+          [true, "All 32 bases stay at floor level: 0 outside"],
+          [true, "No increase beyond the initial overlap allowance: rise=0 <= 0.018"],
+          [true, "The blocks settle below 5 mm/s RMS: 0.00033948 <= 0.005"],
+          [true, "Less than 2 mm of overlap at rest: 0.00124181 m <= 0.002 m"]
+        ]
+      },
+      {
+        "name": "heavy_tip_torus_chain",
+        "p50_ms": 0.3487,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.0256 <= 0.5"],
+          [true, "heavy link is still hanging from the chain: >= 0.1"],
+          [true, "heavy link stays within chain length of the anchor: 0 outside"],
+          [true, "ring overlap: 6.78179e-05 m <= 0.0008 m"]
+        ],
+        "measurements": [
+          "heavy_tip_torus_chain: 12 rings, 11 interlocked pairs at t = 0",
+          "t =  0.38 s: 11 interlocks, lost 0, reversed 0, new 0",
+          "t =  0.75 s: 11 interlocks, lost 0, reversed 0, new 0",
+          "t =  1.50 s: 11 interlocks, lost 0, reversed 0, new 0",
+          "t =  2.25 s: 11 interlocks, lost 0, reversed 0, new 0",
+          "t =  3.00 s: 11 interlocks, lost 0, reversed 0, new 0",
+          "RESULT: topology preserved"
+        ]
+      },
+      {
+        "name": "heavy_top_box_stack",
+        "p50_ms": 0.1087,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0 <= 0.5"],
+          [true, "no cube moves more than 10 mm: 0 bodies displaced >= 0.01 m (<= 0)"],
+          [true, "no cube moves more than 1 mm (RESEARCH_NOTES section 10 claims 0.5 mm): 0 bodies displaced >= 0.001 m (<= 0)"],
+          [true, "stack at rest: 0 <= 0.002"],
+          [true, "cube overlap: 0 m <= 0.005 m"]
+        ]
+      },
+      {
+        "name": "linked_rings_chain",
+        "p50_ms": 0.5327,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.0172 <= 0.5"],
+          [true, "weight is still hanging from the chain: >= 0.05"],
+          [true, "elastic link stays invertible: min det(F)=1 >= 0.3"],
+          [true, "ring-on-ring overlap: 3.4162e-05 m <= 0.0006 m"]
+        ],
+        "measurements": [
+          "linked_rings_chain: 7 rings, 6 interlocked pairs at t = 0",
+          "t =  0.75 s: 6 interlocks, lost 0, reversed 0, new 0",
+          "t =  1.50 s: 6 interlocks, lost 0, reversed 0, new 0",
+          "t =  3.00 s: 6 interlocks, lost 0, reversed 0, new 0",
+          "t =  4.50 s: 6 interlocks, lost 0, reversed 0, new 0",
+          "t =  6.00 s: 6 interlocks, lost 0, reversed 0, new 0",
+          "RESULT: topology preserved"
+        ]
+      },
+      {
+        "name": "lobed_rotors",
+        "p50_ms": 0.2651,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 1.02e-05 <= 0.5"],
+          [true, "total momentum conserved to 1 % of one body (3e-3 kg m/s): |dP|=5.03e-09, |dL|=4.63e-07"],
+          [true, "collisions never create energy: rise=0 <= 1e-06"],
+          [true, "lobes do not interpenetrate: 3.93128e-06 m <= 0.0005 m"]
+        ],
+        "measurements": [
+          "lobed_rotors: 36 pairs",
+          "net momentum error of a pair / one body's initial momentum: median 0.000, 90th pct 0.000, max 0.000   (0 = conserved)",
+          "kinetic energy kept at the end: median 0.610, min 0.213, max 0.837"
+        ]
+      },
+      {
+        "name": "loco_caterpillar",
+        "p50_ms": 0.3638,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.0208 <= 0.5"],
+          [true, "caterpillar travels at least 140 mm along +x between 1 s and 9 s: >= 0.14"],
+          [true, "rippler travels at least 140 mm along +x between 1 s and 9 s: >= 0.14"],
+          [true, "caterpillar stays upright: <= 0.4"],
+          [true, "rippler stays upright: <= 0.4"],
+          [true, "overlap <= 1.5 mm: 0 m <= 0.0015 m"],
+          [true, "deformation stays invertible: min det(F)=0.7315 >= 0.4"]
+        ]
+      },
+      {
+        "name": "loco_circle",
+        "p50_ms": 0.4524,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.00595 <= 0.5"],
+          [true, "hexapod turns more than half a turn: <= -3.14159"],
+          [true, "hexapod stays upright: <= 0.2"],
+          [true, "trotter stays upright: <= 0.3"],
+          [true, "overlap <= 1.5 mm: 1.39756e-07 m <= 0.0015 m"],
+          [true, "deformation stays invertible: min det(F)=0.6574 >= 0.4"]
+        ]
+      },
+      {
+        "name": "loco_course",
+        "p50_ms": 0.8315,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 1.82e-05 <= 0.5"],
+          [true, "hexapod travels at least 690 mm along -x between 1 s and 15 s: <= -0.69"],
+          [true, "caterpillar travels at least 380 mm along -x between 1 s and 15 s: <= -0.38"],
+          [true, "trotter travels at least 600 mm along -x between 1 s and 15 s: <= -0.6"],
+          [true, "worm travels at least 450 mm along -x between 1 s and 15 s: <= -0.45"],
+          [true, "millipede travels at least 350 mm along -x between 1 s and 15 s: <= -0.35"],
+          [true, "trotter goes over the hill: its centre rises 15 mm above its standing height: >= 0.106"],
+          [true, "worm goes over the hill: its centre rises 15 mm above its height on the flat: >= 0.034"],
+          [true, "hexapod stays upright: <= 0.2"],
+          [true, "caterpillar stays upright: <= 0.4"],
+          [true, "trotter stays upright: <= 0.4"],
+          [true, "millipede stays upright: <= 0.3"],
+          [true, "worm stays upright: <= 0.3"],
+          [true, "overlap <= 1.5 mm: 0.000407618 m <= 0.0015 m"],
+          [true, "deformation stays invertible: min det(F)=0.7583 >= 0.4"]
+        ]
+      },
+      {
+        "name": "loco_crabs",
+        "p50_ms": 0.7064,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.0123 <= 0.5"],
+          [true, "crab travels at least 400 mm along -x between 1 s and 9 s: <= -0.4"],
+          [true, "crab_quick travels at least 550 mm along -x between 1 s and 9 s: <= -0.55"],
+          [true, "crab_circling goes round the post: it turns at least 90 degrees clockwise between 1 s and 9 s: <= -1.571"],
+          [true, "crab stays upright: <= 0.1"],
+          [true, "crab_quick stays upright: <= 0.1"],
+          [true, "crab_circling stays upright: <= 0.1"],
+          [true, "overlap <= 1.5 mm: 1.5808e-07 m <= 0.0015 m"],
+          [true, "deformation stays invertible (every 6th frame): min det(F)=0.5159 >= 0.4"]
+        ]
+      },
+      {
+        "name": "loco_crawlers",
+        "p50_ms": 0.5162,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.00901 <= 0.5"],
+          [true, "worm travels at least 110 mm along +x between 1 s and 5 s: >= 0.11"],
+          [true, "caterpillar travels at least 80 mm along +x between 1 s and 5 s: >= 0.08"],
+          [true, "millipede travels at least 70 mm along +x between 1 s and 5 s: >= 0.07"],
+          [true, "snake sidewinds in a circle: it turns at least 70 degrees between 1 s and 9 s: >= 1.22"],
+          [true, "snake keeps moving (top speed above 50 mm/s): >= 0.05"],
+          [true, "worm stays upright: <= 0.2"],
+          [true, "caterpillar stays upright: <= 0.4"],
+          [true, "millipede stays upright: <= 0.2"],
+          [true, "snake stays upright: <= 0.6"],
+          [true, "overlap <= 1.5 mm: 0.000774446 m <= 0.0015 m"],
+          [true, "deformation stays invertible: min det(F)=0.7583 >= 0.4"]
+        ]
+      },
+      {
+        "name": "loco_crowd",
+        "p50_ms": 1.0459,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.00918 <= 0.5"],
+          [true, "hexapod_1 walks round its ring: it turns at least 60 degrees between 1 s and 12 s: >= 1.047"],
+          [true, "hexapod_2 walks round its ring: it turns at least 60 degrees between 1 s and 12 s: >= 1.047"],
+          [true, "hexapod_3 walks round its ring: it turns at least 60 degrees between 1 s and 12 s: >= 1.047"],
+          [true, "hexapod_4 walks round its ring: it turns at least 60 degrees between 1 s and 12 s: >= 1.047"],
+          [true, "hexapod_5 walks round its ring: it turns at least 60 degrees between 1 s and 12 s: >= 1.047"],
+          [true, "hexapod_6 walks round its ring: it turns at least 60 degrees between 1 s and 12 s: >= 1.047"],
+          [true, "hexapod_7 walks round its ring: it turns at least 60 degrees between 1 s and 12 s: >= 1.047"],
+          [true, "hexapod_8 walks round its ring: it turns at least 60 degrees between 1 s and 12 s: >= 1.047"],
+          [true, "hexapod_9 walks round its ring: it turns at least 60 degrees between 1 s and 12 s: >= 1.047"],
+          [true, "hexapod_10 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_11 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_12 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_13 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_14 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_15 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_16 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_17 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_18 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_19 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_20 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_21 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_22 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_23 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_24 walks round its ring: it turns at least 38 degrees between 1 s and 12 s: >= 0.663"],
+          [true, "hexapod_25 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_26 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_27 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_28 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_29 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_30 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_31 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_32 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_33 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_34 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_35 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_36 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_37 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_38 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_39 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_40 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_41 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_42 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_43 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_44 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "hexapod_45 walks round its ring: it turns at least 22 degrees between 1 s and 12 s: >= 0.384"],
+          [true, "caterpillar_1 crawls at least 270 mm along +y between 1 s and 12 s: >= 0.27"],
+          [true, "caterpillar_2 crawls at least 261 mm along +y between 1 s and 12 s: >= 0.261"],
+          [true, "caterpillar_3 crawls at least 234 mm along +y between 1 s and 12 s: >= 0.234"],
+          [true, "caterpillar_4 crawls at least 191 mm along +y between 1 s and 12 s: >= 0.191"],
+          [true, "caterpillar_5 crawls at least 234 mm along -x between 1 s and 12 s: <= -0.234"],
+          [true, "caterpillar_6 crawls at least 261 mm along -x between 1 s and 12 s: <= -0.261"],
+          [true, "caterpillar_7 crawls at least 270 mm along -x between 1 s and 12 s: <= -0.27"],
+          [true, "worm_1 crawls at least 377 mm along -x between 1 s and 12 s: <= -0.377"],
+          [true, "worm_2 crawls at least 338 mm along -x between 1 s and 12 s: <= -0.338"],
+          [true, "worm_3 crawls at least 276 mm along -x between 1 s and 12 s: <= -0.276"],
+          [true, "worm_4 crawls at least 338 mm along -y between 1 s and 12 s: <= -0.338"],
+          [true, "worm_5 crawls at least 377 mm along -y between 1 s and 12 s: <= -0.377"],
+          [true, "worm_6 crawls at least 390 mm along -y between 1 s and 12 s: <= -0.39"],
+          [true, "worm_7 crawls at least 377 mm along -y between 1 s and 12 s: <= -0.377"],
+          [true, "worm_8 crawls at least 338 mm along -y between 1 s and 12 s: <= -0.338"],
+          [true, "millipede_1 crawls at least 217 mm along +x between 1 s and 12 s: >= 0.217"],
+          [true, "millipede_2 crawls at least 241 mm along +x between 1 s and 12 s: >= 0.241"],
+          [true, "millipede_3 crawls at least 250 mm along +x between 1 s and 12 s: >= 0.25"],
+          [true, "millipede_4 crawls at least 241 mm along +x between 1 s and 12 s: >= 0.241"],
+          [true, "millipede_5 crawls at least 217 mm along +x between 1 s and 12 s: >= 0.217"],
+          [true, "millipede_6 crawls at least 177 mm along +x between 1 s and 12 s: >= 0.177"],
+          [true, "millipede_7 crawls at least 217 mm along +y between 1 s and 12 s: >= 0.217"],
+          [true, "millipede_8 crawls at least 241 mm along +y between 1 s and 12 s: >= 0.241"],
+          [true, "hopper_1 hops: its centre rises at least 12 mm above where it stands: >= 0.0548"],
+          [true, "hopper_2 hops: its centre rises at least 12 mm above where it stands: >= 0.0548"],
+          [true, "hopper_3 hops: its centre rises at least 12 mm above where it stands: >= 0.0548"],
+          [true, "hexapod_1 stays upright: <= 0.2"],
+          [true, "hexapod_2 stays upright: <= 0.2"],
+          [true, "hexapod_3 stays upright: <= 0.2"],
+          [true, "hexapod_4 stays upright: <= 0.2"],
+          [true, "hexapod_5 stays upright: <= 0.2"],
+          [true, "hexapod_6 stays upright: <= 0.2"],
+          [true, "hexapod_7 stays upright: <= 0.2"],
+          [true, "hexapod_8 stays upright: <= 0.2"],
+          [true, "hexapod_9 stays upright: <= 0.2"],
+          [true, "hexapod_10 stays upright: <= 0.2"],
+          [true, "hexapod_11 stays upright: <= 0.2"],
+          [true, "hexapod_12 stays upright: <= 0.2"],
+          [true, "hexapod_13 stays upright: <= 0.2"],
+          [true, "hexapod_14 stays upright: <= 0.2"],
+          [true, "hexapod_15 stays upright: <= 0.2"],
+          [true, "hexapod_16 stays upright: <= 0.2"],
+          [true, "hexapod_17 stays upright: <= 0.2"],
+          [true, "hexapod_18 stays upright: <= 0.2"],
+          [true, "hexapod_19 stays upright: <= 0.2"],
+          [true, "hexapod_20 stays upright: <= 0.2"],
+          [true, "hexapod_21 stays upright: <= 0.2"],
+          [true, "hexapod_22 stays upright: <= 0.2"],
+          [true, "hexapod_23 stays upright: <= 0.2"],
+          [true, "hexapod_24 stays upright: <= 0.2"],
+          [true, "hexapod_25 stays upright: <= 0.2"],
+          [true, "hexapod_26 stays upright: <= 0.2"],
+          [true, "hexapod_27 stays upright: <= 0.2"],
+          [true, "hexapod_28 stays upright: <= 0.2"],
+          [true, "hexapod_29 stays upright: <= 0.2"],
+          [true, "hexapod_30 stays upright: <= 0.2"],
+          [true, "hexapod_31 stays upright: <= 0.2"],
+          [true, "hexapod_32 stays upright: <= 0.2"],
+          [true, "hexapod_33 stays upright: <= 0.2"],
+          [true, "hexapod_34 stays upright: <= 0.2"],
+          [true, "hexapod_35 stays upright: <= 0.2"],
+          [true, "hexapod_36 stays upright: <= 0.2"],
+          [true, "hexapod_37 stays upright: <= 0.2"],
+          [true, "hexapod_38 stays upright: <= 0.2"],
+          [true, "hexapod_39 stays upright: <= 0.2"],
+          [true, "hexapod_40 stays upright: <= 0.2"],
+          [true, "hexapod_41 stays upright: <= 0.2"],
+          [true, "hexapod_42 stays upright: <= 0.2"],
+          [true, "hexapod_43 stays upright: <= 0.2"],
+          [true, "hexapod_44 stays upright: <= 0.2"],
+          [true, "hexapod_45 stays upright: <= 0.2"],
+          [true, "caterpillar_1 stays upright: <= 0.4"],
+          [true, "caterpillar_2 stays upright: <= 0.4"],
+          [true, "caterpillar_3 stays upright: <= 0.4"],
+          [true, "caterpillar_4 stays upright: <= 0.4"],
+          [true, "caterpillar_5 stays upright: <= 0.4"],
+          [true, "caterpillar_6 stays upright: <= 0.4"],
+          [true, "caterpillar_7 stays upright: <= 0.4"],
+          [true, "worm_1 stays upright: <= 0.4"],
+          [true, "worm_2 stays upright: <= 0.4"],
+          [true, "worm_3 stays upright: <= 0.4"],
+          [true, "worm_4 stays upright: <= 0.4"],
+          [true, "worm_5 stays upright: <= 0.4"],
+          [true, "worm_6 stays upright: <= 0.4"],
+          [true, "worm_7 stays upright: <= 0.4"],
+          [true, "worm_8 stays upright: <= 0.4"],
+          [true, "millipede_1 stays upright: <= 0.4"],
+          [true, "millipede_2 stays upright: <= 0.4"],
+          [true, "millipede_3 stays upright: <= 0.4"],
+          [true, "millipede_4 stays upright: <= 0.4"],
+          [true, "millipede_5 stays upright: <= 0.4"],
+          [true, "millipede_6 stays upright: <= 0.4"],
+          [true, "millipede_7 stays upright: <= 0.4"],
+          [true, "millipede_8 stays upright: <= 0.4"],
+          [true, "hopper_1 stays upright: <= 0.4"],
+          [true, "hopper_2 stays upright: <= 0.4"],
+          [true, "hopper_3 stays upright: <= 0.4"],
+          [true, "everything stays inside the pen: 0 outside"],
+          [true, "overlap at the end <= 3 mm: 0.000941103 m <= 0.003 m"],
+          [true, "deformation stays invertible (every 7th frame): min det(F)=0.7583 >= 0.4"]
+        ]
+      },
+      {
+        "name": "loco_hoppers",
+        "p50_ms": 0.2371,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.0128 <= 0.5"],
+          [true, "hopper travels at least 300 mm along +x between 1 s and 5 s: >= 0.3"],
+          [true, "hopper_keen travels at least 300 mm along +x between 1 s and 5 s: >= 0.3"],
+          [true, "hopper_lazy travels at least 300 mm along +x between 1 s and 5 s: >= 0.3"],
+          [true, "hopper leaves the ground (centre rises 12 mm above its rest height): >= 0.054"],
+          [true, "hopper_keen leaves the ground (centre rises 12 mm above its rest height): >= 0.054"],
+          [true, "hopper_lazy leaves the ground (centre rises 12 mm above its rest height): >= 0.054"],
+          [true, "hopper stays upright: <= 0.4"],
+          [true, "hopper_keen stays upright: <= 0.4"],
+          [true, "hopper_lazy stays upright: <= 0.4"],
+          [true, "overlap <= 3 mm: 8.73735e-05 m <= 0.003 m"],
+          [true, "deformation stays invertible: min det(F)=1 >= 0.4"]
+        ]
+      },
+      {
+        "name": "loco_millipede",
+        "p50_ms": 0.4222,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.0087 <= 0.5"],
+          [true, "millipede travels at least 200 mm along -x between 1 s and 9 s: <= -0.2"],
+          [true, "millipede stays upright: <= 0.3"],
+          [true, "overlap <= 1.5 mm: 5.95512e-05 m <= 0.0015 m"],
+          [true, "deformation stays invertible: min det(F)=0.8037 >= 0.4"]
+        ]
+      },
+      {
+        "name": "loco_octopus",
+        "p50_ms": 1.1744,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.00328 <= 0.5"],
+          [true, "octopus travels at least 330 mm along -x between 1 s and 11 s: <= -0.33"],
+          [true, "octopus_lazy travels at least 350 mm along -x between 1 s and 11 s: <= -0.35"],
+          [true, "octopus_dancer turns on the spot: at least 120 degrees between 1 s and 11 s: >= 2.094"],
+          [true, "octopus_dancer stays within 15 mm of where it was (along x): >= -0.015 and <= 0.015"],
+          [true, "octopus stays upright: <= 0.1"],
+          [true, "octopus_lazy stays upright: <= 0.1"],
+          [true, "octopus_dancer stays upright: <= 0.1"],
+          [true, "overlap <= 3 mm: 1.03617e-05 m <= 0.003 m"],
+          [true, "deformation stays invertible (every 6th frame): min det(F)=0.5136 >= 0.4"]
+        ]
+      },
+      {
+        "name": "loco_pen",
+        "p50_ms": 0.9114,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.00971 <= 0.5"],
+          [true, "hexapod gets going (top speed above 20 mm/s): >= 0.02"],
+          [true, "trotter gets going (top speed above 20 mm/s): >= 0.02"],
+          [true, "worm gets going (top speed above 20 mm/s): >= 0.02"],
+          [true, "caterpillar gets going (top speed above 20 mm/s): >= 0.02"],
+          [true, "millipede gets going (top speed above 20 mm/s): >= 0.02"],
+          [true, "snake gets going (top speed above 20 mm/s): >= 0.02"],
+          [true, "hopper gets going (top speed above 20 mm/s): >= 0.02"],
+          [true, "everything stays inside the pen: 0 outside"],
+          [true, "overlap <= 3 mm: 7.27973e-05 m <= 0.003 m"],
+          [true, "deformation stays invertible: min det(F)=0.726 >= 0.4"]
+        ]
+      },
+      {
+        "name": "loco_tidepool",
+        "p50_ms": 0.9872,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.000334 <= 0.5"],
+          [true, "octopus circles the anemone: it turns at least 55 degrees counter-clockwise between 1 s and 15 s: >= 0.96"],
+          [true, "crab circles the other way: it turns at least 55 degrees clockwise between 1 s and 15 s: <= -0.96"],
+          [true, "crab_2 circles the other way: it turns at least 55 degrees clockwise between 1 s and 15 s: <= -0.96"],
+          [true, "each crab pushes its ball along: both balls are at least 0.6 m from their starts at 15 s: 2 bodies displaced >= 0.6 m (>= 2)"],
+          [true, "the pearl is still on the anemone at the end (x): >= -0.03 and <= 0.03"],
+          [true, "the pearl is still on the anemone at the end (y): >= -0.03 and <= 0.03"],
+          [true, "octopus stays upright: <= 0.1"],
+          [true, "crab stays upright: <= 0.1"],
+          [true, "crab_2 stays upright: <= 0.1"],
+          [true, "everything stays inside the pool: 0 outside"],
+          [true, "overlap <= 3 mm: 1.67087e-07 m <= 0.003 m"],
+          [true, "deformation stays invertible: min det(F)=0.5135 >= 0.4"]
+        ]
+      },
+      {
+        "name": "loco_walkers",
+        "p50_ms": 0.3745,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.00638 <= 0.5"],
+          [true, "hexapod travels at least 140 mm along -x between 1 s and 5 s: <= -0.14"],
+          [true, "trotter travels at least 130 mm along -x between 1 s and 5 s: <= -0.13"],
+          [true, "runner travels at least 360 mm along -x between 1 s and 5 s: <= -0.36"],
+          [true, "bounder travels at least 140 mm along -x between 1 s and 5 s: <= -0.14"],
+          [true, "runner is at least twice as fast as trotter: <= -0.5"],
+          [true, "bounder's centre rises 8 mm above its standing height: >= 0.099"],
+          [true, "hexapod stays upright: <= 0.2"],
+          [true, "trotter stays upright: <= 0.3"],
+          [true, "runner stays upright: <= 0.3"],
+          [true, "bounder stays upright: <= 0.4"],
+          [true, "feet/ground overlap <= 1.5 mm: 1.63092e-07 m <= 0.0015 m"],
+          [true, "deformation stays invertible: min det(F)=0.704 >= 0.4"]
+        ]
+      },
+      {
+        "name": "loco_wave_bars",
+        "p50_ms": 0.3615,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.0161 <= 0.5"],
+          [true, "bar_forward travels with its wave: 251 mm in 5 s, within 10 %: >= 0.226195 and <= 0.27646"],
+          [true, "bar_backward travels the other way at the same speed, within 10 %: >= -0.27646 and <= -0.226195"],
+          [true, "bar_frictionless stays within 15 mm of where it was: >= -0.015 and <= 0.015"],
+          [true, "bar_forward stays upright: <= 0.15"],
+          [true, "bar_backward stays upright: <= 0.15"],
+          [true, "bar/ground overlap <= 1 mm: 7.05533e-05 m <= 0.001 m"],
+          [true, "deformation stays invertible: min det(F)=0.7906 >= 0.5"]
+        ]
+      },
+      {
+        "name": "long_spiked_wheel",
+        "p50_ms": 0.1303,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.000831 <= 0.5"],
+          [true, "axle never drops below 84 mm (spikes carry the wheel): >= 0.084"],
+          [true, "axle never hops above 96 mm: <= 0.096"],
+          [true, "wheel reaches the far rail: >= 0.25"],
+          [true, "wheel keeps its heading (no yaw drift): <= 0.01"],
+          [true, "spike tips do not sink into the floor: 0 m <= 0.0006 m"]
+        ]
+      },
+      {
+        "name": "marble_conveyor",
+        "p50_ms": 1.0033,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.00178 <= 0.5"],
+          [true, "marbles do not sink into the belt: 0 m <= 0.0004 m"]
+        ],
+        "measurements": [
+          "256 marbles on the belt at t = 2.0 s (0 airborne or lost)",
+          "contact-point slip speed: median 38.82 mm/s, 95th pct 58.26 mm/s, max 58.56 mm/s (0 = rolling without slipping)",
+          "height error above belt: min -0.000 mm, max +0.000 mm"
+        ]
+      },
+      {
+        "name": "opposed_threads",
+        "p50_ms": 0.2248,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.0495 <= 0.5"],
+          [true, "16 mm right-hand nut tracks its thread: lead error 0.001 mm <= 1.500 mm"],
+          [true, "16 mm right-hand nut stays aligned: <= 0.052"],
+          [true, "16 mm right-hand nut stays on the seat: |0.078 - 0.078| <= 0.0005"],
+          [true, "16 mm right-hand nut stops turning: <= 0.02"],
+          [true, "20 mm left-hand nut tracks its thread: lead error 0.038 mm <= 1.500 mm"],
+          [true, "20 mm left-hand nut stays aligned: <= 0.052"],
+          [true, "20 mm left-hand nut stays on the seat: |0.078 - 0.078| <= 0.0005"],
+          [true, "20 mm left-hand nut stops turning: <= 0.02"],
+          [true, "High friction holds the third nut after taking up the clearance: >= 0.198"],
+          [true, "No sustained rotation under static friction: <= 0.03"],
+          [true, "All three nuts come to rest: 4.58439e-09 <= 0.005"],
+          [true, "Thread and seat penetration: 8.56426e-05 m <= 0.0005 m"]
+        ]
+      },
+      {
+        "name": "painted_tunnel",
+        "p50_ms": 0.1129,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 1.54e-07 <= 0.5"],
+          [true, "runner passes through paint and bore at unchanged speed (x = 0.194): |0.194 - 0.194| <= 0.0005"],
+          [true, "runner is not deflected: |-0.026 - -0.026| <= 0.0002"],
+          [true, "pursuer stops on the paint (x = -0.028): |-0.0280167 - -0.028| <= 0.0005"],
+          [true, "wide ball stops on the wall (x = -0.026): |-0.0260147 - -0.026| <= 0.0005"],
+          [true, "stopped balls are at rest: 2.12047e-06 <= 0.002"]
+        ]
+      },
+      {
+        "name": "pendulum_wave",
+        "p50_ms": 0.4795,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.00845 <= 0.5"],
+          [true, "hinge pins stay within 0.25 mm: pos=6.31e-08 m, ang=1.9e-07 rad"],
+          [true, "pendulums never gain energy: rise=5.47e-08 <= 1e-05"],
+          [true, "frictionless hinges lose under 5 % of the 82 mJ swing energy in 6 s: drop=2.858e-07 <= 0.0041"]
+        ],
+        "measurements": [
+          "256 pendulums: measured mean period vs elliptic-integral reference: median error +0.039 %, worst +0.049 %, no-swing count 0",
+          "swing amplitude kept over the run (last second / first second): median 1.000, min 0.998",
+          "note: periods fall as amplitude decays, so a damped pendulum reads a few % fast against the 0.65 rad reference"
+        ]
+      },
+      {
+        "name": "puffer_press",
+        "p50_ms": 0.4934,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.000149 <= 0.5"],
+          [true, "press squashes the puffer (s.0 <= -0.25): <= -0.25"],
+          [true, "spikes slide out past 65 % of their travel: >= 0.65"],
+          [true, "spikes are back in after the press lifts (t = 1.6 s): <= 0.15"],
+          [true, "pegs stand until the press comes down (t = 0.1 s): <= 0.02"],
+          [true, "all 8 pegs are pushed over: 8 bodies displaced >= 0.015 m (>= 8)"],
+          [true, "material map stays invertible (det F >= 0.3): min det(F)=1 >= 0.3"],
+          [true, "deepest overlap: 5.82992e-06 m <= 0.0015 m"]
+        ]
+      },
+      {
+        "name": "reversing_thread",
+        "p50_ms": 0.1304,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.017 <= 0.5"],
+          [true, "Gravity seats the nut before the first torque pulse: |0.078 - 0.078| <= 0.00015"],
+          [true, "Tightening keeps the nut on the seat: <= 0.07815"],
+          [true, "The nut does not spin through the seat: <= 0.02"],
+          [true, "Reversing the load turns the nut counterclockwise: >= 5"],
+          [true, "The nut backs off by at least two full turns: >= 12.5664"],
+          [true, "The applied torque lifts the nut by at least 25 mm: >= 0.025"],
+          [true, "The nut keeps climbing briefly after the second reversal: >= 0.005"],
+          [true, "The nut spins clockwise on its return: <= -5"],
+          [true, "The returning nut advances 16 mm per turn from 125 to 90 mm: lead error 0.244 mm <= 0.500 mm"],
+          [true, "The nut returns to the seat: |0.078 - 0.078| <= 0.00015"],
+          [true, "No axial creep after unloading: <= 0.0001"],
+          [true, "Spin stops on the seat: <= 0.05"],
+          [true, "The nut stays coaxial: <= 0.01"],
+          [true, "Center drift along x stays below 1 mm: <= 0.001"],
+          [true, "Center drift along y stays below 1 mm: <= 0.001"],
+          [true, "The nut stays at rest: 0 <= 0.005"],
+          [true, "deepest V-thread/head penetration: 0.000317548 m <= 0.0005 m"],
+          [true, "active GPU step p50 <= 1.5 ms: <= 1.5 (self-reported)"]
+        ]
+      },
+      {
+        "name": "ring_raceways",
+        "p50_ms": 0.1784,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.00911 <= 0.5"],
+          [true, "total momentum conserved to 1 % of one body (0.167 kg m/s): |dP|=2.46e-07, |dL|=1.62e-06"],
+          [true, "first pair keeps zero net momentum: |dP|=3.89e-08, |dL|=8.83e-06"],
+          [true, "frictionless sliding contact never creates energy: rise=0 <= 1e-05"],
+          [true, "frictionless sliding contact loses under 2 % of the energy: drop=0.0009382 <= 0.0119"],
+          [true, "bead does not sink into the ring: 3.43673e-07 m <= 0.0003 m"]
+        ],
+        "measurements": [
+          "16 raceways: worst |bead-ring distance - 71 mm| = 0.028 mm (median 0.014 mm)",
+          "lap rate (turns/s): initial +-1.000; measured |rate| min 0.9985, median 0.9985, max 0.9986",
+          "worst out-of-plane bead drift 0.544 mm",
+          "ring_raceways: 16 pairs",
+          "net momentum error of a pair / one body's initial momentum: median 0.000, 90th pct 0.000, max 0.000   (0 = conserved)",
+          "kinetic energy kept at the end: median 0.998, min 0.998, max 0.999"
+        ]
+      },
+      {
+        "name": "ring_toss",
+        "p50_ms": 0.1347,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0 <= 0.5"],
+          [true, "all rings end around the peg: 0 outside"],
+          [true, "rings at rest: 0 <= 0.005"],
+          [true, "ring overlap: 3.34872e-05 m <= 0.0005 m"]
+        ]
+      },
+      {
+        "name": "rings_on_tilted_rod",
+        "p50_ms": 0.1627,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.00149 <= 0.5"],
+          [true, "rings end low on the rod, above the ground: 0 outside"],
+          [true, "rings at rest against the stopper: 0 <= 0.02"]
+        ],
+        "measurements": [
+          "ring_0 t = 2.0:   100.0 mm off the rod axis, -1.264 m along it  -> threaded",
+          "ring_0 t = 4.0:   100.0 mm off the rod axis, -1.264 m along it  -> threaded",
+          "ring_1 t = 2.0:   100.0 mm off the rod axis, -0.960 m along it  -> threaded",
+          "ring_1 t = 4.0:   100.0 mm off the rod axis, -0.964 m along it  -> threaded",
+          "ring_2 t = 2.0:   100.0 mm off the rod axis, -0.661 m along it  -> threaded",
+          "ring_2 t = 4.0:   100.1 mm off the rod axis, -0.664 m along it  -> threaded"
+        ]
+      },
+      {
+        "name": "rolling_ball",
+        "p50_ms": 0.0957,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 8.51e-07 <= 0.5"],
+          [true, "ball keeps 98 % of its speed over 2 s (exact answer: 100 %): >= 0.98"],
+          [true, "ball keeps 98 % of its spin over 2 s: >= 19.6"],
+          [true, "ball never gains energy: rise=0 <= 1e-05"],
+          [true, "ball does not sink into the floor: 0 m <= 0.0003 m"]
+        ]
+      },
+      {
+        "name": "slip_to_roll",
+        "p50_ms": 0.14,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 6.26e-07 <= 0.5"],
+          [true, "backspin final speed: |0.299895 - 0.3| <= 0.002"],
+          [true, "backspin final spin: |5.99791 - 6| <= 0.05"],
+          [true, "backspin position after sliding and rolling: |-0.0481672 - -0.0480632| <= 0.0005"],
+          [true, "no spin final speed: |0.499947 - 0.5| <= 0.002"],
+          [true, "no spin final spin: |9.99895 - 10| <= 0.05"],
+          [true, "no spin position after sliding and rolling: |0.175419 - 0.175484| <= 0.0005"],
+          [true, "rolling final speed: |0.7 - 0.7| <= 0.002"],
+          [true, "rolling final spin: |14 - 14| <= 0.05"],
+          [true, "rolling position after sliding and rolling: |0.45 - 0.45| <= 0.0005"],
+          [true, "overspin final speed: |0.900053 - 0.9| <= 0.002"],
+          [true, "overspin final spin: |18.0011 - 18| <= 0.05"],
+          [true, "overspin position after sliding and rolling: |0.724582 - 0.724516| <= 0.0005"],
+          [true, "mechanical energy never rises above its initial value: rise=0 <= 1e-05"],
+          [true, "floor overlap stays below 0.2 mm: 0 m <= 0.0002 m"]
+        ]
+      },
+      {
+        "name": "sprung_lander",
+        "p50_ms": 2.6104,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.00076 <= 0.5"],
+          [true, "sprung hull settles level over the uneven pads (tilt <= 2 deg): <= 0.035"],
+          [true, "rigid-legged twin is left rocked over on the same pads (tilt >= 8 deg): >= 0.14"],
+          [true, "leg on a raised pad is shorter (s.1 >= 0.35): >= 0.35"],
+          [true, "other leg on a raised pad is shorter (s.2 >= 0.35): >= 0.35"],
+          [true, "leg on bare ground carries load (s.0 >= 0.02): >= 0.02"],
+          [true, "leg on bare ground stays long (s.0 <= 0.25): <= 0.25"],
+          [true, "legs take up the landing (leg 1 compresses past 0.6 at touchdown): >= 0.6"],
+          [true, "sprung lander comes to rest: 0.000260101 <= 0.004"],
+          [true, "deepest overlap: 7.01468e-05 m <= 0.001 m"]
+        ]
+      },
+      {
+        "name": "squeeze_toy",
+        "p50_ms": 0.6168,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.000376 <= 0.5"],
+          [true, "jaws pinch the belly (squash coordinate >= 0.25): >= 0.25"],
+          [true, "eyes slide out past 70 % of their travel: >= 0.7"],
+          [true, "ears slide out past 50 % of their travel: >= 0.5"],
+          [true, "eyes and ears are back in when the jaws open (t = 1.5 s): <= 0.12"],
+          [true, "left eye knocks its marble off the pedestal: <= 0.03"],
+          [true, "right eye knocks its marble off the pedestal: <= 0.03"],
+          [true, "left ear swings its bell >= 10 deg: >= 0.175"],
+          [true, "right ear swings its bell >= 10 deg: >= 0.175"],
+          [true, "marbles and bells are not touched before the jaws close (t = 0.1 s): <= 0.01"],
+          [true, "toy stays between the jaws: <= 0.02"],
+          [true, "material map stays invertible (det F >= 0.3): min det(F)=1 >= 0.3"],
+          [true, "deepest overlap: 3.19103e-05 m <= 0.0015 m"]
+        ]
+      },
+      {
+        "name": "tentacle_anemones",
+        "p50_ms": 0.2503,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.000109 <= 0.5"],
+          [true, "ball_big is still on its anemone at the end (x): >= -0.23 and <= -0.17"],
+          [true, "ball_big is still on its anemone at the end (y): >= -0.03 and <= 0.03"],
+          [true, "ball_middle is still on its anemone at the end (x): >= 0.11 and <= 0.17"],
+          [true, "ball_middle is still on its anemone at the end (y): >= 0.1 and <= 0.16"],
+          [true, "ball_small is still on its anemone at the end (x): >= 0.14 and <= 0.2"],
+          [true, "ball_small is still on its anemone at the end (y): >= -0.16 and <= -0.1"],
+          [true, "overlap <= 3 mm: 0.000333335 m <= 0.003 m"]
+        ]
+      },
+      {
+        "name": "tentacle_conveyor",
+        "p50_ms": 0.234,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.0372 <= 0.5"],
+          [true, "plate is carried at least 100 mm along +x between 1 s and 5 s: >= 0.1"],
+          [true, "ring is carried at least 110 mm along +x between 1 s and 5 s: >= 0.11"],
+          [true, "block is carried at least 80 mm along +x between 1 s and 5 s: >= 0.08"],
+          [true, "the cargo is still on the carpet at the end: 0 outside"],
+          [true, "overlap <= 3 mm: 0.000717187 m <= 0.003 m"]
+        ]
+      },
+      {
+        "name": "tentacle_stir",
+        "p50_ms": 0.9078,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.0119 <= 0.5"],
+          [true, "hoop_1 is swung round: it turns at least 340 degrees clockwise between 1 s and 12 s: <= -5.934"],
+          [true, "hoop_2 is swung round: it turns at least 340 degrees clockwise between 1 s and 12 s: <= -5.934"],
+          [true, "hoop_3 is swung round: it turns at least 340 degrees clockwise between 1 s and 12 s: <= -5.934"],
+          [true, "hoop_4 is swung round: it turns at least 340 degrees clockwise between 1 s and 12 s: <= -5.934"],
+          [true, "everything stays inside the dish: 0 outside"],
+          [true, "overlap <= 3 mm: 0.000259829 m <= 0.003 m"]
+        ]
+      },
+      {
+        "name": "tentacle_tangle",
+        "p50_ms": 0.7631,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.046 <= 0.5"],
+          [true, "everything stays inside the bowl: 0 outside"],
+          [true, "overlap <= 3 mm: 3.50519e-05 m <= 0.003 m"]
+        ]
+      },
+      {
+        "name": "torus_chainmail_drape",
+        "p50_ms": 0.4975,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 0.0107 <= 0.5"],
+          [true, "all 280 chainmail rings stay above floor and within arena: 0 outside"],
+          [true, "deepest ring/boulder SDF penetration <= 2.5 mm: 1.774e-05 m <= 0.0025 m"]
+        ],
+        "measurements": [
+          "torus_chainmail_drape: 280 rings, 360 interlocked pairs at t = 0",
+          "t =  0.30 s: 360 interlocks, lost 0, reversed 0, new 0",
+          "t =  0.62 s: 360 interlocks, lost 0, reversed 0, new 0",
+          "t =  1.25 s: 360 interlocks, lost 0, reversed 0, new 0",
+          "t =  1.88 s: 360 interlocks, lost 0, reversed 0, new 0",
+          "t =  2.50 s: 360 interlocks, lost 0, reversed 0, new 0",
+          "RESULT: topology preserved"
+        ]
+      },
+      {
+        "name": "toy_box",
+        "p50_ms": 1.252,
+        "checks": [
+          [true, "velocity-motion consistency: median rate mismatch ratio 4.7e-05 <= 0.5"],
+          [true, "weight squashes the squeeze toy (s.0 <= -0.18): <= -0.18"],
+          [true, "its eyes slide out under the weight (s.1 >= 0.45): >= 0.45"],
+          [true, "its ears slide out too (s.2 >= 0.25): >= 0.25"],
+          [true, "eyes and ears go back in once the weight has slid off (t = 3 s): <= 0.05"],
+          [true, "puffer spikes come out when the cannonball lands (s.1 >= 0.2): >= 0.2"],
+          [true, "lander legs take up its landing (s.0 >= 0.25): >= 0.25"],
+          [true, "everything stays in the tray: 0 outside"],
+          [true, "material maps stay invertible (det F >= 0.3): min det(F)=1 >= 0.3"],
+          [true, "deepest overlap: 0.00029115 m <= 0.0015 m"]
+        ]
+      }
+    ],
+    "meshes": [
+      {
+        "name": "mesh_drop_pair",
+        "p50_ms": 0.2855,
+        "checks": [
+          [true, "all trajectory values finite: 0 non-finite values"],
+          [true, "no body sinks more than 1 mm into another or the slab: 0.0000451683 m <= 0.001 m (t=0.100 gear in slab)"],
+          [true, "both at rest at the end: 0.00000 <= 0.02"],
+          [true, "both stay on the slab: 0 outside"]
+        ],
+        "settling": {
+          "scene": "mesh_drop_pair",
+          "start_s": 1.5,
+          "end_s": 2,
+          "skip_prefix": "",
+          "frames": 31,
+          "rigid": 2,
+          "speed_limit_m_s": 0.001,
+          "quiet": 2,
+          "travel_bound_mm": {
+            "p50": 0.0190312138589944,
+            "p99": 0.026956664818096054,
+            "max": 0.026956664818096054
+          },
+          "worst": "knot",
+          "linear_speed": {
+            "limit_m_s": 0.02,
+            "peaks": [
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.5
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.5166666666666666
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.5333333333333334
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.55
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.5666666666666667
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.5833333333333333
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.6
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.6166666666666667
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.6333333333333333
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.65
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.6666666666666667
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.6833333333333333
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.7
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.7166666666666666
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.7333333333333334
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.75
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.7666666666666666
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.7833333333333334
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.8
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.8166666666666667
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.8333333333333333
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.85
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.8666666666666667
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.8833333333333333
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.9
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.9166666666666667
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.9333333333333333
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.95
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.9666666666666666
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 1.9833333333333334
+              },
+              {
+                "max_m_s": 0,
+                "fastest": null,
+                "above": 0,
+                "time_s": 2
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "mesh_pile_16k",
+        "p50_ms": 67.8878,
+        "checks": [
+          [true, "all trajectory values finite: 0 non-finite values"],
+          [true, "all 16,384 bodies end inside the bin: 0 outside"],
+          [true, "sampled penetration at the end <= 4 mm: 0.00224521 m <= 0.004 m (t=3.000 cinquefoil_knot_001206 in s_hook_001205)"],
+          [true, "pile at rest at the end: every body under 0.15 m/s: 0.122095 <= 0.15"]
+        ],
+        "settling": {
+          "scene": "mesh_pile_16k",
+          "start_s": 2.5,
+          "end_s": 3,
+          "skip_prefix": "",
+          "frames": 6,
+          "rigid": 16384,
+          "speed_limit_m_s": 0.001,
+          "quiet": 5411,
+          "travel_bound_mm": {
+            "p50": 0.10507746918691548,
+            "p99": 0.3143265395082048,
+            "max": 0.9336375543618944
+          },
+          "worst": "menger_sponge_000937",
+          "linear_speed": {
+            "limit_m_s": 0.15,
+            "peaks": [
+              {
+                "max_m_s": 0.2640547183835908,
+                "fastest": "menger_sponge_000812",
+                "above": 1,
+                "time_s": 2.5
+              },
+              {
+                "max_m_s": 0.1828524747825465,
+                "fastest": "s_hook_000917",
+                "above": 1,
+                "time_s": 2.6
+              },
+              {
+                "max_m_s": 0.11978326000831256,
+                "fastest": "s_hook_000527",
+                "above": 0,
+                "time_s": 2.7
+              },
+              {
+                "max_m_s": 0.0668876225645176,
+                "fastest": "s_hook_001732",
+                "above": 0,
+                "time_s": 2.8
+              },
+              {
+                "max_m_s": 0.1463089245888367,
+                "fastest": "s_hook_001732",
+                "above": 0,
+                "time_s": 2.9
+              },
+              {
+                "max_m_s": 0.1220947120489539,
+                "fastest": "menger_sponge_000326",
+                "above": 0,
+                "time_s": 3
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "mesh_pile_4k",
+        "p50_ms": 19.4872,
+        "checks": [
+          [true, "all trajectory values finite: 0 non-finite values"],
+          [true, "all 4,096 bodies end inside the bin: 0 outside"],
+          [true, "sampled penetration at the end <= 3 mm: 0.000177472 m <= 0.003 m (t=3.000 cinquefoil_knot_000060 in s_hook_000059)"],
+          [true, "sampled penetration in every frame <= 8 mm: 0.00282342 m <= 0.008 m (t=0.700 trefoil_knot_000295 in s_hook_000287)"],
+          [true, "pile at rest at the end: every body under 0.1 m/s: 0.0349071 <= 0.1"]
+        ],
+        "settling": {
+          "scene": "mesh_pile_4k",
+          "start_s": 2.5,
+          "end_s": 3,
+          "skip_prefix": "",
+          "frames": 16,
+          "rigid": 4096,
+          "speed_limit_m_s": 0.001,
+          "quiet": 1096,
+          "travel_bound_mm": {
+            "p50": 0.09914271356394005,
+            "p99": 0.25702626676868984,
+            "max": 0.37623679168155705
+          },
+          "worst": "menger_sponge_000403",
+          "linear_speed": {
+            "limit_m_s": 0.1,
+            "peaks": [
+              {
+                "max_m_s": 0.011261155954542681,
+                "fastest": "gear_000230",
+                "above": 0,
+                "time_s": 2.5
+              },
+              {
+                "max_m_s": 0.032873967572086625,
+                "fastest": "gear_000230",
+                "above": 0,
+                "time_s": 2.533333333333333
+              },
+              {
+                "max_m_s": 0.028401684147110744,
+                "fastest": "gear_000230",
+                "above": 0,
+                "time_s": 2.566666666666667
+              },
+              {
+                "max_m_s": 0.04050965699475635,
+                "fastest": "gear_000230",
+                "above": 0,
+                "time_s": 2.6
+              },
+              {
+                "max_m_s": 0.05165604912721141,
+                "fastest": "gear_000230",
+                "above": 0,
+                "time_s": 2.6333333333333333
+              },
+              {
+                "max_m_s": 0.03995581402657387,
+                "fastest": "gear_000230",
+                "above": 0,
+                "time_s": 2.6666666666666665
+              },
+              {
+                "max_m_s": 0.062022179709599855,
+                "fastest": "gear_000230",
+                "above": 0,
+                "time_s": 2.7
+              },
+              {
+                "max_m_s": 0.02828834664217073,
+                "fastest": "s_hook_000492",
+                "above": 0,
+                "time_s": 2.7333333333333334
+              },
+              {
+                "max_m_s": 0.013448315736307163,
+                "fastest": "s_hook_000492",
+                "above": 0,
+                "time_s": 2.7666666666666666
+              },
+              {
+                "max_m_s": 0.050648021058744025,
+                "fastest": "menger_sponge_000457",
+                "above": 0,
+                "time_s": 2.8
+              },
+              {
+                "max_m_s": 0.029159203387860894,
+                "fastest": "menger_sponge_000457",
+                "above": 0,
+                "time_s": 2.8333333333333335
+              },
+              {
+                "max_m_s": 0.025414647672284286,
+                "fastest": "menger_sponge_000470",
+                "above": 0,
+                "time_s": 2.8666666666666667
+              },
+              {
+                "max_m_s": 0.021156764881667907,
+                "fastest": "s_hook_000492",
+                "above": 0,
+                "time_s": 2.9
+              },
+              {
+                "max_m_s": 0.021019972005764918,
+                "fastest": "s_hook_000492",
+                "above": 0,
+                "time_s": 2.933333333333333
+              },
+              {
+                "max_m_s": 0.03416425477788745,
+                "fastest": "s_hook_000492",
+                "above": 0,
+                "time_s": 2.966666666666667
+              },
+              {
+                "max_m_s": 0.034907071307428844,
+                "fastest": "s_hook_000255",
+                "above": 0,
+                "time_s": 3
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "mesh_pile_512",
+        "p50_ms": 4.7392,
+        "checks": [
+          [true, "all trajectory values finite: 0 non-finite values"],
+          [true, "all 512 bodies end inside the bin: 0 outside"],
+          [true, "sampled penetration at the end <= 3 mm: 0.000190708 m <= 0.003 m (t=3.000 menger_sponge_000059 in floor)"],
+          [true, "sampled penetration in every frame <= 8 mm: 0.00111336 m <= 0.008 m (t=0.217 gear_000038 in rock_000038)"],
+          [true, "pile at rest at the end: every body under 0.1 m/s: 0.0261287 <= 0.1"]
+        ],
+        "settling": {
+          "scene": "mesh_pile_512",
+          "start_s": 2.5,
+          "end_s": 3,
+          "skip_prefix": "",
+          "frames": 31,
+          "rigid": 512,
+          "speed_limit_m_s": 0.001,
+          "quiet": 162,
+          "travel_bound_mm": {
+            "p50": 0.06377867669183737,
+            "p99": 0.2610557424937956,
+            "max": 0.3234348094682533
+          },
+          "worst": "s_hook_000019",
+          "linear_speed": {
+            "limit_m_s": 0.1,
+            "peaks": [
+              {
+                "max_m_s": 0.025802842882600173,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.5
+              },
+              {
+                "max_m_s": 0.026604202682959707,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.5166666666666666
+              },
+              {
+                "max_m_s": 0.024887348688596746,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.533333333333333
+              },
+              {
+                "max_m_s": 0.02324914110465376,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.55
+              },
+              {
+                "max_m_s": 0.02278277749576078,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.566666666666667
+              },
+              {
+                "max_m_s": 0.02327657359368894,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.5833333333333335
+              },
+              {
+                "max_m_s": 0.02651967597783614,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.6
+              },
+              {
+                "max_m_s": 0.026066111451074746,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.6166666666666667
+              },
+              {
+                "max_m_s": 0.02574701585896014,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.6333333333333333
+              },
+              {
+                "max_m_s": 0.025509006536836767,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.65
+              },
+              {
+                "max_m_s": 0.025291129808085705,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.6666666666666665
+              },
+              {
+                "max_m_s": 0.026774881245640758,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.683333333333333
+              },
+              {
+                "max_m_s": 0.026418552073446015,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.7
+              },
+              {
+                "max_m_s": 0.02575832846405404,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.716666666666667
+              },
+              {
+                "max_m_s": 0.026017006261466066,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.7333333333333334
+              },
+              {
+                "max_m_s": 0.026065703402147644,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.75
+              },
+              {
+                "max_m_s": 0.025828644060599378,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.7666666666666666
+              },
+              {
+                "max_m_s": 0.023980953556721602,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.783333333333333
+              },
+              {
+                "max_m_s": 0.025722894724543657,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.8
+              },
+              {
+                "max_m_s": 0.02669549337174995,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.816666666666667
+              },
+              {
+                "max_m_s": 0.025897777439947707,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.8333333333333335
+              },
+              {
+                "max_m_s": 0.024240188178367494,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.85
+              },
+              {
+                "max_m_s": 0.02575640555377367,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.8666666666666667
+              },
+              {
+                "max_m_s": 0.025452743655679993,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.8833333333333333
+              },
+              {
+                "max_m_s": 0.02527367084315313,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.9
+              },
+              {
+                "max_m_s": 0.026658618126789185,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.9166666666666665
+              },
+              {
+                "max_m_s": 0.026893112392906315,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.933333333333333
+              },
+              {
+                "max_m_s": 0.027202091130557625,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.95
+              },
+              {
+                "max_m_s": 0.026748675795370075,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.966666666666667
+              },
+              {
+                "max_m_s": 0.025278896090660377,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 2.9833333333333334
+              },
+              {
+                "max_m_s": 0.026128743574563833,
+                "fastest": "urchin_000010",
+                "above": 0,
+                "time_s": 3
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "mesh_rain_4k_stress",
+        "p50_ms": 17.3749,
+        "checks": [
+          [true, "all trajectory values finite: 0 non-finite values"],
+          [true, "all 4,096 bodies end inside the bin: 0 outside"],
+          [true, "sampled penetration at the end <= 3 mm: 0.00277763 m <= 0.003 m (t=3.000 cinquefoil_knot_000311 in s_hook_000311)"],
+          [true, "sampled penetration in every frame <= 8 mm: 0.00277862 m <= 0.008 m (t=1.733 cinquefoil_knot_000311 in s_hook_000311)"],
+          [true, "pile at rest at the end: every body under 0.1 m/s: 0.0559358 <= 0.1"]
+        ],
+        "settling": {
+          "scene": "mesh_rain_4k_stress",
+          "start_s": 2.5,
+          "end_s": 3,
+          "skip_prefix": "",
+          "frames": 16,
+          "rigid": 4096,
+          "speed_limit_m_s": 0.001,
+          "quiet": 1176,
+          "travel_bound_mm": {
+            "p50": 0.09558037403663168,
+            "p99": 0.26033407158918254,
+            "max": 0.30419060228519773
+          },
+          "worst": "urchin_000238",
+          "linear_speed": {
+            "limit_m_s": 0.1,
+            "peaks": [
+              {
+                "max_m_s": 0.04267058597427568,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.5
+              },
+              {
+                "max_m_s": 0.023592810931880905,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.533333333333333
+              },
+              {
+                "max_m_s": 0.024152007793951043,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.566666666666667
+              },
+              {
+                "max_m_s": 0.05558471399125911,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.6
+              },
+              {
+                "max_m_s": 0.04915846608494145,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.6333333333333333
+              },
+              {
+                "max_m_s": 0.036945940304819375,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.6666666666666665
+              },
+              {
+                "max_m_s": 0.05816312797816264,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.7
+              },
+              {
+                "max_m_s": 0.15316959467072586,
+                "fastest": "s_hook_000087",
+                "above": 1,
+                "time_s": 2.7333333333333334
+              },
+              {
+                "max_m_s": 0.0560693788988752,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.7666666666666666
+              },
+              {
+                "max_m_s": 0.07095355430879925,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.8
+              },
+              {
+                "max_m_s": 0.04699492634238816,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.8333333333333335
+              },
+              {
+                "max_m_s": 0.03765370174894574,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.8666666666666667
+              },
+              {
+                "max_m_s": 0.04366016610599202,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.9
+              },
+              {
+                "max_m_s": 0.05195309164925043,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.933333333333333
+              },
+              {
+                "max_m_s": 0.05250900082305691,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 2.966666666666667
+              },
+              {
+                "max_m_s": 0.05593580899035089,
+                "fastest": "s_hook_000089",
+                "above": 0,
+                "time_s": 3
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "mesh_shoot_16k",
+        "p50_ms": 17.9062,
+        "checks": [
+          [true, "all trajectory values finite: 0 non-finite values"],
+          [true, "all 16,384 bodies end inside the bin: 0 outside"],
+          [true, "sampled penetration at the end <= 3 mm: 0.000970448 m <= 0.003 m (t=3.000 gear3_000689 in menger_sponge7_000689)"],
+          [true, "pile at rest at the end: every body under 0.1 m/s: 0.0542575 <= 0.1"]
+        ],
+        "settling": {
+          "scene": "mesh_shoot_16k",
+          "start_s": 2.5,
+          "end_s": 3,
+          "skip_prefix": "ammo_",
+          "frames": 6,
+          "rigid": 16384,
+          "speed_limit_m_s": 0.001,
+          "quiet": 15915,
+          "travel_bound_mm": {
+            "p50": 0,
+            "p99": 0.12300854087873543,
+            "max": 1.6705623487254018
+          },
+          "worst": "menger_sponge7_001355",
+          "linear_speed": {
+            "limit_m_s": 0.1,
+            "peaks": [
+              {
+                "max_m_s": 0.023664173240320677,
+                "fastest": "rock6_001579",
+                "above": 0,
+                "time_s": 2.5
+              },
+              {
+                "max_m_s": 0.024698737295759134,
+                "fastest": "urchin2_001952",
+                "above": 0,
+                "time_s": 2.6
+              },
+              {
+                "max_m_s": 0.03523708527072551,
+                "fastest": "rock6_000756",
+                "above": 0,
+                "time_s": 2.7
+              },
+              {
+                "max_m_s": 0.07527467231581596,
+                "fastest": "rock6_001968",
+                "above": 0,
+                "time_s": 2.8
+              },
+              {
+                "max_m_s": 0.016106099845210328,
+                "fastest": "rock6_000013",
+                "above": 0,
+                "time_s": 2.9
+              },
+              {
+                "max_m_s": 0.054257533628370276,
+                "fastest": "rock6_000013",
+                "above": 0,
+                "time_s": 3
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "mesh_shoot_200k",
+        "p50_ms": 255.3349,
+        "checks": [
+          [true, "all trajectory values finite: 0 non-finite values"],
+          [true, "all 200,704 bodies end inside the bin: 0 outside"],
+          [true, "sampled penetration at the end <= 3 mm: 0.000977656 m <= 0.003 m (t=3.000 gear3_002079 in menger_sponge7_002078)"],
+          [true, "pile at rest at the end: every body under 0.1 m/s: 0.0591912 <= 0.1"]
+        ],
+        "settling": {
+          "scene": "mesh_shoot_200k",
+          "start_s": 2.5,
+          "end_s": 3,
+          "skip_prefix": "ammo_",
+          "frames": 3,
+          "rigid": 200704,
+          "speed_limit_m_s": 0.001,
+          "quiet": 198234,
+          "travel_bound_mm": {
+            "p50": 0,
+            "p99": 0.061975816262885224,
+            "max": 3.2211924022751437
+          },
+          "worst": "s_hook4_021951",
+          "linear_speed": {
+            "limit_m_s": 0.1,
+            "peaks": [
+              {
+                "max_m_s": 0.07167312575014169,
+                "fastest": "urchin2_007667",
+                "above": 0,
+                "time_s": 2.5
+              },
+              {
+                "max_m_s": 0.056262286264020626,
+                "fastest": "rock6_008207",
+                "above": 0,
+                "time_s": 2.75
+              },
+              {
+                "max_m_s": 0.059191230492558346,
+                "fastest": "rock6_018450",
+                "above": 0,
+                "time_s": 3
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "mesh_shoot_4k",
+        "p50_ms": 6.2704,
+        "checks": [
+          [true, "all trajectory values finite: 0 non-finite values"],
+          [true, "all 4,096 bodies end inside the bin: 0 outside"],
+          [true, "sampled penetration at the end <= 3 mm: 0.000711595 m <= 0.003 m (t=3.000 urchin2_000327 in s_hook4_000327)"],
+          [true, "pile at rest at the end: every body under 0.1 m/s: 0.00680916 <= 0.1"]
+        ],
+        "settling": {
+          "scene": "mesh_shoot_4k",
+          "start_s": 2.5,
+          "end_s": 3,
+          "skip_prefix": "ammo_",
+          "frames": 16,
+          "rigid": 4096,
+          "speed_limit_m_s": 0.001,
+          "quiet": 3888,
+          "travel_bound_mm": {
+            "p50": 0,
+            "p99": 0.12058117044017021,
+            "max": 0.44450890652826586
+          },
+          "worst": "trefoil_knot0_000075",
+          "linear_speed": {
+            "limit_m_s": 0.1,
+            "peaks": [
+              {
+                "max_m_s": 0.02285078814644899,
+                "fastest": "urchin2_000113",
+                "above": 0,
+                "time_s": 2.5
+              },
+              {
+                "max_m_s": 0.041313245967267584,
+                "fastest": "urchin2_000113",
+                "above": 0,
+                "time_s": 2.533333333333333
+              },
+              {
+                "max_m_s": 0.07723517730622458,
+                "fastest": "urchin2_000113",
+                "above": 0,
+                "time_s": 2.566666666666667
+              },
+              {
+                "max_m_s": 0.005224917457976007,
+                "fastest": "urchin2_000113",
+                "above": 0,
+                "time_s": 2.6
+              },
+              {
+                "max_m_s": 0.025209599784720118,
+                "fastest": "menger_sponge7_000167",
+                "above": 0,
+                "time_s": 2.6333333333333333
+              },
+              {
+                "max_m_s": 0.007260294904442023,
+                "fastest": "urchin2_000321",
+                "above": 0,
+                "time_s": 2.6666666666666665
+              },
+              {
+                "max_m_s": 0.004668379428050022,
+                "fastest": "urchin2_000050",
+                "above": 0,
+                "time_s": 2.7
+              },
+              {
+                "max_m_s": 0.002798163419721216,
+                "fastest": "urchin2_000356",
+                "above": 0,
+                "time_s": 2.7333333333333334
+              },
+              {
+                "max_m_s": 0.003907099105800562,
+                "fastest": "urchin2_000191",
+                "above": 0,
+                "time_s": 2.7666666666666666
+              },
+              {
+                "max_m_s": 0.007688913408167283,
+                "fastest": "urchin2_000356",
+                "above": 0,
+                "time_s": 2.8
+              },
+              {
+                "max_m_s": 0.015929947279193116,
+                "fastest": "urchin2_000356",
+                "above": 0,
+                "time_s": 2.8333333333333335
+              },
+              {
+                "max_m_s": 0.03035566213920037,
+                "fastest": "urchin2_000356",
+                "above": 0,
+                "time_s": 2.8666666666666667
+              },
+              {
+                "max_m_s": 0.01786861498337662,
+                "fastest": "rock6_000055",
+                "above": 0,
+                "time_s": 2.9
+              },
+              {
+                "max_m_s": 0.015576722778200753,
+                "fastest": "urchin2_000012",
+                "above": 0,
+                "time_s": 2.933333333333333
+              },
+              {
+                "max_m_s": 0.032243543147352026,
+                "fastest": "urchin2_000012",
+                "above": 0,
+                "time_s": 2.966666666666667
+              },
+              {
+                "max_m_s": 0.006809157637731151,
+                "fastest": "rock6_000088",
+                "above": 0,
+                "time_s": 3
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "gpu": "Apple M6"
+}

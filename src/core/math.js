@@ -2,6 +2,12 @@
 // Conventions match signed-distance-physics.md and verify.py:
 // Quaternions are scalar-first [w, x, y, z], active body-to-world rotation.
 
+// f32 rounding beyond this point can lose more than 1/4096 of a
+// feature. Select higher precision once at scene load, never per step.
+export function needsSplitOrigin(body) {
+  return body.pos0?.some(x => Math.abs(x) > 4096 * body.minFeature);
+}
+
 export function quatNormalize(q) {
   const n = Math.hypot(q[0], q[1], q[2], q[3]);
   if (n < 1e-15) return [1, 0, 0, 0];

@@ -24,6 +24,16 @@
   .failrow > p, .failrow > ul { margin-left: 28px; }
   .failrow summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 4px; }
   @media (max-width: 760px) { .failrow summary { grid-template-columns: 14px 1fr auto; } .failrow summary .why, .failrow summary .small { grid-column: 2 / -1; } }
+  #repeatability { margin-top: 24px; }
+  #repeatability summary { font-size: 15px; color: var(--link); }
+  #repeatability code, #position-spread td:first-child { overflow-wrap: anywhere; white-space: normal; }
+  #position-spread .title { display: block; }
+  #position-spread { max-width: 750px; color: var(--text); }
+  @media (max-width: 560px) {
+    #position-spread th, #position-spread td { padding: 7px 4px; }
+    #position-spread th { white-space: normal; }
+    #position-spread .num { width: 62px; }
+  }
   #scatter .pt { cursor: pointer; }
   .stagebars { display: grid; grid-template-columns: minmax(150px, 0.9fr) minmax(160px, 3fr) auto; gap: 9px 14px; align-items: center; font-size: 14px; }
   .stagebars .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -43,7 +53,21 @@
     .stagebars .head.mid { display: none; }
   }
   tr.detail td { background: #11161d; padding: 10px 14px 14px; }
-  tr.detail .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 28px; }
+  tr.detail .cols {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr;
+    grid-template-areas: "checks timing" "checks notes"; gap: 8px 28px; overflow-wrap: anywhere;
+  }
+  .run-timing { grid-area: timing; }
+  .run-checks { grid-area: checks; }
+  .run-notes { grid-area: notes; }
+  .run-timing p { margin: 6px 0; }
+  .run-times { width: 100%; max-width: 400px; margin: 10px 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  #table .run-times :is(th, td) { background: none; text-align: right; padding: 4px 3px; font-size: 13px; }
+  #table .run-times :is(th, td):first-child { text-align: left; }
+  #table .run-times tbody th { font-weight: 400; color: var(--text); }
+  .frame-hashes { margin: 6px 0 10px; }
+  .frame-hashes summary { cursor: pointer; color: var(--link); }
+  .frame-hashes code { display: block; white-space: normal; overflow-wrap: anywhere; user-select: all; margin: 4px 0; }
   tr.detail pre { font-size: 12.5px; margin: 6px 0 0; white-space: pre-wrap; }
   tr.row { cursor: pointer; }
   tr.row td:first-child::before { content: "▸"; color: var(--dim); display: inline-block; width: 1.1em; }
@@ -51,6 +75,33 @@
   .runs { display: inline-flex; gap: 3px; vertical-align: middle; }
   .runs i { width: 9px; height: 9px; border-radius: 2px; background: var(--good); }
   .runs i.f { background: var(--critical); border-radius: 50%; }
+  /* Show a scene and its expanded checks in the same viewport on a phone. */
+  #table .phone { display: none; }
+  #table .row:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+  @media (max-width: 860px) {
+    #table, #table > thead, #table > tbody, #table tr.detail, #table tr.detail > td { display: block; }
+    #table > thead tr { display: flex; gap: 2px 16px; flex-wrap: wrap; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+    #table > thead th { border: 0; padding: 0; }
+    #table th[aria-sort] { color: var(--link); }
+    #table > thead th:last-child { display: none; }
+    #table th button { padding-block: 6px; }
+    #table tr.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+      gap: 4px 6px; padding: 11px 12px; border-bottom: 1px solid var(--line); }
+    #table tr.row:hover { background: var(--raised); }
+    #table td { white-space: normal; overflow-wrap: anywhere; }
+    #table tr.row td { padding: 0; border: none; background: none; }
+    #table .row .title { display: none; }
+    #table .row td:nth-child(2) { grid-area: 2 / 1; text-align: left; }
+    #table .row td:nth-child(3) { grid-area: 2 / 2; }
+    #table .row td:nth-child(4) { grid-area: 3 / 1; color: var(--dim); font-size: 13px; }
+    #table .row td:nth-child(5) { grid-area: 1 / 2; text-align: right; }
+    #table .row td:last-child { grid-area: 3 / 2; text-align: right; }
+    #table .phone { display: inline; color: var(--dim); font-size: 13px; }
+    #table tr.detail .cols {
+      grid-template-columns: minmax(0, 1fr); grid-template-rows: auto;
+      grid-template-areas: "timing" "checks" "notes";
+    }
+  }
 </style>
 </head>
 <body>
@@ -60,6 +111,7 @@
     <a href="../demo/index.html">Live demo</a>
     <a href="../method/index.html">How contact works</a>
     <a href="index.html" aria-current="page">Results</a>
+    <a href="../benchmarks/index.html">Replays</a>
     <a href="../scenes/index.html">Scenes</a>
     <a href="../principles/index.html">2D principles</a>
     <a href="https://github.com/mikolalysenko/sdf-avbd">Source</a>
@@ -68,9 +120,10 @@
 
 <main class="wrap">
 <section class="page-head">
-  <p class="kicker">Measured, not claimed</p>
+  <p class="kicker">GPU timing and verification</p>
   <h1>Results</h1>
   <p class="lead" id="lead">Loading the results…</p>
+  <p><a href="../benchmarks/index.html">Replay the first run</a> · <a href="../data/results.json" download>Download all results ↓</a></p>
 </section>
 
 <section>
@@ -91,9 +144,10 @@
 </section>
 
 <section>
-  <h2>What fails</h2>
+  <h2>Verification</h2>
   <p class="prose" id="fails-lead"></p>
   <div class="fails" id="fails"></div>
+  <div id="repeatability" hidden></div>
 </section>
 
 <section>
@@ -123,7 +177,7 @@
   <div class="card tablewrap">
     <table class="data" id="table"></table>
   </div>
-  <p class="small dim" style="margin-top:10px">Click a row for its checks as the verifier printed them. A square is a run in which every check passed; a round red mark is a run with a failing check.</p>
+  <p class="small dim" style="margin-top:10px">Select a scene for the full verifier output. Squares mark successful runs. A red circle marks a failure. The counts exclude skipped checks.</p>
 </section>
 
 <section>
@@ -131,12 +185,10 @@
   <div class="prose">
     <p id="env"></p>
 <pre><code>npm ci
-scripts/run_results.sh OUT_DIR 3                   # simulate and check every scene, three times
-node scripts/collect_results.mjs OUT_DIR > web/data/results.json
-npm test                                           # 146 tests</code></pre>
-    <p class="small dim">Two runs of the same scene are not identical bit for bit, and several scenes are chaotic
-      enough that the difference changes where bodies end up, so a check close to its limit can pass in one run
-      and fail in the next. That is why every scene was run more than once and every run is shown.</p>
+KEEP_TRAJECTORIES=1 scripts/run_results.sh OUT_DIR 3
+node scripts/collect_results.mjs OUT_DIR > OUT_DIR/results.json
+npm test</code></pre>
+    <p class="small dim">Small changes in contact order can lead to different motion. Each trajectory is checked independently. Keep the binary files to include their hashes, or omit <code>KEEP_TRAJECTORIES=1</code> to save disk space. See the <a href="https://github.com/mikolalysenko/sdf-avbd/blob/main/BENCHMARKS.md">reproduction guide</a> for the comparison builds and GPU profiles.</p>
   </div>
 </section>
 </main>

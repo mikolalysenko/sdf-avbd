@@ -34,30 +34,14 @@
    "bodies": 13,
    "dynamic": 11,
    "steps": 840,
-   "total_ms": 0.32275,
+   "total_ms": 0.43288,
    "ms": {
-    "predict": 0.00569,
-    "broad": 0.0168,
-    "narrow": 0.22564,
-    "graph": 0.00725,
-    "solve": 0.05439,
-    "recover": 0.01298
-   }
-  },
-  {
-   "id": "07_squishy_toy_stack",
-   "title": "Stack of squishy creatures whose eyes bulge on compression, strike a paddle, and settle",
-   "bodies": 10,
-   "dynamic": 6,
-   "steps": 900,
-   "total_ms": 0.34845,
-   "ms": {
-    "predict": 0.03496,
-    "broad": 0.0147,
-    "narrow": 0.19929,
-    "graph": 0.00799,
-    "solve": 0.07883,
-    "recover": 0.01268
+    "predict": 0.00507,
+    "broad": 0.02094,
+    "narrow": 0.28544,
+    "graph": 0.01119,
+    "solve": 0.09441,
+    "recover": 0.01583
    }
   },
   {
@@ -66,14 +50,14 @@
    "bodies": 69,
    "dynamic": 64,
    "steps": 960,
-   "total_ms": 0.36261,
+   "total_ms": 0.45457,
    "ms": {
-    "predict": 0.02408,
-    "broad": 0.02303,
-    "narrow": 0.22438,
-    "graph": 0.01713,
-    "solve": 0.06958,
-    "recover": 0.00441
+    "predict": 0.02594,
+    "broad": 0.03046,
+    "narrow": 0.27879,
+    "graph": 0.02248,
+    "solve": 0.09183,
+    "recover": 0.00507
    }
   },
   {
@@ -82,30 +66,14 @@
    "bodies": 22,
    "dynamic": 16,
    "steps": 480,
-   "total_ms": 0.34638,
+   "total_ms": 0.4154,
    "ms": {
-    "predict": 0.00639,
-    "broad": 0.01712,
-    "narrow": 0.23604,
-    "graph": 0.00839,
-    "solve": 0.06609,
-    "recover": 0.01235
-   }
-  },
-  {
-   "id": "loco_tidepool",
-   "title": "Tide pool: an octopus and two crabs circle a sea anemone, with pebbles and shells to push about, all draggable",
-   "bodies": 14,
-   "dynamic": 11,
-   "steps": 3840,
-   "total_ms": 1.26575,
-   "ms": {
-    "predict": 0.16709,
-    "broad": 0.01434,
-    "narrow": 0.63627,
-    "graph": 0.00465,
-    "solve": 0.42894,
-    "recover": 0.01446
+    "predict": 0.00505,
+    "broad": 0.0189,
+    "narrow": 0.26637,
+    "graph": 0.01291,
+    "solve": 0.09747,
+    "recover": 0.0147
    }
   },
   {
@@ -114,14 +82,14 @@
    "bodies": 2304,
    "dynamic": 2303,
    "steps": 960,
-   "total_ms": 2.05902,
+   "total_ms": 2.0506,
    "ms": {
-    "predict": 0.01488,
-    "broad": 0.04449,
-    "narrow": 0.23045,
-    "graph": 0.07248,
-    "solve": 1.67058,
-    "recover": 0.02614
+    "predict": 0.00931,
+    "broad": 0.04564,
+    "narrow": 0.20656,
+    "graph": 0.08032,
+    "solve": 1.68565,
+    "recover": 0.02312
    }
   },
   {
@@ -130,14 +98,14 @@
    "bodies": 4101,
    "dynamic": 4096,
    "steps": 360,
-   "total_ms": 9.46484,
+   "total_ms": 22.11584,
    "ms": {
-    "predict": 0.0174,
-    "broad": 0.12583,
-    "narrow": 8.52152,
-    "graph": 0.06439,
-    "solve": 0.67571,
-    "recover": 0.05999
+    "predict": 0.08132,
+    "broad": 0.63811,
+    "narrow": 19.16542,
+    "graph": 0.36349,
+    "solve": 1.60726,
+    "recover": 0.26024
    }
   },
   {
@@ -146,14 +114,14 @@
    "bodies": 16389,
    "dynamic": 16384,
    "steps": 192,
-   "total_ms": 2.22187,
+   "total_ms": 1.88556,
    "ms": {
-    "predict": 0.03708,
-    "broad": 0.08374,
-    "narrow": 1.27394,
-    "graph": 0.07073,
-    "solve": 0.61612,
-    "recover": 0.14026
+    "predict": 0.03108,
+    "broad": 0.0832,
+    "narrow": 1.06108,
+    "graph": 0.0985,
+    "solve": 0.47767,
+    "recover": 0.13403
    }
   },
   {
@@ -162,14 +130,78 @@
    "bodies": 102402,
    "dynamic": 102401,
    "steps": 180,
-   "total_ms": 8.9887,
+   "total_ms": 7.69178,
    "ms": {
-    "predict": 0.43452,
-    "broad": 0.51923,
-    "narrow": 4.57528,
-    "graph": 0.25378,
-    "solve": 2.42254,
-    "recover": 0.78335
+    "predict": 0.31397,
+    "broad": 0.46386,
+    "narrow": 3.9723,
+    "graph": 0.48298,
+    "solve": 1.67868,
+    "recover": 0.77999
+   }
+  },
+  {
+   "id": "04_vthread_nut_and_bolt",
+   "title": "Free 6-DOF hex nut spinning 7.6 turns down a sharp 45-deg V-thread bolt and seating on the head",
+   "bodies": 2,
+   "dynamic": 1,
+   "steps": 1680,
+   "total_ms": 0.33985,
+   "ms": {
+    "predict": 0.01224,
+    "broad": 0.01489,
+    "narrow": 0.25121,
+    "graph": 0.01019,
+    "solve": 0.04448,
+    "recover": 0.00684
+   }
+  },
+  {
+   "id": "reversing_thread",
+   "title": "V-thread under reversing torque",
+   "bodies": 2,
+   "dynamic": 1,
+   "steps": 2880,
+   "total_ms": 0.34119,
+   "ms": {
+    "predict": 0.01446,
+    "broad": 0.01684,
+    "narrow": 0.21016,
+    "graph": 0.01183,
+    "solve": 0.07966,
+    "recover": 0.00824
+   }
+  },
+  {
+   "id": "07_squishy_toy_stack",
+   "title": "Stack of squishy creatures whose eyes bulge on compression, strike a paddle, and settle",
+   "bodies": 10,
+   "dynamic": 6,
+   "steps": 900,
+   "total_ms": 0.39182,
+   "ms": {
+    "predict": 0.04138,
+    "broad": 0.01632,
+    "narrow": 0.21442,
+    "graph": 0.01376,
+    "solve": 0.09177,
+    "recover": 0.01417
+   }
+  },
+  {
+   "id": "loco_tidepool",
+   "title": "Tide pool: an octopus and two crabs circle a sea anemone, with pebbles and shells to push about, all draggable",
+   "bodies": 14,
+   "dynamic": 11,
+   "steps": 3840,
+   "total_ms": 1.01492,
+   "ms": {
+    "predict": 0.14958,
+    "broad": 0.01354,
+    "narrow": 0.61559,
+    "graph": 0.00652,
+    "solve": 0.21724,
+    "recover": 0.01245
    }
   }
  ]

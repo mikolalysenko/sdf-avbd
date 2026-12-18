@@ -1,0 +1,178 @@
+{
+  "gyroids": {
+    "revision": "ee31855",
+    "date": "2026-12-17",
+    "gpu": "Apple M6",
+    "sleeping": false,
+    "records": [
+      {
+        "scene": "13_gyroid_blocks_16k",
+        "start_s": 1.1,
+        "end_s": 1.6,
+        "skip_prefix": "",
+        "frames": 6,
+        "rigid": 16384,
+        "speed_limit_m_s": 0.001,
+        "quiet": 1730,
+        "travel_bound_mm": {
+          "p50": 0.2505858263435396,
+          "p99": 0.4397964659387521,
+          "max": 0.5337723422167772
+        },
+        "worst": "gb16k_000087"
+      },
+      {
+        "scene": "14_gyroid_stack_100k",
+        "start_s": 1,
+        "end_s": 1.5,
+        "skip_prefix": "",
+        "frames": 6,
+        "rigid": 102401,
+        "speed_limit_m_s": 0.001,
+        "quiet": 2753,
+        "travel_bound_mm": {
+          "p50": 1.1044203324718114,
+          "p99": 2.8763112404084277,
+          "max": 8.024511194858798
+        },
+        "worst": "gbrick_054399"
+      }
+    ]
+  },
+  "meshes": {
+    "revision": "ee31855",
+    "date": "2026-12-17",
+    "gpu": "Apple M6",
+    "sleeping": false,
+    "records": [
+      {
+        "scene": "mesh_drop_pair",
+        "start_s": 1.5,
+        "end_s": 2,
+        "skip_prefix": "",
+        "frames": 31,
+        "rigid": 2,
+        "speed_limit_m_s": 0.001,
+        "quiet": 2,
+        "travel_bound_mm": {
+          "p50": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "worst": null
+      },
+      {
+        "scene": "mesh_pile_16k",
+        "start_s": 2.5,
+        "end_s": 3,
+        "skip_prefix": "",
+        "frames": 6,
+        "rigid": 16384,
+        "speed_limit_m_s": 0.001,
+        "quiet": 140,
+        "travel_bound_mm": {
+          "p50": 0.08646782105999536,
+          "p99": 0.4142230061000637,
+          "max": 0.5969751521804345
+        },
+        "worst": "cinquefoil_knot_001948"
+      },
+      {
+        "scene": "mesh_pile_4k",
+        "start_s": 2.5,
+        "end_s": 3,
+        "skip_prefix": "",
+        "frames": 16,
+        "rigid": 4096,
+        "speed_limit_m_s": 0.001,
+        "quiet": 18,
+        "travel_bound_mm": {
+          "p50": 0.08165731481507821,
+          "p99": 0.2806928214881363,
+          "max": 0.2806928214881363
+        },
+        "worst": "cup_000155"
+      },
+      {
+        "scene": "mesh_pile_512",
+        "start_s": 2.5,
+        "end_s": 3,
+        "skip_prefix": "",
+        "frames": 31,
+        "rigid": 512,
+        "speed_limit_m_s": 0.001,
+        "quiet": 30,
+        "travel_bound_mm": {
+          "p50": 0.12412795133611482,
+          "p99": 0.3882676698683691,
+          "max": 0.3882676698683691
+        },
+        "worst": "s_hook_000055"
+      },
+      {
+        "scene": "mesh_rain_4k_stress",
+        "start_s": 2.5,
+        "end_s": 3,
+        "skip_prefix": "",
+        "frames": 16,
+        "rigid": 4096,
+        "speed_limit_m_s": 0.001,
+        "quiet": 83,
+        "travel_bound_mm": {
+          "p50": 0.07469605062480793,
+          "p99": 0.8618662134648065,
+          "max": 0.8618662134648065
+        },
+        "worst": "s_hook_000218"
+      },
+      {
+        "scene": "mesh_shoot_16k",
+        "start_s": 2.5,
+        "end_s": 3,
+        "skip_prefix": "ammo_",
+        "frames": 6,
+        "rigid": 16384,
+        "speed_limit_m_s": 0.001,
+        "quiet": 6379,
+        "travel_bound_mm": {
+          "p50": 0.05017632080259919,
+          "p99": 0.5445700307088175,
+          "max": 7.605866585166304
+        },
+        "worst": "urchin2_000400"
+      },
+      {
+        "scene": "mesh_shoot_200k",
+        "start_s": 2.5,
+        "end_s": 3,
+        "skip_prefix": "ammo_",
+        "frames": 3,
+        "rigid": 200704,
+        "speed_limit_m_s": 0.001,
+        "quiet": 25548,
+        "travel_bound_mm": {
+          "p50": 0.6219802091641312,
+          "p99": 6.27220139265576,
+          "max": 46.66046876905406
+        },
+        "worst": "rock6_013212"
+      },
+      {
+        "scene": "mesh_shoot_4k",
+        "start_s": 2.5,
+        "end_s": 3,
+        "skip_prefix": "ammo_",
+        "frames": 16,
+        "rigid": 4096,
+        "speed_limit_m_s": 0.001,
+        "quiet": 1282,
+        "travel_bound_mm": {
+          "p50": 0.06641889120104084,
+          "p99": 0.3865245599864697,
+          "max": 5.872558086818803
+        },
+        "worst": "rock6_000507"
+      }
+    ]
+  }
+}

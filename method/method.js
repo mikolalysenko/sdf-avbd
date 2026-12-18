@@ -466,8 +466,16 @@ funnel();
   const ids = media ? Object.keys(media.scenes).filter((k) => k.endsWith('_contacts')) : [];
   if (ids.length === 0) { $('contact-clips').replaceChildren(h('p', { class: 'dim small' }, 'Recordings are not part of this copy of the site.')); return; }
   $('contact-clips').replaceChildren(...ids.map((id) => {
-    const scene = id.replace(/_contacts$/, '');
-    return h('figure', null, clip(id, { controls: true }), h('figcaption', null, h('a', { href: `../demo/index.html?scene=${scene}` }, scene.replace(/_/g, ' ')), ' · run it live and tick “Contacts”'));
+    const { scene = id.replace(/_contacts$/, ''), camera } = media.scenes[id];
+    const query = new URLSearchParams({ scene, contacts: 1, play: 1 });
+    if (media.scenes[id].follow) query.set('follow', media.scenes[id].follow);
+    else if (media.scenes[id].scene && id !== scene + '_contacts') query.set('camera', camera);
+    const name = scene.replace(/^\d+_/, '').replace(/_/g, ' ').replace(/^vthread /, 'V-thread ');
+    const title = name[0].toUpperCase() + name.slice(1);
+    const view = camera?.split(',')[0] || 'Overview';
+    return h('figure', null, clip(id, { controls: true }),
+      h('figcaption', null, title + ' · ' + view + ' · ',
+        h('a', { href: '../demo/index.html?' + query }, 'Run with contacts ↗')));
   }));
 })();
 

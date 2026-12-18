@@ -17,15 +17,50 @@ html, body {
 #viewport {
   display: block;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   touch-action: none; /* drags grab bodies or orbit the camera; they must not scroll or zoom the page */
+}
+
+/* Show a labelled still while a cold GPU compiles the scene. */
+#scene-preview:not(:empty) {
+  position: fixed;
+  inset: 0;
+  background: #0d1117;
+  pointer-events: none;
+}
+/* Keep the still clear of the startup message and the recording link. */
+body:has(#hud.compact) #scene-preview:not(:empty) { top: min(174px, 55dvh); }
+@media (min-width: 520px) and (orientation: landscape), (min-width: 720px) {
+  body:has(#hud.compact) #scene-preview:not(:empty) { top: 0; left: 316px; }
+}
+#scene-preview img { width: 100%; height: calc(100% - 60px); object-fit: contain; }
+#scene-preview a { color: #91c7ff; pointer-events: auto; white-space: nowrap; }
+#scene-preview figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px 10px;
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  background: rgba(13, 17, 23, 0.9);
+  color: #c9d1d9;
+  text-align: center;
+  width: max-content;
+  max-width: 94%;
 }
 
 #hud {
   position: fixed;
   top: 14px;
   left: 14px;
-  width: 340px;
+  width: min(340px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
   padding: 14px 16px;
   border-radius: 12px;
   background: rgba(16, 21, 30, 0.84);
@@ -36,6 +71,17 @@ html, body {
   flex-direction: column;
   gap: 10px;
   z-index: 10;
+}
+
+/* Leave the full simulation visible beside the open controls. The canvas
+   rectangle is also the coordinate system for grabbing and shooting. */
+@media (min-width: 720px) {
+  #hud:not(.compact) { width: 352px; }
+  body:has(#hud:not(.compact)) :is(#viewport, #scene-preview) {
+    margin-left: 380px;
+    width: calc(100vw - 380px);
+  }
+  #hud .brand h1 { font-size: 13px; }
 }
 
 .hud-header {
@@ -68,24 +114,95 @@ h1 {
   letter-spacing: -0.01em;
 }
 
-#site-links {
+.docs {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   margin: 2px 0 0;
   font-size: 12px;
 }
 
-#site-links a {
+.docs a {
   color: #58a6ff;
   text-decoration: none;
 }
 
-#site-links a:hover {
+.docs a:hover {
   text-decoration: underline;
 }
 
+#hud.compact {
+  width: auto;
+  max-width: calc(100vw - 28px);
+  flex-flow: row wrap;
+  align-items: center;
+  padding: 8px;
+}
+
+#hud.compact > :not(.docs, .btn-bar, #torque-meter, #scene-height, #grab-status, #load-status),
+#hud.compact :is(.docs a:not(#replay-link), #btn-step, .file-btn) {
+  display: none;
+}
+
+#hud.compact.loading { width: min(288px, calc(100vw - 28px)); }
+@media (min-width: 380px) {
+  #hud.compact:not(.loading) .docs #results-link { display: inline; }
+}
+#hud.compact .btn-bar { display: flex; order: -1 }
+#hud.compact .docs { margin: 0; gap: 12px }
+#hud.compact #grab-status, #hud.compact #load-status { flex-basis: 100%; }
+#load-status { font-size: 13px; color: #91c7ff; overflow-wrap: anywhere; }
+#load-wait:not([hidden]) { display: block; max-width: 35ch; margin-top: 5px; line-height: 1.35; color: #c9d1d9; }
+#load-elapsed { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#loading-scene:not([hidden]) { display: block; width: fit-content; margin-top: 6px; color: #79c0ff; }
+#hud.loading :is(.stats-grid, .help-hint, #scene-title, #torque-meter, #scene-height, #shoot-row) { display: none; }
+#hud :disabled { cursor: wait; opacity: 0.55; }
+#shoot-row.hidden ~ .stats-grid .stat:has(#st-shots),
+#shoot-row.hidden ~ .help-hint .shoot-hint { display: none; }
+
+@media (max-width: 420px) {
+  .badge-gpu { display: none; }
+}
+@media (max-width: 372px) {
+  #hud:not(.compact) { padding: 12px; }
+  #hud .file-btn { padding-inline: 4px; }
+}
+@media (pointer: coarse) {
+  .mouse-hint { display: none; }
+  #hud :is(button, select, .file-btn) { min-height: 36px; }
+}
+
+#scene-height:not([hidden]) {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #65e3c8;
+}
+#hud.compact #scene-height { text-align: center; padding-top: 6px }
+#torque-meter:not([hidden]) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px 4px 0;
+  border-top: 1px solid #303b4b;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #b9c6d7;
+}
+
+#hud.compact:has(:is(#torque-meter, #scene-height):not([hidden])) { width: 306px }
+#hud.compact #torque-meter { flex-basis: 100% }
+#torque-value { font-size: 14px; color: #e6edf3 }
+#torque-value[data-sign="1"] { color: #65e3c8 }
+#torque-value[data-sign="-1"] { color: #ffb574 }
+
 .build-badge {
+  text-decoration: none;
+  white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
   padding: 3px 7px;
@@ -95,6 +212,8 @@ h1 {
   color: #9ecbff;
   cursor: pointer;
 }
+
+a.build-badge:hover { border-color: currentColor; }
 
 .build-badge.stale {
   background: rgba(210, 153, 34, 0.25);
@@ -218,7 +337,8 @@ button.primary.running {
 
 .help-hint {
   font-size: 11px;
-  color: #6e7681;
+  color: #a5b0bc;
+  line-height: 1.45;
   text-align: center;
 }
 
@@ -255,7 +375,11 @@ button.primary.running {
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
-  max-width: 720px;
+  width: max-content;
+  max-width: min(720px, calc(100vw - 32px));
+  max-height: 45dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
   padding: 12px 18px;
   border-radius: 8px;
   background: rgba(182, 35, 36, 0.95);
@@ -264,6 +388,33 @@ button.primary.running {
   z-index: 30;
 }
 
+.error-banner a { color: inherit; font-weight: 600; }
+
 .hidden {
   display: none !important;
+}
+
+.recording {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  justify-content: safe center;
+  align-items: center;
+  padding: 20px;
+  text-align: center;
+  line-height: 1.5;
+  overflow: auto;
+}
+.recording video { width: min(100%, 960px); max-height: 65dvh; border-radius: 12px; }
+.recording .player { width: min(100%, 960px); }
+.recording .angles { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.recording .angles button { font-size: 14px; padding: 6px 12px; border-radius: 7px; background: #171e28; color: white; border: 1px solid #334456; }
+.recording .angles button[aria-pressed="true"] { border-color: #79c0ff; color: #79c0ff; }
+.recording h1 { max-width: 44em; font-size: clamp(18px, 3vw, 26px); }
+.recording p { color: #b9c6d7; }
+.recording nav { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+.recording a { color: #79c0ff; }
+@media (max-height: 490px) {
+  .recording { justify-content: flex-start; gap: 8px; }
 }

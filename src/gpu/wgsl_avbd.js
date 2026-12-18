@@ -4,17 +4,19 @@
 // Solves the coupled (6 + m) x (6 + m) SPD primal block system per body in registers
 // (zero stack array spills on Metal/Vulkan!) around COM-centered coordinates.
 
-import { commonWgsl, WGSL_COMMON, WGSL_FREE_PARAM_HELPERS } from './wgsl_common.js';
+import { commonWgsl, pairPosesWgsl, WGSL_COMMON, WGSL_FREE_PARAM_HELPERS } from './wgsl_common.js';
 import { deformHelpersWgsl } from './wgsl_deform.js';
 import { WGSL_IDS, wgslBindings } from './wgsl_bindings.js';
 import { WGSL_COLOUR_LANES } from './wgsl_coloring.js';
 import { WGSL_HINGE_PRIMAL } from './wgsl_hinge.js';
 import { WGSL_IMPACT } from './wgsl_impact.js';
-import { WGSL_PIVOT, WGSL_FIXED_PLANE, planeGuardWgsl } from './wgsl_pivot.js';
+import { WGSL_PIVOT, WGSL_FIXED_CONTACTS, WGSL_FIXED_PLANE, planeGuardWgsl } from './wgsl_pivot.js';
+import { fixedMotionWgsl } from './wgsl_fixed_motion.js';
 import { RIGID_STRIDE, WGSL_RIGID_ROW, WGSL_SUPPORT_AXIS } from './rigid_row.js';
 import { WGSL_STRETCH_CONTACT } from './wgsl_stretch_contact.js';
 import { elasticSupportWgsl } from './wgsl_elastic_support.js';
-import { WGSL_PRESSURE, WGSL_SUPPORT, WGSL_SUPPORT_FLAGS, WGSL_FREE_IMPACT } from './wgsl_support.js';
+import { WGSL_PRESSURE, WGSL_STATIC_POINT, WGSL_SUPPORT, WGSL_SUPPORT_FLAGS, WGSL_FREE_IMPACT } from './wgsl_support.js';
+import { WGSL_LAYER_PROJECTION } from './wgsl_layers.js';
 import { WGSL_ROCKING } from './wgsl_rocking.js';
 
 // Solve the two-coordinate Schur complement with stops. The second coordinate's
@@ -211,14 +213,15 @@ fn lane_any(b: bool, lanes: u32) -> bool {
 
 // One butterfly loop for several lane sums: each value is reduced exactly as lane_sum3 / lane_sum_m3 / lane_any
 // reduce it (same partners, same order), but the loop and its shuffle latency are paid once instead of per value.
-// mats: mat3x3 names, vecs: scalar/vector terms, anys: bool names (OR); omits the loop without subgroups.
-function laneSumsWgsl(maxLanes, rl, { mats = [], vecs = [], anys = [] }, indent) {
+// Reduce matrices and scalars/vectors by sum, flags by OR and maxima by max.
+function laneSumsWgsl(maxLanes, rl, { mats = [], vecs = [], anys = [], maxima = [] }, indent) {
   if (maxLanes <= 1) return '';
   const i1 = indent + '  ';
   const sx = (e) => `subgroupShuffleXor(${e}, m)`;
   const body = [
     ...mats.map((M) => `${M} = mat3x3<f32>(${[0, 1, 2].map((c) => `${M}[${c}] + ${sx(`${M}[${c}]`)}`).join(', ')});`),
     ...vecs.map((v) => `${v} = ${v} + ${sx(v)};`),
+    ...maxima.map((v) => `${v} = max(${v}, ${sx(v)});`),
     ...anys.map((b) => `${b}_u = ${b}_u | ${sx(`${b}_u`)};`),
   ];
   return [
@@ -232,7 +235,7 @@ function laneSumsWgsl(maxLanes, rl, { mats = [], vecs = [], anys = [] }, indent)
 
 // The multi-lane rigid sweeps, standalone dual and cache writeback
 // share one multiplier and stiffness update.
-const RIGID_DUAL = /* wgsl */ `
+const rigidDualWgsl = ({ shortTicks }) => /* wgsl */ `
 ${WGSL_RIGID_ROW}
 
 // Colour keys are bounded by the body count (23-bit IDs).
@@ -245,7 +248,18 @@ const SLIDING_KEY = -16777215.;
 fn dynamic_gap(gap: f32, reference: f32, scale: f32) -> f32 {
   let dense = params.counts0.y > 32768u;
   let bias = clamp(-reference - 0.001 * scale, 0.0, select(0.18, 0.05, dense) * scale);
-  return gap + abs(reference) - select(0.22, 0.14, dense) * bias;
+  // A resolved feature has a separate position projection at each
+  // gravity substep. A single step over a wide support patch needs
+  // little velocity bias. Too much lift can arrest an unstable pivot.
+  let gain = select(select(0.22, 0.14, dense),
+                    select(0.0125, select(0.003, 0.008, dense), params.counts1.w == 1u),
+                    params.counts1.w >= 1u);
+${shortTicks ? '  return gap + abs(reference) - gain * bias;' : `  // A small overlap under sustained load can keep a whole column
+  // creeping down. Spend a fraction of a gravity kick on recovery,
+  // never more than the overlap left after the roundoff band.
+  let support = dense && params.counts1.w == 1u;
+  let recovery = min(bias, 0.02 * length(params.gravity.xyz) * params.dt * params.dt);
+  return gap + abs(reference) - max(gain * bias, select(0., recovery, support));`}
 }
 
 struct MlDualRow {
@@ -282,7 +296,7 @@ fn ml_dual_row(m_u: vec4u, h2: vec4f, g_ref: f32, h3_u: vec4u, du_ab: vec3f, fla
   let f_max_old = mu * abs(lam_n);
   let f_max = mu * abs(lam_n_new);
   let is_spawn_ov = is_spawn_c && (pen_k <= 4.01 * kt_scale);
-  let upper = select(select(RIGID_MAX_PENALTY, 512.0, is_swept_d), 4.0, is_spawn_ov);
+  let upper = select(select(rigid_penalty_limit(params), 512.0, is_swept_d), 4.0, is_spawn_ov);
   let k_max = select(upper, min(upper, IMPACT_PENALTY_LIMIT), mu_sm.y < 0.) * kt_scale;
   let old_lt_snorm = h3_u.y;
   var new_lt_snorm = 0u;
@@ -443,7 +457,9 @@ export function buildAvbdWgsl(shapeWgsl, mapWgsl, cfg) {
   // Each lane owns one body in the contact graph. Keep the elastic
   // factorization below 16 KiB, including the shared color counters.
   const elasticSupport = diagonalContacts && fuse && !fuse.cycleStop && fuse.nb <= Math.min(128, fuse.width);
-  const pointSupport = cfg.freeStretch && cfg.predictsFree && fuse && !dampedElastic;
+  const stretchPoint = cfg.freeStretch && cfg.predictsFree && fuse && !dampedElastic;
+  const staticPoint = drivenBoundary && fuse;
+  const pointSupport = stretchPoint || staticPoint;
   const support = smallRigid && fuse && fuse.nb <= 64;
   const rigidSupport = support || (cfg.mixedSupport && fuse);
   // Skip the application and its barriers together. Every invocation
@@ -460,7 +476,7 @@ export function buildAvbdWgsl(shapeWgsl, mapWgsl, cfg) {
   };
   // A rotation can bring another feature through a wall even when
   // every transported witness is separated.
-  const skipPost = (overlap, free) => cfg.planarSupport ? `if (lane != 0u) { return; }
+  const skipPost = (overlap, free) => cfg.fixedMotion ? `if (lane != 0u) { return; }
     if (!${overlap}) {
       project_rigid(bi, p_gs, p_gs.delta.xyz, p_gs.quat, ${free});
       return;
@@ -495,13 +511,13 @@ export function buildAvbdWgsl(shapeWgsl, mapWgsl, cfg) {
     : '';
 
   return /* wgsl */ `${maxLanes > 1 ? 'enable subgroups;\ndiagnostic(off, subgroup_uniformity);' : ''}
-${commonWgsl(smallRigid || diagonalContacts)}
+${commonWgsl(smallRigid || diagonalContacts, cfg.splitOrigins)}
 ${WGSL_IDS}
 ${enableCurvedRefresh || multiLaneRigid ? shapeWgsl : ''}
 ${mapWgsl}
 
 ${wgslBindings(`U params, s poses_curr, s poses_pred, r poses_prev, r body_static,
-  r ${multiLaneRigid || cfg.planarSupport ? 'vels_pred' : 'scene_tables'},
+  r ${multiLaneRigid || cfg.fixedMotion ? 'vels_pred' : 'scene_tables'},
   s contacts_hot: array<${multiLaneRigid ? 'vec4<u32>' : 'vec4<f32>'}>,
   s ${multiLaneRigid ? 'body_step' : 'contacts_cold'}, s solver_ws${cfg.fusedWriteback ? ', s pair_cache' : ''}`, cfg.bodyLayout)}
 
@@ -532,6 +548,31 @@ fn sm_deg(bi: u32) -> u32 { return solver_ws[128u + 0u * BODY_STRIDE + bi]; }
 fn sm_off(bi: u32) -> u32 { return solver_ws[128u + 1u * BODY_STRIDE + bi]; }
 fn sm_col_cnt(c: u32) -> u32 { return solver_ws[16u + c]; }
 fn sm_col_off(c: u32) -> u32 { return solver_ws[48u + c]; }
+
+// Independent bodies can be scattered in any order. The overflow
+// bucket may contain neighbours, so the first body to move changes
+// the next body's residual. Keep the serial sweep in body ID order.
+// Knuth's gaps bound the cost of sorting a long list of conflicts.
+fn order_serial_bucket(lid: u32, count: u32) {
+  if (lid == 0u) {
+    let base = COLOR_LIST_U32 + sm_col_off(MAX_COL_IDX);
+    var gap = 1u;
+    while (gap < count / 3u) { gap = 3u * gap + 1u; }
+    while (gap != 0u) {
+      for (var i = gap; i < count; i++) {
+        let body = solver_ws[base + i];
+        var j = i;
+        while (j >= gap && solver_ws[base + j - gap] > body) {
+          solver_ws[base + j] = solver_ws[base + j - gap];
+          j -= gap;
+        }
+        if (j != i) { solver_ws[base + j] = body; }
+      }
+      gap /= 3u;
+    }
+  }
+  storageBarrier();
+}
 
 fn jd_read(idx: u32) -> f32 { return bitcast<f32>(solver_ws[JOINT_DUAL_U32 + idx]); }
 fn jd_write(idx: u32, v: f32) { solver_ws[JOINT_DUAL_U32 + idx] = bitcast<u32>(v); }
@@ -642,12 +683,16 @@ ${multiLaneRigid ? `struct LaneBlock {
   y: vec4<f32>,
   z: vec4<f32>,
   g: vec4<f32>,
+  lift: f32,
 };
+// An opposing row anywhere on the patch can veto a lift.
+const NO_LIFT = 1e30;
 var<workgroup> wg_part: array<LaneBlock, 64>;
 var<workgroup> wg_col_cnt: u32;
 
-${RIGID_DUAL}
+${rigidDualWgsl(cfg)}
 ${WGSL_IMPACT}
+${cfg.packedMotion ? fixedMotionWgsl(true) : ''}
 
 // After a large impact, the already recovered slip and momentum are
 // fixed. Project the remaining normal overlap about the current state.
@@ -682,6 +727,7 @@ fn accum_rigid_csr_slice(
   // Keep the strongest incoming motion per lane. Its squared length
   // shares the reduction with the last three entries of the gradient.
   var incoming2 = 0.0;
+  var lift = 0.;
   let th_me = bs_me3.xyz;
   let project = impact_projection(is_avbd_post, bi, bs_me1.w, bs_me2.xyz);
   let start = sm_off(bi);
@@ -766,16 +812,62 @@ fn accum_rigid_csr_slice(
     // One body can move very little on the first sweep (e.g. a mass
     // imbalance), then need to react to its partner's friction impulse.
     // In a stack discount the free fall of a resting body over one step.
-    let impact_gap = max(0.005 * s_pair_c, 1.4 * length(params.gravity.xyz) * params.dt * params.dt);
+    let fall_scale = select(1.4, 2., params.counts1.w > 1u);
+    let impact_gap = max(0.005 * s_pair_c, fall_scale * length(params.gravity.xyz) * params.dt * params.dt);
     let isolated_hit = g_pred + abs(g_ref) < 0.0 && other < params.counts0.y &&
                        sm_deg(bi) == 1u && sm_deg(other) == 1u;
-    if (is_swept_c || g_ref < -select(0.015, 0.025, dense) * s_pair_c || g_pred < -impact_gap || isolated_hit) {
+    // Shared pressure can leave a small compression between slow
+    // contacts in a stack. A body with only one supporting patch
+    // can still tip, so keep its tighter overlap trigger.
+    let multiple_patches = sm_deg(bi) > ${cfg.kMax}u;
+    let slow_pair = params.counts1.w == 1u && max(bs_me1.w, bs_ot1.w) < impact_gap &&
+                    max(bs_me0.w, bs_ot0.w) < 0.001;
+    // On a slow multi-patch support measure the new compression.
+    // The first sweep already applied the sustained pressure and
+    // dynamic_gap still repairs overlap on every step. Retain an
+    // absolute guard so compression cannot grow unchecked.
+    let supported = slow_pair && multiple_patches;
+    // Only a full manifold can spread the load over the patch.
+    // Compact rows keep their tighter overlap bound. With full rows
+    // allow the step's gravity correction, up to 10% of a feature.
+    let patch_tol = select(clamp(1.5 * impact_gap, 0.04 * s_pair_c, 0.1 * s_pair_c),
+                           0.05 * s_pair_c, dense);
+    let prior = select(select(0.015, 0.025, dense) * s_pair_c, patch_tol, supported);
+    let closing_gap = g_pred - select(0., min(g_ref, 0.), supported);
+    if (is_swept_c || g_ref < -prior || closing_gap < -impact_gap || isolated_hit) {
       // Limit the other body's contribution to the closing part of
       // the free chord. An off-centre hit only transfers the fraction
       // of its impulse that acts on translation.
       let closing = min(bs_ot1.w, max(0., -g_pred - abs(g_ref)));
       let incoming = closing * min(1., m_eff_row / body_props(bi).com_mass.w);
       incoming2 = max(incoming2, max(incoming * incoming, 1e-20));
+    }
+    // Reserve a positional repair for compression present before this
+    // step. A fixed support has no moving neighbour to share its load.
+    // It can unload by translating alone, unless a second face blocks
+    // the ascent. On a moving patch require the turn to open every row
+    // and weight the lift by the translational part of the effective mass.
+    // A compressed fixed face needs a release at any step size,
+    // including a fine step with no extra gravity ticks.
+    let fixed_load = poses_pred[bi].s.w == 1. && dot(params.gravity.xyz, params.gravity.xyz) > 1e-12;
+    if (is_avbd_post && (params.counts1.w == 1u || fixed_load) && g_ref < 0.015 * s_pair_c) {
+      let up = -normalize(params.gravity.xyz);
+      let normal = sign_body * n_ba;
+      let load = dot(normal, up);
+      let opening = dot(cross(th_me, r_arm), normal);
+      if (fixed_load) {
+        if (load < 0.) {
+          lift = NO_LIFT;
+        } else if (!project && !is_swept_c && load > 0.5) {
+          lift = max(lift, load * (-g_ref - 0.0002 * s_pair_c));
+        }
+      } else if (load <= 0.0 || opening <= 0.1 * length(th_me) * s_pair_c) {
+        lift = NO_LIFT;
+      } else if (!is_swept_c && other < params.counts0.y && g_ref < -0.005 * s_pair_c) {
+        let depth = -g_ref - 0.005 * s_pair_c;
+        let share = min(1., m_eff_row / body_props(bi).com_mass.w);
+        lift = max(lift, share * load * min(depth, -gap_raw));
+      }
     }
     let compressed = smoothstep(select(0.006, 0.001, project) * s_pair_c,
       select(0.025, 0.01, project) * s_pair_c, -min(min(g_ref, g_pred), gap_raw));
@@ -788,13 +880,15 @@ fn accum_rigid_csr_slice(
     // Extra space allows for a neighbour moving later in this sweep.
     // On a slow patch with only fixed neighbours that space can lift a
     // tipping body against gravity and consume its entire energy budget.
-    let support = other >= params.counts0.y && bs_me1.w < 0.35 * s_pair_c && poses_pred[bi].s.w == 1.;
-    let post_gap = gap_raw + max(g_ref, 0.0) - select(clearance * compressed, 0., support);
+    let fixed_patch = other >= params.counts0.y && bs_me1.w < 0.35 * s_pair_c;
+    let support = fixed_patch && poses_pred[bi].s.w == 1.;
+    let weight = select(1., smoothstep(impact_gap, 2. * impact_gap, -min(g_pred, g_ref)), params.counts1.w >= 1u);
+    let post_gap = gap_raw + max(g_ref, 0.0) - select(clearance * compressed * weight, 0., support);
     var Cn = select(dynamic_gap(gap_raw, g_ref, s_pair_c), post_gap, is_avbd_post);
     if (is_avbd_post && bs_me3.w == SLIDING_KEY) {
       // Check every row after slip, including the unloaded rim. For a
       // planar translation use the physical gap without impact padding.
-      Cn = gap_raw + rigid_margin(g_ref, g_pred, s_pair_c, dense, true) + 0.0005 * s_pair_c;
+      Cn = gap_raw + rigid_margin(g_ref, g_pred, s_pair_c, params, true) + 0.0005 * s_pair_c;
       if (Cn < 0. && other >= params.counts0.y) {
         Cn = max(Cn, slide_gap_bound(bi, other, sign_body * n_ba));
       }
@@ -814,11 +908,15 @@ fn accum_rigid_csr_slice(
     var kn_eff = k_row;
     if (fn_tot == 0.0 && (support || Cn >= 0.015 * s_pair_c)) {
       kn_eff = min(k_row, 0.5 * m_eff_row * inv_dt2);
-      // Releasing a large braking correction can cross a currently
-      // inactive row. Use the secant of min(0, lambda + k C) along
-      // that release. The force stays exactly zero on the open side.
-      let opening = sign_body * dot(n_ba, bs_me2.xyz);
-      if (!is_avbd_post && opening > 0.1 * min(s_pair_c, impact_size(bi))) {
+      // Releasing a braking correction can cross a currently inactive
+      // row. Use the secant of min(0, lambda + k C) along the release.
+      // At a fixed support even a fraction of one gravity step can
+      // reopen a loaded row. Include the motion of its moment arm.
+      // The force stays zero on the open side.
+      let fixed_support = support && !is_swept_c && params.counts1.w >= 1u;
+      let opening = select(sign_body * dot(n_ba, bs_me2.xyz), dot(n_ba, du_ab), fixed_support);
+      let tolerance = select(0.1 * min(s_pair_c, impact_size(bi)), 1e-7 * s_pair_c, fixed_support);
+      if (!is_avbd_post && opening > tolerance) {
         kn_eff = max(kn_eff, k_row - fn_trial / opening);
       }
     }
@@ -859,6 +957,35 @@ fn accum_rigid_csr_slice(
       g_x = g_x + ft_s;
       g_t = g_t + cross(r_arm, ft_s);
 
+
+${cfg.shortTicks ? `      // A patch refreshed several times per step can carry a rolling
+      // moment between two moving bodies. Use the relative turn so
+      // the moments oppose each other and common spin costs nothing.
+      // Bound the couple by friction and the shorter moment arm.
+      if (other < params.counts0.y && !is_spin_lock_c && !is_avbd_post && f_max > 1e-12 &&
+          max(bs_me1.w, bs_ot1.w) < 0.35 * s_pair_c) {
+        let r = 0.15 * min(min(length(r_p_a), length(r_p_b)), 4. * s_pair_c);
+        let angle = (vels_pred[bi].w.xyz - vels_pred[other].w.xyz) * params.dt + (th_me - th_ot);
+        let k = min(8. * min(kt_act, 8. * m_eff_row * inv_dt2) * r * r,
+                    f_max * r / max(1e-12, length(angle)));
+        g_t += k * angle;
+        htt0 += k * vec3f(1,0,0);
+        htt1 += k * vec3f(1,0,1);
+      }
+` : ''}      // An isolated exact roll has already returned in balance_point.
+      // The moment of a rough patch survives a collision with another
+      // body and the transition back to a single loaded row. Use the
+      // same radius fraction as the full rigid solve. A distributed
+      // fixed support also resists rotation through its moment arms.
+      if (fixed_patch && !is_spin_lock_c && !is_avbd_post) {
+        let r = select(0.09, 0.03, support && end > start + 1u) * min(length(r_arm), 4. * s_pair_c);
+        let angle = vels_pred[bi].w.xyz * params.dt + th_me;
+        let k = min(12. * min(kt_act, 8. * m_eff_row * inv_dt2) * r * r,
+                    f_max * r / max(1e-12, length(angle)));
+        g_t += k * angle;
+        htt0 += k * vec3f(1,0,0);
+        htt1 += k * vec3f(1,0,1);
+      }
       let jx1 = sign_body * t1;
       let jt1 = cross(r_arm, jx1);
       let jx2 = sign_body * t2;
@@ -886,7 +1013,7 @@ fn accum_rigid_csr_slice(
     vec4<f32>(hxt0, g_x.x),
     vec4<f32>(hxt1, g_x.y),
     vec4<f32>(hxt2, g_x.z),
-    vec4<f32>(g_t, incoming2)
+    vec4<f32>(g_t, incoming2), lift
   );
 }
 
@@ -948,7 +1075,16 @@ fn finish_rigid_cholesky(
   let step_travel = bs1.w;
   let max_dx_dyn = max(max(b_rad, 0.01), select(1.5, 2.5, needs_projection) * step_travel);
   let max_dx = select(max_dx_dyn, max(0.35 * b_feat, 1e-4), is_avbd_post);
-  let max_dth = select(select(0.35, 0.15, params.counts0.y > 32768u), select(0.15, 0.08, params.counts0.y > 32768u), is_avbd_post);
+  var max_dth = select(select(0.35, 0.15, params.counts0.y > 32768u), select(0.15, 0.08, params.counts0.y > 32768u), is_avbd_post);
+  if (is_avbd_post && !project && params.counts1.w > 0u) {
+    // At low speeds do not turn a body through the full depth
+    // of the contact patch in a velocity-free projection. Bound
+    // surface travel by the incoming and solved motion. Refit the
+    // translation below for any clipped angular increment.
+    let drop = length(params.gravity.xyz) * params.dt * params.dt;
+    let sweep = max(0., step_travel - drop) / max(1e-12, b_rad);
+    max_dth = min(max_dth, 0.250 * (bs0.w + length(dth_inert) + sweep));
+  }
   let dt_len = length(dtheta);
   if (dt_len > max_dth) {
     dtheta = dtheta * (max_dth / dt_len);
@@ -986,10 +1122,14 @@ fn finish_rigid_cholesky(
     let half_box = body_props(bi).bbox_h_feat.xyz;
     let travel = max(max(step_travel, bs0.w * b_rad), max(length(dx_inert), length(tot_dth) * b_rad));
     let check_turn = b_feat < min(half_box.x, min(half_box.y, half_box.z)) && travel > 0.02 * impact_size(bi);
-    if (project || check_turn) {
+    if (project || check_turn || params.counts1.w > 1u) {
       dx_from_pred_new = project_fixed_impact(bi, bs0.xyz, bs1.xyz, dx_from_pred_new, tot_dth,
                                                b_feat, project, check_turn);
     }
+  }
+  if (is_avbd_post && s.lift > 0. && s.lift < NO_LIFT) {
+    let fall = length(params.gravity.xyz) * params.dt * params.dt;
+    poses_pred[bi].s.w = min(poses_pred[bi].s.w, -min(s.lift, fall));
   }
   // Several simultaneous impacts can reverse a slow body's path.
   // Limiting each Newton step separately still lets their sum cross
@@ -1028,7 +1168,13 @@ fn finish_rigid_cholesky(
     let change = length(dx_com) + length(dtheta) * b_rad;
     let dense = params.counts0.y > 32768u;
     let limit = select(0.09, 0.06, dense) * b_feat;
-    var refine = needs_projection || change > select(0.012, 0.02, dense) * b_feat;
+    // Scale the residual by the gravity kick for a slow approach.
+    // Keep the tighter bound on compact manifolds and on impact.
+    let kick = length(params.gravity.xyz) * params.dt * params.dt;
+    let calm = !dense && params.counts1.w == 1u && bs0.w < 0.001 && bs1.w < 1.4 * kick;
+    let tol = select(select(0.012, 0.02, dense) * b_feat,
+                     clamp(1.25 * kick, 0.012 * b_feat, 0.04 * b_feat), calm);
+    var refine = needs_projection || change > tol;
     // The triangle inequality bounds both the translation and the
     // rotation distance. Only fetch the start pose if that bound
     // leaves the decision open.
@@ -1048,7 +1194,11 @@ fn finish_rigid_cholesky(
   if ((color_flags & 16384u) != 0u && key > 0.0) { return; }
 
   let c_new_delta = (bs1.xyz + dx_from_pred_new) - q_rot(q_new, com_mass.xyz);
-  // Keep the dynamic pose for velocity recovery across all post
+${cfg.packedMotion ? `  // A converged body can skip projection. In either case apply
+  // the tangent reduction once, when the final pose is available.
+  if ((is_avbd_post || key < 0.) && poses_pred[bi].s.w != 0. && sm_deg(bi) >= 5u &&
+      fixed_motion(bi, c_new_delta, q_new)) { return; }
+` : ''}  // Keep the dynamic pose for velocity recovery across all post
   // sweeps. Rigid bodies have no mode slots in use here, except
   // for the support flag or a prescribed outgoing pressure velocity.
   var dynamic_turn = vec4f(0);
@@ -1104,7 +1254,7 @@ ${maxLanes > 1 ? `  // Each butterfly leaves a complete block in *every* lane. S
                                   lane, lanes, is_avbd_post, fuse_dual);
       }
 ${laneSumsWgsl(maxLanes, 'lanes', {
-    vecs: ['s.a', 's.b', 's.c', 's.x', 's.y', 's.z', 's.g'],
+    vecs: ['s.a', 's.b', 's.c', 's.x', 's.y', 's.z', 's.g'], maxima: ['s.lift'],
   }, '      ')}
       if (j == lane) { block = s; }
     }
@@ -1146,6 +1296,7 @@ ${laneSumsWgsl(maxLanes, 'lanes', {
           let p = wg_part[first + j];
           s.a = s.a + p.a; s.b = s.b + p.b; s.c = s.c + p.c;
           s.x = s.x + p.x; s.y = s.y + p.y; s.z = s.z + p.z; s.g = s.g + p.g;
+          s.lift = max(s.lift, p.lift);
         }
       }
     }
@@ -1187,6 +1338,9 @@ ${maxLanes > 1 ? `  if (tail.x != 0u) {
   let col_cnt = tail.y;
   if (col_cnt == 0u) { return; }
 
+  if (col_cnt > 1u && (flags & (4096u | 2048u)) == 0u) {
+    order_serial_bucket(lid.x, col_cnt);
+  }
   let col_base = COLOR_LIST_U32 + sm_col_off(color_id);
   for (var pass_i = 0u; pass_i < col_cnt; pass_i = pass_i + 1u) {
     let bi = solver_ws[col_base + pass_i];
@@ -1203,6 +1357,7 @@ ${maxLanes > 1 ? `  if (tail.x != 0u) {
         let p = wg_part[j];
         s.a = s.a + p.a; s.b = s.b + p.b; s.c = s.c + p.c;
         s.x = s.x + p.x; s.y = s.y + p.y; s.z = s.z + p.z; s.g = s.g + p.g;
+        s.lift = max(s.lift, p.lift);
       }
       finish_rigid_cholesky(bi, bs0, bs1, bs2, bs3, s, is_avbd_post, color_id + pass_i, color_flags);
     }
@@ -1216,6 +1371,7 @@ fn primal_body_sweep(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
   if (color == MAX_COL_IDX) {
     if (lid.x == 0u) { overflow_count = sm_col_cnt(color); }
     let count = workgroupUniformLoad(&overflow_count);
+    if (count > 1u && pass_params.x == color) { order_serial_bucket(lid.x, count); }
     for (var i = 0u; i < count; i++) {
       if (lid.x < ${maxLanes}u) { primal_body_fn(i, pass_params.x, lid.x, ${maxLanes}u); }
       storageBarrier();
@@ -1238,12 +1394,15 @@ fn stick_residual(now: vec3f, a: BodyPose, b: BodyPose, ma: u32, mb: u32, xa: ve
 }
 ` : ''}
 ${rigidSupport || pointSupport ? 'const CLOSED_SUPPORT = 512u;' : ''}
-${pointSupport ? WGSL_STRETCH_CONTACT : ''}
-${rigidSupport || elasticSupport ? WGSL_PRESSURE : ''}
+${stretchPoint ? WGSL_STRETCH_CONTACT : ''}
+${staticPoint ? WGSL_STATIC_POINT : ''}
+${rigidSupport || elasticSupport || cfg.fixedMotion ? WGSL_PRESSURE : ''}
+${cfg.fixedMotion ? WGSL_SUPPORT_AXIS + WGSL_PIVOT + WGSL_FIXED_CONTACTS + fixedMotionWgsl(false) : ''}
 ${rigidSupport ? `const INCREMENTAL_SUPPORT = ${Boolean(support)};
 ${WGSL_SUPPORT}
 ${rocking ? WGSL_ROCKING : ''}
-${cfg.planarSupport ? WGSL_SUPPORT_AXIS + WGSL_PIVOT + WGSL_FIXED_PLANE + planeGuardWgsl(cfg.staticWalls, cfg.exclusions) : ''}
+${cfg.planarSupport ? WGSL_FIXED_PLANE + planeGuardWgsl(cfg.staticWalls, cfg.exclusions) : ''}
+${cfg.layerProjection ? WGSL_LAYER_PROJECTION : ''}
 ${cfg.frictionless ? WGSL_FREE_IMPACT : ''}` : ''}
 ${elasticSupport ? elasticSupportWgsl(fuse.nb) : ''}
 ${checkCorrection ? 'var<workgroup> repeat_sweep: atomic<u32>;' : ''}
@@ -1264,6 +1423,7 @@ fn solved_rigid(i: u32) -> BodyPose {
 
 fn project_rigid(i: u32, p: BodyPose, candidate: vec3f, q: vec4f, free: bool) {
   let d = ${cfg.planarSupport ? 'guard_fixed_plane(i, p, candidate, q, free)' : 'candidate'};
+${cfg.fixedMotion ? '  if (!free && all(d == candidate) && fixed_motion(i, d, q)) { return; }' : ''}
   if (all(d == p.delta.xyz) && all(q == p.quat)) { return; }
   var s = p.s;
   if (poses_pred[i].home.w >= 0.) {
@@ -1274,11 +1434,18 @@ fn project_rigid(i: u32, p: BodyPose, candidate: vec3f, q: vec4f, free: bool) {
 }
 ` : ''}
 
-${cfg.worldHinges ? WGSL_HINGE_PRIMAL : `
+${cfg.worldHinges ? WGSL_HINGE_PRIMAL : ''}
+${cfg.worldHinges && !cfg.mixedHinges ? `
+fn primal_body_fn(local_idx: u32, pass_x: u32, lane: u32, lanes: u32) {
+  let col = pass_x & 255u;
+  if (local_idx >= sm_col_cnt(col)) { return; }
+  let bi = solver_ws[COLOR_LIST_U32 + sm_col_off(col) + local_idx];
+  hinge_primal(bi, (pass_x & 256u) != 0u, lane, lanes);
+}` : `
 // One body per \`lanes\` adjacent invocations of a subgroup: its constraint rows are shared out among them and the
 // partial sums added across the lanes. Lane 0 takes the post pass and writes the body.
 fn primal_body_fn(local_idx_in: u32, pass_x: u32, lane: u32, lanes: u32) {
-  let color_flags = pass_x;
+${cfg.mixedHinges && !fuse ? '  if ((pass_x & 4096u) != 0u && solver_ws[3u] == 0u) { return; }\n' : ''}  let color_flags = pass_x;
   let color_id = color_flags & 0xffu;
   let is_post = (color_flags & 256u) != 0u;
 
@@ -1288,7 +1455,11 @@ fn primal_body_fn(local_idx_in: u32, pass_x: u32, lane: u32, lanes: u32) {
 
   let bi = ${single != null ? single + 'u' : 'solver_ws[COLOR_LIST_U32 + sm_col_off(color_id) + local_idx]'};
   let st = body_props(bi);
-  let meta_y = st.info.y;
+${cfg.mixedHinges ? `  if ((st.info.w & 0x20000u) != 0u) {
+    hinge_primal(bi, is_post, lane, lanes);
+    return;
+  }
+` : ''}  let meta_y = st.info.y;
   // mode_group is used only inside elastic branches.
   let mode_group = ${singleDampedMap ? '1u' : 'meta_y & 0xffu'};
   let m_modes = ${diagonalContacts ? '1u' : '(meta_y >> 8u) & 0xffu'};
@@ -1505,8 +1676,12 @@ ${
           let stiff_post_p = !any_def_p && !free_wheel_p && !world_pin_cp && ((pose_a.delta.w > 0.0 && mina_p < 0.08 * mida_p) || (pose_b.delta.w > 0.0 && minb_p < 0.08 * midb_p));
           let k_post = select(select(select(32.0, 64.0, stiff_post_p), 12.0, any_def_p), select(select(96.0, 128.0, stiff_post_p), 24.0, any_def_p), other_inv_m == 0.0) * m_eff_p * inv_dt2;
           let jx = select(1.0, -1.0, is_b) * n_ba;
-          let p_mid_p = 0.5 * ((wa_o + ya_w) + (wb_o + yb_w));
-          let r_arm_p = select(p_mid_p - x_com_gs, vec3<f32>(0.0), is_spin_lock_p);
+${cfg.splitOrigins ? `          let span = (yb_w - ya_w) - rel_ab;
+          let midpoint = select(ya_w, yb_w, is_b) + select(0.5, -0.5, is_b) * span;
+          let arm = midpoint - q_rot(p_gs.quat, y_com_p);` :
+`          let p_mid_p = 0.5 * ((wa_o + ya_w) + (wb_o + yb_w));
+          let arm = p_mid_p - x_com_gs;`}
+          let r_arm_p = select(arm, vec3f(0.), is_spin_lock_p);
           let jt = cross(r_arm_p, jx);
 
           // Always include active/resting row stiffness in Hessian so body pivots cleanly without sinking into supports!
@@ -1637,7 +1812,10 @@ ${axisTrees ? `    if (((st.info.w >> 27u) & 3u) != 0u) {
     if (length(dx_p) > max_dx_p) { dx_p = dx_p * (max_dx_p / length(dx_p)); }
     if (length(dth_p) > 0.12) { dth_p = dth_p * (0.12 / length(dth_p)); }
 
-    let q_post = q_norm(q_mul(q_from_rotvec(dth_p), p_gs.quat));
+${cfg.layerProjection ? `    let scale = layer_scale(poses_prev[bi], poses_pred[bi], dx_p, dth_p, st.bbox_c_r.w);
+    dx_p *= scale;
+    dth_p *= scale;
+` : ''}    let q_post = q_norm(q_mul(q_from_rotvec(dth_p), p_gs.quat));
     let s_post = p_gs.s;
     let y_com_post = y_com_p;
     let c_del_p = ${smallRigid || diagonalContacts ? '(p_gs.delta.xyz + dx_p) + (q_rot(p_gs.quat, y_com_p) - q_rot(q_post, y_com_post))' :
@@ -1932,7 +2110,7 @@ ${support ? `      var motion = vec3f(0);
       // Frozen shared world witness p_star (RESEARCH_NOTES §7.1: zero non-conservative Jacobian curl!)
       let sign_body = select(1.0, -1.0, is_b);
 ${localStep ? `      let com_delta = select(x_com_ref, pose.delta.xyz + q_rot(pose.quat, y_com_cur), (m_u.w & 16u) != 0u);
-      let r_arm = select((pose_a.home.xyz - pose.home.xyz) + (h1.xyz - com_delta), vec3f(0.0), is_spin_lock_c);`
+      let r_arm = select(home_difference(pose_a.home.xyz, pose.home.xyz) + (h1.xyz - com_delta), vec3f(0.0), is_spin_lock_c);`
     : `      let p_star_frozen = pose_a.home.xyz + h1.xyz;
       let x_com_arm = select(x_com_ref, x_com_cur, (m_u.w & 16u) != 0u);
       let r_arm = select(p_star_frozen - x_com_arm, vec3<f32>(0.0), is_spin_lock_c);`}
@@ -1985,10 +2163,11 @@ ${hasDeform ? `
       let has_motor_c = ((st_a.info.w | st_b.info.w) & 0x40000u) != 0u;
       let free_wheel_c = ((st_a.info.w & 0x60000u) == 0x40000u) || ((st_b.info.w & 0x60000u) == 0x40000u);
 ${dampedElastic ? '      let damped_patch = any(st_a.sp_d + st_b.sp_d > vec4f(0));' : ''}
-${smallRigid ? `      // A new contact has no pressure history. Estimate the load by
+${rigidContacts ? `      // A new contact has no pressure history. Estimate the load by
       // solving its scalar normal spring against the effective inverse
       // mass, including the lever arms. This supplies a friction disk
-      // on the first sweep without applying the full penalty force.
+      // on the first sweep without applying the full penalty force,
+      // including when a moving boundary brings a fresh patch into play.
       let load = max(0., -pen_k * Cn / (1. + pen_k * c0.w * params.dt * params.dt));
       let f_max = mu * select(abs(lam_n), load, lam_n == 0.);` :
       `      let f_max = mu * select(abs(lam_n), abs(fn_tot), (on_prog || ${dampedElastic ? 'damped_patch || ' : ''}(has_motor_c && !free_wheel_c)) && lam_n == 0.0);`}
@@ -2596,7 +2775,12 @@ ${axisTrees ? `  if (((st.info.w >> 27u) & 3u) != 0u) {
   let dx_len = length(dx_com);
   if (dx_len > max_dx) { dx_com = dx_com * (max_dx / dx_len); }
 
-  let dt_len = length(dtheta);
+${cfg.layerProjection ? `  if (!has_swept_contact) {
+    let scale = layer_scale(prev, pred, dx_com, dtheta, st.bbox_c_r.w);
+    dx_com *= scale;
+    dtheta *= scale;
+  }
+` : ''}  let dt_len = length(dtheta);
   if (dt_len > 0.35) {
     dtheta = dtheta * (0.35 / dt_len);
     if (m_modes == 0u) {
@@ -2671,13 +2855,13 @@ fn dual_update_contacts(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
 }
 
 fn dual_contacts_fn(ci: u32, pass_x: u32) {
-  let nc = solver_ws[0u];
+${cfg.mixedHinges && !fuse ? '  if ((pass_x & 4096u) != 0u && solver_ws[3u] == 0u) { return; }\n' : ''}  let nc = solver_ws[0u];
   if (ci >= nc) { return; }
 
   let hb = ci * ${multiLaneRigid ? RIGID_STRIDE : 5}u;
   let m_u = ${multiLaneRigid ? 'contacts_hot[hb + 0u]' : 'bitcast<vec4<u32>>(contacts_hot[hb + 0u])'};
   if (m_u.x == 0u && m_u.y == 0u) {
-    void_c3(f32(pass_x) + body_props(0).com_mass.w + ${multiLaneRigid || cfg.planarSupport ? 'vels_pred[0].v.x' : 'scene_tables[0].x'} + poses_curr[0].home.x + poses_pred[0].home.x + poses_prev[0].home.x);
+    void_c3(f32(pass_x) + body_props(0).com_mass.w + ${multiLaneRigid || cfg.fixedMotion ? 'vels_pred[0].v.x' : 'scene_tables[0].x'} + poses_curr[0].home.x + poses_pred[0].home.x + poses_prev[0].home.x);
     return;
   }
 
@@ -2688,8 +2872,7 @@ ${multiLaneRigid && !enableCurvedRefresh ? `  _ = update_rigid_dual(hb, m_u, tru
 ${elasticSupport ? '  if (eliminated[a] || eliminated[b]) { return; }' : ''}
   let flags = m_u.w;
 ${rigidSupport || pointSupport ? '  if ((flags & CLOSED_SUPPORT) != 0u) { return; }' : ''}
-  let pose_a = poses_curr[a];
-  let pose_b = poses_curr[b];
+${pairPosesWgsl(cfg)}
   let st_a = body_props(a);
   let st_b = body_props(b);
   let mg_a = st_a.info.y & 0xffu;
@@ -2822,8 +3005,6 @@ ${cfg.freeSliding ? `      if (mu == 0.0 && pose_a.delta.w == 0.0) { n_ba = -na_
       lam_t = vec2<f32>(dot(t1_u, ft_w_old), dot(t2_u, ft_w_old));
       h3 = vec4<f32>(t1_u, gap_refreshed);
 
-      let prev_a = poses_prev[a];
-      let prev_b = poses_prev[b];
       let pa_prev_w = body_world_pos(prev_a) + q_rot(prev_a.quat, map_phi(mg_a, XA, prev_a.s));
       let pb_prev_w = body_world_pos(prev_b) + q_rot(prev_b.quat, map_phi(mg_b, XB, prev_b.s));
       let param_rf = (((st_a.info.w >> 16u) & 1u) != 0u) || (((st_b.info.w >> 16u) & 1u) != 0u);
@@ -3375,11 +3556,14 @@ ${fuse.cycleStop ? `    // Both loops stop before their first sweep. Probe again
     return;
   }
 ` : ''}${rigidSupport || elasticSupport ? `  ${guardSupport('GRAVITY_NORMAL', rigidSupport ? 'warm_support' : 'elastic_support')}
-` : ''}${pointSupport ? `  for (var i = lid.x; i < params.counts0.x; i += SWEEP_WIDTH) { balance_stretch(i); }
+` : ''}${pointSupport ? `  for (var i = lid.x; i < params.counts0.x; i += SWEEP_WIDTH) { ${staticPoint ? 'balance_static_point' : 'balance_stretch'}(i); }
   storageBarrier();
 ` : ''}${cfg.planarSupport ? `  ${guardSupport('FIXED_FACE', 'balance_plane')}
 ` : ''}${rocking ? `  ${guardSupport('(LEVEL_BASE | LEVEL_PAIR)', 'rock_support')}
 ` : ''}${rigidSupport && cfg.frictionless ? `  ${guardSupport('FREE_PAIR', 'warm_free_impact', false)}
+` : ''}${support && single != null ? `  // All rows on the only dynamic block are closed. Skip the sweeps
+  // together, retaining the ordinary contact cache writeback below.
+  if (!workgroupUniformLoad(&closed_support[${single}u])) {
 ` : ''}  let base = pass_params.x;
   let repeat_trees = ${cfg.ballChains ? 'coupled_tree_mask(lid.x)' : '0xffffffffu'};
 ${independentChains ? '  let contact_type = contact_class(lid.x);\n' : ''}${directChains ? `  // With all rows balanced and no internal solves outstanding, the
@@ -3394,10 +3578,18 @@ ${independentChains ? '  let contact_type = contact_class(lid.x);\n' : ''}${dire
   }
 ` : ''}${independentChains ? `  let independent = contact_type < 2u && repeat_trees == 0u;
   let n_dual = select(4u, 2u, independent);
-  let refresh_at = select(1u, 0u, independent);` : `  let n_dual = ${fuse.numDual}u;
+  let refresh_at = select(1u, 0u, independent);` : cfg.mixedHinges ? `  // A contact joining the two types of block needs another
+  // round to equilibrate. Disjoint free bodies leave the solve alone.
+  if (lid.x == 0u) { wg_top_colour = solver_ws[3u]; }
+  let coupled = workgroupUniformLoad(&wg_top_colour) != 0u;
+  let n_dual = select(${fuse.numDual}u, ${2 * fuse.numDual}u, coupled);
+  let refresh_at = ${fuse.refreshAt}u;` : `  let n_dual = ${fuse.numDual}u;
   let refresh_at = ${fuse.refreshAt}u;`}
   let top_solve = fused_top_colour(lid.x, ${fuse.solveColors}u);
-  for (var it = 0u; it < n_dual; it = it + 1u) {
+${serialTail ? `  if (top_solve > MAX_COL_IDX + 1u) {
+    order_serial_bucket(lid.x, top_solve - MAX_COL_IDX);
+  }
+` : ''}  for (var it = 0u; it < n_dual; it = it + 1u) {
     fused_colour_sweep(lid.x, top_solve, base);${fuse.trees ? `
     fused_trees(lid.x, false, select(repeat_trees, 0xffffffffu, it == 0u));` : ''}
     let refresh = (it & 1u) == refresh_at && it + 1u < n_dual;
@@ -3432,7 +3624,12 @@ ${checkCorrection ? `    // Decide after updating all multipliers. This is a per
 ${smallRigid ? `  // Post corrections depend on relative positions. A common
   // translation of a free island commutes with this sweep. Keep both
   // poses so the momentum pass can translate them together.
-  fused_colour_sweep(lid.x, top_solve, pass_params.z);` : `
+  fused_colour_sweep(lid.x, top_solve, pass_params.z);
+${cfg.layerProjection ? `  if ((row_flags & LOADED_PAIR) != 0u) {
+    workgroupBarrier();
+    project_layers(lid.x);
+    storageBarrier();
+  }` : ''}${support && single != null ? '\n  }' : ''}` : `
 }
 
 @compute @workgroup_size(SWEEP_WIDTH)
@@ -3478,7 +3675,7 @@ ${mapWgsl}
 ${wgslBindings(`U params, r ${finalDual ? 'body_step' : 'poses_curr'}, r body_static, ${finalDual ? 's' : 'r'} contacts_hot: array<${multiLaneRigid ? 'vec4<u32>' : 'vec4<f32>'}>, r contacts_cold,
   s pair_cache, r solver_ws_ro`, cfg.bodyLayout)}
 
-${finalDual ? RIGID_DUAL : ''}
+${finalDual ? rigidDualWgsl(cfg) : ''}
 ${contactWritebackWgsl(cfg)}
 
 @compute @workgroup_size(64)

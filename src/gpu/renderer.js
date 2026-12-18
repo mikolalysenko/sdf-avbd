@@ -1,8 +1,9 @@
 // Shared WebGPU Instanced Deformed-SDF Raymarcher + Contact/Joint Overlay Renderer.
 // Executes identically in Browser (`navigator.gpu` canvas) and Node.js (`webgpu` offscreen texture).
 
+import { fmtF32 } from '../core/math.js';
 import { GRID_BINDING } from '../core/shapes.js';
-import { WGSL_COMMON } from './wgsl_common.js';
+import { WGSL_COMMON, WGSL_SPLIT_ORIGINS, sweepEndpointWgsl } from './wgsl_common.js';
 import { RIGID_STRIDE, WGSL_RIGID_ROW } from './rigid_row.js';
 import { wgslBindings } from './wgsl_bindings.js';
 
@@ -10,19 +11,26 @@ const RO = 'read-only-storage';
 const XYZ = [0, 1, 2];
 const SUN_DIR = normalize3([0.52, -0.62, 0.85]);
 
+// The live view and the recorder use the same stripe for measuring
+// screw lead. Authors can still opt in or out through the demo config.
+export function spinMarkerDefault(raw) {
+  return raw?.demo?.show_spin ?? raw?.checks?.some(c => c.type === 'screw_lead') ?? false;
+}
+
 export class GpuSdfRenderer {
   /**
    * @param {GPUDevice} device
    * @param {import('./engine.js').GpuSdfEngine} engine
    * @param {GPUTextureFormat} colorFormat
    */
-  constructor(device, engine, colorFormat = 'rgba8unorm') {
+  constructor(device, engine, colorFormat = 'rgba8unorm', deferred = null) {
     this.device = device;
     this.engine = engine;
     this.colorFormat = colorFormat;
     this.depthFormat = 'depth32float';
     this.showContacts = false;
     this.showJoints = true;
+    this.showSpin = spinMarkerDefault(engine.scenario.raw);
     this._depthTex = null;
     this._depthW = 0;
     this._depthH = 0;
@@ -38,7 +46,7 @@ export class GpuSdfRenderer {
 
     const skyModule = device.createShaderModule({ label: 'sky_bg_shader', code: SKY_WGSL });
     this.bglSky = this._layout(null, VF, ['uniform']);
-    [this.pipeSky] = this._pipes(skyModule, this.bglSky, [
+    const [pipeSky] = this._descriptors(skyModule, this.bglSky, [
       [null, 'vs_main', 'fs_main', { topology: 'triangle-list' }, false, 'always'],
     ]);
     this.bgSky = this._group(this.bglSky, [this.bufCam]);
@@ -46,7 +54,7 @@ export class GpuSdfRenderer {
     const sdfModule = device.createShaderModule({ label: 'sdf_raymarch_module', code: sdfWgsl(engine) });
     this.bglSdf = this._layout('sdf_render_bgl', VF, ['uniform', RO, RO, RO], engine.bufSdfGrids);
     const culled = { topology: 'triangle-list', cullMode: 'back', frontFace: 'ccw' };
-    [this.pipeSdf] = this._pipes(sdfModule, this.bglSdf, [
+    const [pipeSdf] = this._descriptors(sdfModule, this.bglSdf, [
       ['sdf_raymarch_pipe', 'vs_sdf', 'fs_sdf', culled, true, 'less'],
     ]);
 
@@ -72,12 +80,33 @@ export class GpuSdfRenderer {
     const overlayModule = device.createShaderModule({ label: 'overlay_lines_module', code: overlayWgsl(engine) });
     this.bglOverlay = this._layout('overlay_bgl', GPUShaderStage.VERTEX, ['uniform', RO, RO, RO, RO, RO]);
     const lines = { topology: 'line-list' };
-    [this.pipeContactLines, this.pipeJointLines] = this._pipes(overlayModule, this.bglOverlay, [
-      ['contact_lines_pipe', 'vs_contacts', 'fs_lines', lines, false, 'less-equal'],
+    const [pipeContactLines, pipeJointLines] = this._descriptors(overlayModule, this.bglOverlay, [
+      ['contact_lines_pipe', 'vs_contacts', 'fs_lines', { topology: 'triangle-list' }, false, 'less-equal'],
       ['joint_lines_pipe', 'vs_joints', 'fs_lines', lines, false, 'always'],
     ]);
 
+    const pipelines = { pipeSky, pipeSdf, pipeContactLines, pipeJointLines };
+    for (const [name, descriptor] of Object.entries(pipelines)) {
+      if (deferred) deferred.push([name, descriptor]);
+      else this[name] = device.createRenderPipeline(descriptor);
+    }
     this.rebuildBindGroup();
+  }
+
+  // Keep the preview interactive until even the ray marcher can draw. The
+  // synchronous API may defer expensive compilation until the first frame.
+  static async create(device, engine, colorFormat) {
+    const descriptors = [];
+    const renderer = new GpuSdfRenderer(device, engine, colorFormat, descriptors);
+    try {
+      await Promise.all(descriptors.map(async ([name, descriptor]) => {
+        renderer[name] = await device.createRenderPipelineAsync(descriptor);
+      }));
+      return renderer;
+    } catch (error) {
+      renderer.destroy();
+      throw error;
+    }
   }
 
   /** Bind group layout: buffers of the given types at bindings 0.., and the SDF grid atlas if `grid` is set. */
@@ -94,18 +123,16 @@ export class GpuSdfRenderer {
   }
 
   /** One pipeline layout over `bgl`; a pipeline per [label, vs, fs, primitive, depth write, depth compare]. */
-  _pipes(module, bgl, specs) {
+  _descriptors(module, bgl, specs) {
     const layout = this.device.createPipelineLayout({ bindGroupLayouts: [bgl] });
-    return specs.map(([label, vs, fs, primitive, depthWriteEnabled, depthCompare]) =>
-      this.device.createRenderPipeline({
-        ...(label && { label }),
-        layout,
-        vertex: { module, entryPoint: vs },
-        fragment: { module, entryPoint: fs, targets: [{ format: this.colorFormat }] },
-        primitive,
-        depthStencil: { format: this.depthFormat, depthWriteEnabled, depthCompare },
-      })
-    );
+    return specs.map(([label, vs, fs, primitive, depthWriteEnabled, depthCompare]) => ({
+      ...(label && { label }),
+      layout,
+      vertex: { module, entryPoint: vs },
+      fragment: { module, entryPoint: fs, targets: [{ format: this.colorFormat }] },
+      primitive,
+      depthStencil: { format: this.depthFormat, depthWriteEnabled, depthCompare },
+    }));
   }
 
   rebuildBindGroup() {
@@ -142,15 +169,34 @@ export class GpuSdfRenderer {
   render(targetView, width, height, camera) {
     const { numBodies, joints } = this.engine.scenario;
     this._ensureDepth(width, height);
-    const { viewProj, invViewProj } = computeCameraMatrices(camera, width / Math.max(1, height));
+    // Round the high part once, then send only small eye and target
+    // coordinates through the view matrix. The GPU subtracts that same
+    // high part from each pose and sweep before adding its residual.
+    const origin = this.engine.splitOrigins ? camera.target.map(Math.fround) : [0, 0, 0];
+    const eye = sub3(camera.eye, origin);
+    const local = { eye, target: sub3(camera.target, origin), up: camera.up,
+      near: camera.near, far: camera.far, fovY: camera.fovY };
+    const { viewProj, invViewProj } = computeCameraMatrices(local, width / Math.max(1, height));
     const c = this._camData;
     c.set(viewProj, 0);
     c.set(invViewProj, 16);
-    c.set([camera.eye[0], camera.eye[1], camera.eye[2], this.engine.simTime], 32);
+    c.set([...eye, this.engine.simTime], 32);
     c.set([width, height, camera.near, camera.far], 36);
     // Grazing rays across shallow relief need more iterations than
     // direct hits. Keep a shorter budget for the massive ensembles.
     c.set([...SUN_DIR, numBodies > 8192 ? 28.0 : numBodies > 1024 ? 56.0 : 128.0], 40);
+    // Track directly from the rendered pose buffer. While dragging,
+    // keep the view fixed in the frame in which the pick was made.
+    const follow = camera.follow;
+    if (follow && !camera.hold) c.set([...sub3(follow.origin, origin), follow.index + 1], 44);
+    else c.set([...(camera.hold ?? [0, 0, 0]), 0], 44);
+    c[48] = Number(this.showSpin);
+    // Plane through the orbit target, perpendicular to the view.
+    // Distances stay local, even for an assembly far from the origin.
+    c[49] = camera.cutaway ? len3(sub3(camera.target, camera.eye)) : 0;
+    c[50] = 2 * c[49] * Math.tan(camera.fovY / 2) / height;
+    c[51] = 2 * Math.tan(camera.fovY / 2) / height;
+    c.set(origin, 52);
     this.device.queue.writeBuffer(this.bufCam, 0, c);
 
     const enc = this.device.createCommandEncoder({ label: 'render_frame' });
@@ -173,7 +219,7 @@ export class GpuSdfRenderer {
     draw(this.pipeSky, this.bgSky, 3, 1);
     if (numBodies > 0) draw(this.pipeSdf, this.bgSdf, 36, numBodies);
     if (this.showJoints && joints.length > 0) draw(this.pipeJointLines, this.bgOverlay, 2, joints.length);
-    if (this.showContacts) draw(this.pipeContactLines, this.bgOverlay, 6, Math.min(this.engine.maxContacts, 32768));
+    if (this.showContacts) draw(this.pipeContactLines, this.bgOverlay, 18, Math.min(this.engine.maxContacts, 32768));
     pass.end();
     this.device.queue.submit([enc.finish()]);
   }
@@ -195,7 +241,29 @@ struct CamUniform {
   cam_pos: vec4<f32>,      // xyz = eye, w = sim_time
   viewport: vec4<f32>,     // xy = width,height, z = near, w = far
   sun_dir: vec4<f32>,      // xyz = unit sun dir, w = max_steps
+  follow: vec4<f32>,       // xyz = original position, w = 1 + pose index (0 for a fixed offset)
+  show_spin: f32,
+  cut_depth: f32,
+  cut_pixel: f32,
+  pixel_slope: f32,         // world size of one pixel per unit of view depth
+  origin: vec3f,
 };
+`;
+
+const cameraOffsetWgsl = split => /* wgsl */ `
+fn render_home(home: vec3f) -> vec3f {
+  return ${split ? 'home_difference(home, cam.origin)' : 'home'};
+}
+
+fn render_position(p: BodyPose) -> vec3f {
+  return render_home(p.home.xyz) + p.delta.xyz;
+}
+
+fn camera_offset() -> vec3f {
+  if (cam.follow.w == 0.) { return cam.follow.xyz; }
+  let p = poses[u32(cam.follow.w) - 1u];
+  return (render_home(p.home.xyz) - cam.follow.xyz) + p.delta.xyz;
+}
 `;
 
 // Background sky gradient full-screen triangle
@@ -238,12 +306,17 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 
 // Instanced world-AABB deformed SDF raymarcher
 function sdfWgsl(eng) {
+  const colors = eng.scenario.raw?.demo?.height_colors;
+  const heightColors = Array.isArray(colors) && colors.length === 2 &&
+    colors.every(v => Number.isFinite(v) && Number.isFinite(Math.fround(v))) && Math.fround(colors[1]) > Math.fround(colors[0]);
   return /* wgsl */ `
-${WGSL_COMMON}
+${eng.splitOrigins ? WGSL_SPLIT_ORIGINS : WGSL_COMMON}
 ${eng.shapeWgsl}
 ${eng.mapWgsl}
 ${CAM_UNIFORM}
 ${wgslBindings('U cam: CamUniform, r poses: array<BodyPose>, r body_static, r world_aabbs', eng.bodyLayout)}
+${cameraOffsetWgsl(eng.splitOrigins)}
+${sweepEndpointWgsl(eng.splitOrigins, eng.scenario.numBodies + 'u')}
 
 struct VsOut {
   @builtin(position) clip_pos: vec4<f32>,
@@ -268,9 +341,10 @@ const CUBE_INDICES = array<u32, 36>(
 
 @vertex
 fn vs_sdf(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> VsOut {
-  let lo = world_aabbs[iid * 2u + 0u].xyz;
-  let hi = world_aabbs[iid * 2u + 1u].xyz;
-  let eye = cam.cam_pos.xyz;
+  let lo = sweep_endpoint(iid, 0u, cam.origin);
+  let hi = sweep_endpoint(iid, 1u, cam.origin);
+  let shift = camera_offset();
+  let eye = cam.cam_pos.xyz + shift;
   let inside = all(eye >= lo - vec3<f32>(1e-3)) && all(eye <= hi + vec3<f32>(1e-3));
 
   // Flip triangle winding when eye is inside the AABB so back-faces render instead of front-faces
@@ -285,7 +359,7 @@ fn vs_sdf(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) ->
   let corner = CUBE_VERTS[CUBE_INDICES[k]];
   let wp = mix(lo, hi, corner);
   var out: VsOut;
-  out.clip_pos = cam.view_proj * vec4<f32>(wp, 1.0);
+  out.clip_pos = cam.view_proj * vec4<f32>(wp - shift, 1.0);
   out.world_pt = wp;
   out.body_idx = iid;
   return out;
@@ -296,7 +370,13 @@ struct FsOut {
   @builtin(frag_depth) depth: f32,
 };
 
-fn palette_color(bi: u32, motion_code: u32, X: vec3<f32>, feat: f32) -> vec3<f32> {
+${heightColors ? `// Use the body origin so a tilting block changes colour as one piece.
+fn height_color(height: f32) -> vec3f {
+  let t = smoothstep(${fmtF32(colors[0])}, ${fmtF32(colors[1])}, height);
+  return mix(vec3f(0.012, 0.109, 0.255), vec3f(0.91, 0.275, 0.012), t);
+}
+` : ''}
+fn palette_color(bi: u32, motion_code: u32, X: vec3<f32>, feat: f32, height: f32, section: bool) -> vec3<f32> {
   if (motion_code == 2u) {
     // Static architecture / ground / bowls / rails: slate-stone with subtle spatial grid lines
     let g_scale = select(5.0, 25.0, feat < 0.05);
@@ -308,7 +388,23 @@ fn palette_color(bi: u32, motion_code: u32, X: vec3<f32>, feat: f32) -> vec3<f32
   if (motion_code == 1u) {
     return vec3<f32>(0.85, 0.62, 0.22);
   }
-  // Golden-ratio hue variation across dynamic bodies + subtle rest-space orientation stripe so spin is clearly visible
+  // A material-space band makes the sense of rotation visible even
+  // on a symmetric body. Toggling the overlay only changes a uniform.
+  if (cam.show_spin != 0.) {
+    let p = X / max(1.e-8, length(X));
+    let ink = vec3f(0.004, 0.009, 0.024);
+    let edge = abs(p.x - 0.15);
+    let trim = mix(vec3f(0.96), ink, smoothstep(0.09, 0.135, edge));
+    ${heightColors ? 'let paint = height_color(height);' :
+`let colors = array<vec3f, 6>(vec3f(0.01, 0.34, 0.23), vec3f(0.69, 0.085, 0.025),
+      vec3f(0.01, 0.16, 0.57), vec3f(0.8, 0.36, 0.015), vec3f(0.01, 0.34, 0.23), vec3f(0.01, 0.26, 0.58));
+    let paint = colors[bi % 6u];`}
+    if (section) { return paint; } // Keep the rotation stripe on the outer surface.
+    let base = mix(trim, paint, smoothstep(0.175, 0.225, edge));
+    return mix(base, ink, smoothstep(0.954, 0.97, p.z));
+  }
+${heightColors ? '  return height_color(height);' :
+`  // Golden-ratio hue variation with a subtle rest-space orientation stripe.
   let h = fract(f32(bi) * 0.61803398875 + 0.13);
   let c1 = vec3<f32>(0.90, 0.42, 0.26);
   let c2 = vec3<f32>(0.24, 0.68, 0.86);
@@ -318,18 +414,20 @@ fn palette_color(bi: u32, motion_code: u32, X: vec3<f32>, feat: f32) -> vec3<f32
   base = mix(base, c3, clamp(h * 3.0 - 1.0, 0.0, 1.0));
   base = mix(base, c4, clamp(h * 3.0 - 2.0, 0.0, 1.0));
 
+  if (section) { return base; }
   let stripe_f = 1.5 / max(feat, 1e-4);
   let band = sign(sin(X.x * stripe_f) * sin(X.y * stripe_f + 0.4) + 0.15 * cos(X.z * stripe_f));
-  return base * (0.92 + 0.08 * band);
+  return base * (0.92 + 0.08 * band);`}
 }
 
 @fragment
 fn fs_sdf(in: VsOut) -> FsOut {
   let bi = in.body_idx;
-  let lo = world_aabbs[bi * 2u + 0u].xyz;
-  let hi = world_aabbs[bi * 2u + 1u].xyz;
+  let lo = sweep_endpoint(bi, 0u, cam.origin);
+  let hi = sweep_endpoint(bi, 1u, cam.origin);
 
-  let ro = cam.cam_pos.xyz;
+  let shift = camera_offset();
+  let ro = cam.cam_pos.xyz + shift;
   let rd = normalize(in.world_pt - ro);
   let inv_rd = 1.0 / select(rd, sign(rd) * 1e-8 + vec3<f32>(1e-8), abs(rd) < vec3<f32>(1e-8));
 
@@ -337,7 +435,11 @@ fn fs_sdf(in: VsOut) -> FsOut {
   let t1v = (hi - ro) * inv_rd;
   let tmin_v = min(t0v, t1v);
   let tmax_v = max(t0v, t1v);
-  let t_enter = max(max(tmin_v.x, max(tmin_v.y, tmin_v.z)), 0.0002);
+  // Perspective clip w measures forward depth. Advance each ray
+  // to the section before tracing either rigid or deforming fields.
+  let forward = (cam.view_proj * vec4f(rd, 0.)).w;
+  let cut = cam.cut_depth / max(forward, 1e-8);
+  let t_enter = max(max(tmin_v.x, max(tmin_v.y, tmin_v.z)), max(0.0002, cut));
   let t_exit = min(tmax_v.x, min(tmax_v.y, tmax_v.z));
 
   if (t_exit < t_enter) {
@@ -352,7 +454,7 @@ fn fs_sdf(in: VsOut) -> FsOut {
   let m_modes = (meta_y >> 8u) & 0xffu;
   let motion_code = (meta_y >> 16u) & 0xffu;
 
-  let c_body = body_world_pos(pose);
+  let c_body = render_position(pose);
   let q_body = pose.quat;
   let s_body = pose.s;
   let sim_t = cam.cam_pos.w;
@@ -405,7 +507,7 @@ fn fs_sdf(in: VsOut) -> FsOut {
   }
 
   let p_hit = ro + t * rd;
-  let clip = cam.view_proj * vec4<f32>(p_hit, 1.0);
+  let clip = cam.view_proj * vec4<f32>(p_hit - shift, 1.0);
   let frag_z = clamp(clip.z / clip.w, 0.0, 1.0);
 
   // Analytical forward-AD normal in world space: R * F^{-T} * grad_X f_0
@@ -431,10 +533,21 @@ fn fs_sdf(in: VsOut) -> FsOut {
   let spec = pow(max(dot(n_world, H), 0.0), 36.0);
   let rim = pow(1.0 - max(dot(n_world, V), 0.0), 3.0);
 
-  let albedo = palette_color(bi, motion_code, X_hit, feat);
+  let albedo = palette_color(bi, motion_code, X_hit, feat, c_body.z + cam.origin.z, t == cut);
   let ambient = albedo * mix(vec3<f32>(0.14, 0.15, 0.18), vec3<f32>(0.30, 0.34, 0.40), hemi);
   let direct = albedo * (0.78 * ndotl + 0.24 * fill);
   var color = ambient + direct + vec3<f32>(0.28) * spec * ndotl + vec3<f32>(0.09, 0.11, 0.14) * rim;
+
+  if (t == cut) {
+    // The first sample lies inside the solid. Shade the exposed
+    // section with a narrow outline and opposing hatch angles.
+    let fixed = motion_code == 2u;
+    let stroke = abs(fract((in.clip_pos.x + select(1., -1., fixed) * in.clip_pos.y) / 10.) - 0.5);
+    let hatch = mix(0.76, 1., smoothstep(0.015, 0.12, stroke));
+    let face = select(albedo, vec3f(0.32, 0.39, 0.48), fixed);
+    let interior = smoothstep(0., 1.6 * cam.cut_pixel, -dg.x);
+    color = mix(vec3f(0.008, 0.012, 0.021), face * hatch, interior);
+  }
 
   // ACES-like filmic tone curve + sRGB gamma
   color = (color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14);
@@ -451,7 +564,7 @@ fn fs_sdf(in: VsOut) -> FsOut {
 // Contact witness + normal + joint 3D line overlays (read the engine's GPU buffers directly)
 function overlayWgsl(eng) {
   return /* wgsl */ `
-${WGSL_COMMON}
+${eng.splitOrigins ? WGSL_SPLIT_ORIGINS : WGSL_COMMON}
 ${eng.multiLaneRigid ? WGSL_RIGID_ROW : ''}
 ${eng.mapWgsl}
 ${CAM_UNIFORM}
@@ -460,10 +573,13 @@ ${wgslBindings(
   ' r joint_vis: array<vec4<f32>>',
   eng.bodyLayout
 )}
+${cameraOffsetWgsl(eng.splitOrigins)}
 
 struct LineVsOut {
   @builtin(position) clip: vec4<f32>,
   @location(0) color: vec4<f32>,
+  @location(1) from_cut: f32,
+  @location(2) @interpolate(linear) across: f32,
 };
 
 @vertex
@@ -488,32 +604,39 @@ fn vs_contacts(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u3
   let b = select(m.y, m.y & 0x007fffffu, is_packed);
   let flags = select(m.w, (m.x >> 24u) & 0xdfu, is_packed);
 ${eng.multiLaneRigid ? `  let geom = contacts_hot[base + 1u];
-  let p_world = poses[a].home.xyz + rigid_point(m.y, geom.x, contacts_hot[base + 2u].z);
+  let p_world = render_home(poses[a].home.xyz) + rigid_point(m.y, geom.x, contacts_hot[base + 2u].z);
   let n_ba = rigid_normal(geom.z);
-  let t1 = rigid_tangent(n_ba, m.y);` : `  let p_world = poses[a].home.xyz + bitcast<vec3<f32>>(contacts_hot[base + 1u].xyz);
+  let t1 = rigid_tangent(n_ba, m.y);` : `  let p_world = render_home(poses[a].home.xyz) + bitcast<vec3<f32>>(contacts_hot[base + 1u].xyz);
   let n_ba = bitcast<vec3<f32>>(contacts_hot[base + 2u].xyz);
   let t1 = bitcast<vec3f>(contacts_hot[base + 3u].xyz);`}
   let t2 = cross(n_ba, t1);
 
   let s_pair = min(body_props(a).bbox_h_feat.w, body_props(b).bbox_h_feat.w);
-  let arm = clamp(0.45 * s_pair, 0.0004, 0.045);
-
-  var wp = p_world;
-  var col = vec3<f32>(0.05, 0.96, 1.0);
-  if ((flags & 1u) != 0u) {
-    col = vec3<f32>(1.0, 0.25, 0.88); // Swept thin-shell guard contact
-  }
-
-  if (vid == 0u) { wp = p_world; }
-  else if (vid == 1u) { wp = p_world + arm * n_ba; }
-  else if (vid == 2u) { wp = p_world - 0.32 * arm * t1; col = vec3<f32>(1.0, 0.85, 0.18); }
-  else if (vid == 3u) { wp = p_world + 0.32 * arm * t1; col = vec3<f32>(1.0, 0.85, 0.18); }
-  else if (vid == 4u) { wp = p_world - 0.32 * arm * t2; col = vec3<f32>(1.0, 0.85, 0.18); }
-  else { wp = p_world + 0.32 * arm * t2; col = vec3<f32>(1.0, 0.85, 0.18); }
-
-  var cp = cam.view_proj * vec4<f32>(wp, 1.0);
+  // Draw outlined strips so a thin mark survives video compression
+  // on light surfaces. The cross stays at the contact point. Only
+  // the display length of the three axes has a pixel minimum.
+  // Reduce the minimum size in dense piles to avoid hiding bodies.
+  // Sparse views use the full four-pixel stroke.
+  let scale = clamp(8. * inverseSqrt(f32(max(n_con, 1u))), 0.25, 1.);
+  let center = cam.view_proj * vec4f(p_world - camera_offset(), 1.);
+  let arm = max(clamp(0.45 * s_pair, 0.0004, 0.045), 13. * scale * center.w * cam.pixel_slope);
+  let axis = vid / 6u;
+  let tangent = select(t1, t2, axis == 2u);
+  let delta = cam.view_proj * vec4f(arm * select(0.32 * tangent, n_ba, axis == 0u), 0.);
+  let start = select(center - delta, center, axis == 0u);
+  let end = center + delta;
+  let screen = (end.xy * start.w - start.xy * end.w) * cam.viewport.xy;
+  let perp = vec2f(-screen.y, screen.x) / max(length(screen), 1e-20);
+  let v = vid % 6u;
+  var cp = select(start, end, v == 1u || v >= 4u);
+  let side = select(-1., 1., v == 2u || v == 3u || v == 5u);
+  out.across = side * mix(0.55, 1., scale);
+  cp += vec4f((1. + 3. * scale) * side * cp.w * perp / cam.viewport.xy, 0., 0.);
+  let normal_color = select(vec3f(0.05, 0.96, 1.), vec3f(1., 0.25, 0.88), (flags & 1u) != 0u);
+  let col = select(vec3f(1., 0.85, 0.18), normal_color, axis == 0u);
   cp.z = max(0.0, cp.z - 0.0015 * cp.w); // Slight depth bias so surface contacts stay crisp
   out.clip = cp;
+  out.from_cut = cp.w - cam.cut_depth;
   out.color = vec4<f32>(col, 1.0);
   return out;
 }
@@ -525,38 +648,41 @@ fn vs_joints(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
   let pa_loc = joint_vis[b + 1u].xyz;
   let pb_loc = joint_vis[b + 2u].xyz;
 
-  var xa = pa_loc;
+  var xa = render_home(pa_loc);
   if (j_info.x >= 0) {
     let ai = u32(j_info.x);
     let mg = body_props(ai).info.y & 0xffu;
-    xa = body_world_pos(poses[ai]) + q_rot(poses[ai].quat, map_phi(mg, pa_loc, poses[ai].s));
+    xa = render_position(poses[ai]) + q_rot(poses[ai].quat, map_phi(mg, pa_loc, poses[ai].s));
   }
-  var xb = pb_loc;
+  var xb = render_home(pb_loc);
   if (j_info.y >= 0) {
     let bi = u32(j_info.y);
     let mg = body_props(bi).info.y & 0xffu;
-    xb = body_world_pos(poses[bi]) + q_rot(poses[bi].quat, map_phi(mg, pb_loc, poses[bi].s));
+    xb = render_position(poses[bi]) + q_rot(poses[bi].quat, map_phi(mg, pb_loc, poses[bi].s));
   }
 
   let wp = select(xa, xb, vid == 1u);
   let col = select(vec3<f32>(0.35, 1.0, 0.55), vec3<f32>(1.0, 0.72, 0.25), j_info.z != 0);
-  var cp = cam.view_proj * vec4<f32>(wp, 1.0);
+  var cp = cam.view_proj * vec4<f32>(wp - camera_offset(), 1.0);
   cp.z = max(0.0, cp.z - 0.0015 * cp.w);
   var out: LineVsOut;
   out.clip = cp;
+  out.from_cut = cp.w - cam.cut_depth;
   out.color = vec4<f32>(col, 1.0);
   return out;
 }
 
 @fragment
 fn fs_lines(in: LineVsOut) -> @location(0) vec4<f32> {
+  if (in.from_cut < 0.) { discard; }
+  if (abs(in.across) > 0.53) { return vec4f(0.035, 0.08, 0.12, 1.); }
   return in.color;
 }
 `;
 }
 
 /** Smart geometry-driven default camera + inspection presets for any scenario (zero scenario-ID checks). */
-export function computeScenarioCameras(scenario) {
+export function computeScenarioCameras(scenario, followName = '') {
   const makeCam = (name, tgt, d, azDeg, elDeg, fovDeg = 42) => {
     const az = (azDeg * Math.PI) / 180;
     const el = (elDeg * Math.PI) / 180;
@@ -692,6 +818,30 @@ export function computeScenarioCameras(scenario) {
     }
   }
 
+  // A horizontal row hanging from a single small support can swing
+  // under gravity even when contact alone holds the assembly together.
+  // Reserve the arc in the overview without changing any body or joint.
+  if (!swing && !scenario.joints?.length && scenario.gravity?.[2] < 0 &&
+      activeBodies.length >= 3 && framed.length === activeBodies.length + 1) {
+    const mount = framed.find(b => b.motion === 'static' && !b.program && !b.drivenMask);
+    if (mount && mount.boundingRadius <= 2 * maxActR) {
+      const pivot = mount.pos0;
+      const axis = normalize3(sub3(mid3(actLo, actHi), pivot));
+      let reach = 0, nearest = Infinity;
+      const horizontal = activeBodies.every(b => {
+        const v = sub3(b.pos0, pivot), along = dot3(axis, v);
+        nearest = Math.min(nearest, along);
+        reach = Math.max(reach, along + b.boundingRadius);
+        return along > 0 && Math.abs(v[2]) <= maxActR && len3(cross3(axis, v)) <= maxActR;
+      });
+      if (horizontal && reach > 4 * maxActR && nearest <= mount.boundingRadius + maxActR) {
+        const opposite = pivot.map((x, k) => x - reach * axis[k]);
+        grow(actLo, actHi, opposite, opposite);
+        actLo[2] = Math.min(actLo[2], pivot[2] - 1.12 * reach);
+        swing = { az: Math.atan2(axis[1], axis[0]) * 180 / Math.PI - 90 };
+      }
+    }
+  }
   const actDiag = Math.max(len3(sub3(actHi, actLo)), 1e-3);
   const staticPad = Math.max(0.55 * actDiag, 2.5 * maxActR, 0.04);
   const nearPad = Math.max(1.5 * actDiag, 6.0 * maxActR, 0.08);
@@ -702,9 +852,11 @@ export function computeScenarioCameras(scenario) {
   const hi = actHi.slice();
 
   const fixed = (b) => b.motion === 'static' && !b.program && b.drivenMask === 0;
+  let course = false;
   let walls = 0;
   let wallCount = 0;
   let basin = false;
+  const guides = [[], []];
   for (const b of activeBodies.length > 0 ? framed.filter(fixed) : []) {
     const r = b.boundingRadius;
     const bLo = XYZ.map((k) => (b.bboxLo ? b.pos0[k] + b.bboxLo[k] : b.pos0[k] - r));
@@ -713,6 +865,13 @@ export function computeScenarioCameras(scenario) {
     if (!XYZ.every((k) => bHi[k] >= actLo[k] - nearPad && bLo[k] <= actHi[k] + nearPad)) continue;
 
     const h = XYZ.map((k) => 0.5 * (bHi[k] - bLo[k]));
+    // Narrow vertical guides can enclose just part of the action.
+    // Group their panels by normal to find an unobstructed view.
+    for (const k of [0, 1]) {
+      if (h[2] > 2 * h[1 - k] && h[k] < 0.25 * h[1 - k]) {
+        guides[k].push(mid3(bLo, bHi));
+      }
+    }
     // Detect tall, thin boundaries on each side of the active volume.
     // A low oblique view into an enclosed bin shows only its outer walls.
     if (bHi[2] > 0.5 * (actLo[2] + actHi[2]) && bLo[2] <= actLo[2]) {
@@ -728,6 +887,7 @@ export function computeScenarioCameras(scenario) {
         h[2] > 0.3 * Math.max(h[0], h[1]) && [0, 1].every(k =>
           bLo[k] < actLo[k] && bHi[k] > actHi[k] && h[k] > 0.8 * (actHi[k] - actLo[k]))) basin = true;
     const isFlatSlab = b.shape?.type === 'box' && h[2] < 0.14 * Math.max(h[0], h[1]);
+    course ||= isFlatSlab && bHi[2] <= actLo[2] + 1e-4 * maxActR;
     // Include non-flat static courses/terrains/bowls/bolts in full; clamp wide flat ground slabs tightly to the
     // active margin
     const compact = !isFlatSlab && r <= Math.max(5.5 * actDiag, 18.0 * maxActR);
@@ -738,12 +898,45 @@ export function computeScenarioCameras(scenario) {
     }
   }
 
+  // On a single slab, an initial lineup can be much narrower than
+  // the run. Include the shared free translation and leave room for
+  // friction to transfer spin into forward speed.
+  let heading;
+  const v = activeBodies[0]?.vel0;
+  if (course && framed.length === activeBodies.length + 1 && !scenario.joints?.length &&
+      v && v[2] === 0 && duration * len3(v) > actDiag &&
+      activeBodies.every(b => b.motion === 'dynamic' && len3(sub3(b.vel0, v)) < 1e-6)) {
+    const path = v.map(x => 1.25 * duration * x);
+    grow(lo, hi, XYZ.map(k => actLo[k] + path[k]), XYZ.map(k => actHi[k] + path[k]));
+    heading = Math.atan2(v[1], v[0]) * 180 / Math.PI;
+  }
   const target = mid3(lo, hi);
   const diag = Math.max(len3(sub3(hi, lo)), 1e-3);
   const dist = diag * 0.96;
 
   const presets = [];
-  if (walls === 15 || wallCount >= 3) {
+  let opening;
+  for (const k of [0, 1]) {
+    const back = guides[k], sides = guides[1 - k];
+    if (back.length !== 1 || sides.length !== 2) continue;
+    // Both side panels project in front of the back, on opposite sides.
+    const [a, b] = sides.map(p => sub3(p, back[0]));
+    if (a[k] * b[k] > 0 && a[1 - k] * b[1 - k] < 0) opening = 90 * k + (a[k] < 0 ? 180 : 0);
+  }
+  const overview = scenario.raw?.demo?.overview_degrees;
+  if (Array.isArray(overview) && overview.length === 2 && overview.every(Number.isFinite)) {
+    presets.push(makeCam('Overview', target, 1.04 * dist, overview[0], overview[1]));
+  } else if (heading !== undefined) {
+    presets.push(makeCam('Overview', target, 1.05 * dist, heading - 90, 48));
+    const first = activeBodies[0];
+    const view = makeCam('Follow Motion', first.pos0, 7 * first.boundingRadius, heading - 105, 22);
+    view.follow = { index: first.gpuIndex, origin: first.pos0.slice() };
+    presets.push(view);
+  } else if (opening !== undefined) {
+    const d = Math.max(1.75 * (hi[2] - lo[2]), 1.15 * actDiag);
+    presets.push(makeCam('Overview', mid3(actLo, actHi), d, opening - 35, 9));
+    presets.push(makeCam('Open Face', mid3(actLo, actHi), d, opening, 12));
+  } else if (walls === 15 || wallCount >= 3) {
     const az = actHi[1] - actLo[1] > actHi[0] - actLo[0] ? 0 : -90;
     const rim = [target[0], target[1], 0.5 * (target[2] + hi[2])];
     presets.push(makeCam('Overview', rim, 1.12 * dist, az + 6, 77));
@@ -775,6 +968,95 @@ export function computeScenarioCameras(scenario) {
   }
   presets.push(makeCam('Front-Side Profile', target, dist * 0.95, -90, 16));
   presets.push(makeCam('Top-Down', target, dist * 1.08, -90, 82));
+  // Horizontal span in units of the overview's vertical field.
+  // A tall fixture needs less additional distance in portrait than
+  // a wide assembly. Close-up presets keep their intended crop.
+  const wideView = presets[0];
+  // In a free assembly the near corner of a broad array, or a rotating
+  // hanger, may project past the picture even when the centre fits.
+  // Solve the perspective inequalities for camera distance at 3:2.
+  if (!overview && !incident && !swing && activeBodies.length === framed.length && !scenario.joints?.length) {
+    const back = normalize3(sub3(wideView.eye, wideView.target));
+    const right = normalize3(cross3(wideView.up, back));
+    const up = cross3(back, right);
+    const slope = 0.94 * Math.tan(wideView.fovY / 2);
+    let distance = wideView.distance;
+    for (const b of activeBodies) {
+      const v = sub3(b.pos0, wideView.target);
+      const pad = b.boundingRadius + (Array.isArray(b.program?.amp) ? Math.hypot(...b.program.amp) : 0);
+      const depth = dot3(back, v);
+      distance = Math.max(distance,
+        depth + (Math.abs(dot3(up, v)) + pad * Math.hypot(1, slope)) / slope,
+        depth + (Math.abs(dot3(right, v)) + pad * Math.hypot(1, 1.5 * slope)) / (1.5 * slope));
+    }
+    if (distance > wideView.distance) {
+      wideView.eye = back.map((x, i) => wideView.target[i] + distance * x);
+      wideView.distance = distance;
+    }
+  }
+  const span = Math.abs(Math.sin(wideView.azimuth)) * (hi[0] - lo[0]) +
+               Math.abs(Math.cos(wideView.azimuth)) * (hi[1] - lo[1]);
+  wideView.fitAspect = Math.min(1.5, 1.2 * span / (2 * wideView.distance * Math.tan(wideView.fovY / 2)));
+  // A long course can dwarf an articulated vehicle. Look for a common
+  // chassis with two or more sliding hubs carrying hinged wheels.
+  if (scenario.joints?.length && diag > 4 * actDiag && !skip.length) {
+    const hubs = new Set();
+    for (const j of scenario.joints) {
+      if (j.type === 'hinge' && j.aGpuIdx >= 0 && j.bGpuIdx >= 0) {
+        hubs.add(j.aGpuIdx);
+        hubs.add(j.bGpuIdx);
+      }
+    }
+    const suspension = new Map();
+    for (const { type, aGpuIdx: a, bGpuIdx: b } of scenario.joints) {
+      if (type !== 'slider' || Math.min(a, b) < 0) continue;
+      for (const [base, hub] of [[a, b], [b, a]]) {
+        if (!hubs.has(hub)) continue;
+        if (!suspension.has(base)) suspension.set(base, new Set());
+        suspension.get(base).add(hub);
+      }
+    }
+    const chassis = activeBodies.find(b => (suspension.get(b.gpuIndex)?.size ?? 0) >= 2);
+    if (chassis) {
+      const side = hi[0] - lo[0] > hi[1] - lo[1] ? -66 : 24;
+      const view = makeCam('Follow Suspension', mid3(actLo, actHi), 1.12 * actDiag, side, 16);
+      view.fitAspect = 1.35;
+      view.follow = { index: chassis.gpuIndex, origin: chassis.pos0.slice() };
+      presets.unshift(view);
+    }
+  }
+  // Section the scene along its longer horizontal axis. Orbiting
+  // changes the normal, panning moves the plane with the target.
+  const across = Math.max(hi[0] - lo[0], hi[1] - lo[1]);
+  const extent = Math.max(hi[2] - lo[2], across / 1.4, 1e-4);
+  const cut = makeCam('Cutaway', target, 1.48 * extent, hi[1] - lo[1] > 1.01 * (hi[0] - lo[0]) ? 0 : -90, 0);
+  cut.cutaway = true;
+  cut.fitAspect = across / extent;
+  presets.push(cut);
+
+  // On a moving platform the whole scene may fit but each dynamic
+  // object can be under two pixels in radius at preview resolution.
+  // Start with one of the moving bodies and keep the full overview
+  // available. Its pose offset is read in the vertex shader.
+  if (smallestBody && !overview && activeBodies.some(b => b.motion === 'kinematic')) {
+    const pixel = 2 * wideView.distance * Math.tan(wideView.fovY / 2) / 540;
+    const unresolved = activeBodies.every(b => b.motion !== 'dynamic' || b.boundingRadius < 2 * pixel);
+    if (unresolved) {
+      const view = makeCam('Follow Detail', smallestBody.pos0, 12 * minActR, -62, 16);
+      view.follow = { index: smallestBody.gpuIndex, origin: smallestBody.pos0.slice() };
+      view.showSpin = true;
+      presets.unshift(view);
+    }
+  }
+  // A demo link can single out one body in a crowd. Keep its initial
+  // position as the target. The shader adds the displacement from the
+  // pose buffer, just as it does for the suspension camera.
+  const subject = followName && scenario.byName?.get(followName);
+  if (subject?.motion === 'dynamic') {
+    const view = makeCam('Follow ' + subject.name, subject.pos0, 4.5 * subject.boundingRadius, -55, 40);
+    view.follow = { index: subject.gpuIndex, origin: subject.pos0.slice() };
+    presets.unshift(view);
+  }
   return presets;
 }
 

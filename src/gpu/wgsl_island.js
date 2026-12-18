@@ -43,10 +43,11 @@ export const RIGID_ISLAND_WORDS_PER_BODY = ISLAND_WORDS_PER_BODY + 3;
 
 // A frictionless wall leaves two free translations. The projection
 // and gravity reductions then run simultaneously, so they need
-// separate sums, a budget per member and the common wall normal.
+// separate sums, the incoming energy and budget per member and
+// the common wall normal.
 export function islandWordsPerBody(rigidRecovery, freeSliding) {
   if (!rigidRecovery) return ISLAND_WORDS_PER_BODY;
-  return RIGID_ISLAND_WORDS_PER_BODY + (freeSliding ? 6 : 0);
+  return RIGID_ISLAND_WORDS_PER_BODY + (freeSliding ? 9 : 0);
 }
 
 function islandLayoutWgsl(islandStride, freeSliding, rigidRecovery, postBeforeIslands = false) {
@@ -71,6 +72,10 @@ fn i_ke(i: u32, k: u32) -> u32 { return (15u + k) * NS + i; }   // 0 after, 1 pr
 // The extra displacement vector follows both energy counters in the rigid workspace.
 const POST_SUM: u32 = ${ISLAND_WORDS_PER_BODY - 8}u;
 ${rigidRecovery ? `const BUDGET: u32 = POST_SUM + ${freeSliding ? '3u' : '0u'};
+// A fixed support without free sliding leaves the island mass and
+// momentum sums unused. The first two words hold the incoming energy
+// of the island, the third holds the term for each member.
+const INITIAL: u32 = ${freeSliding ? 'BUDGET + 6u' : '3u'};
 ${freeSliding ? `const PLANE: u32 = BUDGET + 2u;
 fn i_budget(i: u32) -> u32 { return i_sum(i, PLANE + 3u); }` :
   '// Without sliding, a fixed support has no free displacement.\nfn i_budget(i: u32) -> u32 { return i_maxd(i); }'}` : ''}
@@ -464,7 +469,7 @@ ${multiLaneRigid ? '' : '  poses_curr[bi].home.w = 0.;\n'}  var solved = p;
   return v;
 }
 
-fn supported_budget(bi: u32, st: BodyStatic, p: BodyPose, q: BodyPose, vbar: vec3f) -> f32 {
+fn supported_budget(bi: u32, st: BodyStatic, p: BodyPose, q: BodyPose, vbar: vec3f) -> vec2f {
   let prev = poses_prev[bi];
   let travel = (p.delta.xyz - prev.delta.xyz) +
                (q_rot(p.quat, st.com_mass.xyz) - q_rot(prev.quat, st.com_mass.xyz));
@@ -473,9 +478,43 @@ fn supported_budget(bi: u32, st: BodyStatic, p: BodyPose, q: BodyPose, vbar: vec
   let g = params.gravity.xyz;
   // Measure work and kinetic energy in the same translating
   // frame. For a sliding island vbar is the free tangent velocity.
-  return rel_ke(st, vels_pred[bi], q, vbar + params.dt * g) +
-         st.com_mass.w * dot(g, travel - params.dt * vbar);
+  let initial = rel_ke(st, vels_pred[bi], q, vbar + params.dt * g);
+  return vec2f(initial, initial + st.com_mass.w * dot(g, travel - params.dt * vbar));
 }
+
+// A velocity cap can exhaust the available energy without undoing
+// potential energy created by the position solve. When the total
+// budget is negative, backtrack the island along the line between
+// the old and trial COM positions. Leave free sliding translations
+// alone. In this frame the work by gravity is linear in the fraction.
+fn limit_rise(bi: u32, p: BodyPose, prev: BodyPose, cm: vec3f, mean: vec3f, fraction: f32) {
+  let end_q = select(-p.quat, p.quat, dot(p.quat, prev.quat) >= 0.);
+  // Do not lock an unstable pivot when the translational budget
+  // vanishes. Retain at most half a milliradian beyond what the
+  // line search allowed. This is at most 0.05% of a radius at the
+  // surface. The COM work is unchanged by the choice of turn.
+  let turn = 2. * length(end_q - prev.quat);
+  // When the gravity kick spans a significant part of a feature,
+  // even a tiny unbudgeted rotation can move a tip off a support.
+  let angle = select(max(fraction, min(1., 5e-4 / max(1e-20, turn))), fraction, params.counts1.w >= 1u);
+  let q = q_norm(mix(prev.quat, end_q, angle));
+  let drive = params.dt * mean;
+  let old = q_rot(prev.quat, cm);
+  let step = (p.delta.xyz - prev.delta.xyz - drive) + (q_rot(p.quat, cm) - old);
+  var d = prev.delta.xyz + drive + fraction * step + (old - q_rot(q, cm));
+${multiLaneRigid ? `  // A gravitational line search can strand a compressed support
+  // at zero kinetic energy. Keep the part of the rejected ascent
+  // which recovers its prior overlap. Do not credit the kinetic
+  // budget or allow any extra rotation.
+  let release = -poses_pred[bi].s.w;
+  if (release > 0. && poses_pred[bi].home.w >= 0. && dot(params.gravity.xyz, params.gravity.xyz) > 1e-12) {
+    let up = -normalize(params.gravity.xyz);
+    d += up * min(release, max(0., (1. - fraction) * dot(up, step)));
+  }` : ''}
+  poses_curr[bi].delta = vec4f(d, p.delta.w);
+  poses_curr[bi].quat = q;
+}
+
 `;
 }
 
@@ -501,7 +540,10 @@ fn energy_small() {
     let rest = vec3f(0);
     let budget = supported_budget(bi, st, p, q, rest);
     let before = rel_ke(st, vels_pred[bi], q, rest);
-    let available = min(before, max(0., budget));
+    let available = min(before, max(0., budget.y));
+    if (budget.y < 0.) {
+      limit_rise(bi, p, poses_prev[bi], st.com_mass.xyz, rest, budget.x / (budget.x - budget.y));
+    }
     let after = rel_ke(st, v, p, rest);
     if (after > available * 1.000005) {
       v = scaled_velocity(st, p, v, rest, sqrt(available / after));
@@ -512,9 +554,108 @@ fn energy_small() {
 `;
 }
 
+// Once the energy sum is complete the non-root endpoint owns both
+// velocities of an isolated pair. All other islands retain the
+// general cap. The modal slots are unused in a passive rigid batch.
+const WGSL_PAIR_MOMENTUM = /* wgsl */ `
+fn inertia_at(st: BodyStatic, q: vec4f) -> mat3x3f {
+  let r = q_to_mat(q_mul(q, st.q_principal));
+  let d = st.eig_mu.xyz;
+  return mat3x3f(r[0]*d.x, r[1]*d.y, r[2]*d.z) * transpose(r);
+}
+
+fn pair_momentum(b: u32) {
+  if (b >= params.counts0.x || !is_dyn(b)) { return; }
+  let a = atomicLoad(&isl[i_root(b)]);
+  if (a == b || atomicLoad(&isl[i_cnt(a)]) != 2u || !island_capped(a) ||
+      (atomicLoad(&isl[i_flags(a)]) & SANCH) != 0u) { return; }
+  let sa = body_props(a);
+  let sb = body_props(b);
+  let ma = sa.com_mass.w;
+  let mb = sb.com_mass.w;
+  let f = ma / (ma + mb);
+  let m = mb * f;
+  let pa = poses_pred[a];
+  let pb = poses_pred[b];
+  let va = vels_pred[a];
+  let vb = vels_pred[b];
+  let x0 = body_rel_pos(pa, pb) + q_rot(pa.quat, sa.com_mass.xyz) - q_rot(pb.quat, sb.com_mass.xyz);
+  let ua = com_vel(va, pa, sa);
+  let ub = com_vel(vb, pb, sb);
+  let v0 = ua - ub;
+  let wa = inertia_at(sa, pa.quat) * va.w.xyz;
+  let wb = inertia_at(sb, pb.quat) * vb.w.xyz;
+  let L = m * cross(x0, v0) + (wa + wb);
+  let K = m * dot(v0, v0) + dot(wa, va.w.xyz) + dot(wb, vb.w.xyz);
+
+  let ca = poses_curr[a];
+  let cb = poses_curr[b];
+  let da = q_rot(ca.quat, sa.com_mass.xyz);
+  let db = q_rot(cb.quat, sb.com_mass.xyz);
+  let x = body_rel_pos(ca, cb) + da - db;
+  let ia = inertia_at(sa, ca.quat);
+  let ib = inertia_at(sb, cb.quat);
+  // The inertia of a common rotation includes orbital motion.
+  // Scale before taking cofactors so small physical units cannot
+  // underflow the determinant.
+  let S = mat3x3f(vec3f(0,x.z,-x.y),vec3f(-x.z,0,x.x),vec3f(x.y,-x.x,0));
+  let I = ia + ib + m * (transpose(S) * S);
+  let scale = max(I[0].x, max(I[1].y, I[2].z));
+  let A = I * (1. / scale);
+  let B = mat3x3f(cross(A[1], A[2]), cross(A[2], A[0]), cross(A[0], A[1]));
+  let det = dot(A[0], B[0]);
+  if (det <= 1e-8) { return; }
+  let inv = B * (1. / (det * scale));
+  var va1 = vels_curr[a];
+  var vb1 = vels_curr[b];
+  let v = com_vel(va1, ca, sa) - com_vel(vb1, cb, sb);
+  let l = m * cross(x, v) + ia * va1.w.xyz + ib * vb1.w.xyz;
+  // Split off the minimum-energy motion with the specified angular
+  // momentum. Scaling the orthogonal remainder preserves both P and L.
+  let old = inv * l;
+  let turn = inv * L;
+  let dv = v - cross(old, x);
+  let aw = va1.w.xyz - old;
+  let bw = vb1.w.xyz - old;
+  let budget = K - dot(L, turn);
+  if (budget <= 0.) { return; }
+  let actual = m * dot(dv, dv) + dot(aw, ia * aw) + dot(bw, ib * bw);
+  // Sustained sliding on a smooth surface does no work. Require
+  // consecutive, nearly tangential and consistent impulses against
+  // the same endpoint. Never extrapolate across an impact or a
+  // sudden change in the normal.
+  let correction = v - v0;
+  let prior = va.sdot.xyz - vb.sdot.xyz;
+  let spread = length(correction - prior);
+  let strength = length(correction);
+  let sustained = va.sdot.w == f32(b + 1u) && vb.sdot.w == f32(a + 1u) &&
+    min(sa.eig_mu.w, sb.eig_mu.w) == 0. && strength > 0. &&
+    spread < 0.2 * strength && strength < 0.2 * length(v0) &&
+    abs(dot(prior, v0)) < 0.1 * strength * length(v0);
+  let gain = sqrt(budget / max(1e-30, actual));
+  // In an inelastic projection the change of velocity cannot do
+  // positive work on the outgoing motion in the admissible cone.
+  let power = m * dot(v0, dv) + dot(wa, aw) + dot(wb, bw);
+  let impact = clamp(power / max(1e-30, actual), 0., 1.);
+  let t = select(min(impact, gain), gain, sustained && gain < 1.02);
+  let un = cross(turn, x) + t * dv;
+  let an = turn + t * aw;
+  let bn = turn + t * bw;
+  let dv1 = un - v0;
+  va1.w = vec4f(an, va1.w.w);
+  vb1.w = vec4f(bn, vb1.w.w);
+  va1.v = vec4f(ua + (mb / (ma + mb)) * dv1 - cross(an, da), va1.v.w);
+  vb1.v = vec4f(ub - f * dv1 - cross(bn, db), vb1.v.w);
+  va1.sdot = vec4f((mb / (ma + mb)) * dv1, f32(b + 1u));
+  vb1.sdot = vec4f(-f * dv1, f32(a + 1u));
+  vels_curr[a] = va1;
+  vels_curr[b] = vb1;
+}
+`;
+
 export function buildIslandEnergyWgsl({
   bodyLayout, islandStride, small = false, multiLaneRigid = false, rigidRecovery = multiLaneRigid,
-  freeSliding = false, singleRigid = null,
+  freeSliding = false, singleRigid = null, freePairs = false,
 }) {
   if (singleRigid != null) return singleBodyEnergy(bodyLayout, singleRigid);
   const code = /* wgsl */ `
@@ -566,22 +707,30 @@ fn needs_work_sum(r: u32) -> bool {
   return dot(params.gravity.xyz, params.gravity.xyz) > 0. && (atomicLoad(&isl[i_flags(r)]) & SANCH) != 0u;
 }
 
-fn add_budget(r: u32, scaled: f32) {
+fn add_signed(r: u32, field: u32, scaled: f32) {
   // One member may rise at the expense of another. Negate both
   // words with a borrow and clamp only after summing the island.
   let lo = u32(fract(abs(scaled)) * 0x1p32f);
   let hi = u32(abs(scaled));
   let low = select(lo, 0u - lo, scaled < 0.);
   let high = select(hi, 0u - hi - u32(lo != 0u), scaled < 0.);
-  let old = atomicAdd(&isl[i_sum(r, BUDGET)], low);
-  atomicAdd(&isl[i_sum(r, BUDGET + 1u)], high + u32(old + low < old));
+  let old = atomicAdd(&isl[i_sum(r, field)], low);
+  atomicAdd(&isl[i_sum(r, field + 1u)], high + u32(old + low < old));
+}
+
+fn add_budget(r: u32, scaled: f32) {
+  add_signed(r, BUDGET, scaled);
+}
+
+fn read_signed(r: u32, field: u32) -> f32 {
+  let hi = atomicLoad(&isl[i_sum(r, field + 1u)]);
+  let lo = atomicLoad(&isl[i_sum(r, field)]);
+  if (hi < 0x80000000u) { return f32(hi) + f32(lo) * 0x1p-32f; }
+  return -f32(0u - hi - u32(lo != 0u)) - f32(0u - lo) * 0x1p-32f;
 }
 
 fn read_budget(r: u32) -> f32 {
-  let hi = atomicLoad(&isl[i_sum(r, BUDGET + 1u)]);
-  if (hi >= 0x80000000u) { return 0.; }
-  let lo = atomicLoad(&isl[i_sum(r, BUDGET)]);
-  return f32(hi) + f32(lo) * 0x1p-32f;
+  return max(0., read_signed(r, BUDGET));
 }
 
 ${rigidKinematics(multiLaneRigid)}
@@ -591,18 +740,50 @@ ${rigidKinematics(multiLaneRigid)}
 fn energy_max(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
   let bi = flat_id(wg, lid);
   if (bi >= params.counts0.x || !is_dyn(bi)) { return; }
-${rigidRecovery ? `  let p = poses_curr[bi];
+  let r = atomicLoad(&isl[i_root(bi)]);
+${rigidRecovery ? `  var p = poses_curr[bi];
   let q = poses_pred[bi];
   let st = body_props(bi);
-  let v = projected_velocity(bi, st, p, q);
+  var work = 0.;
+${multiLaneRigid ? `  if (params.counts1.w > 0u && q.home.w >= 0. && island_capped(r) && needs_work_sum(r)) {
+    // A velocity-free projection can lift the whole stack enough to
+    // exhaust its kinetic energy, even as an unsupported body tips.
+    // Remove the upward part of that correction, preserving existing
+    // overlap repair and the COM's dynamic displacement.
+    let start = poses_prev[bi];
+    let cm = st.com_mass.xyz;
+    let g = length(params.gravity.xyz);
+    let up = -params.gravity.xyz / g;
+    let end = p.delta.xyz + q_rot(p.quat, cm);
+    let dynamic = select(end, q.s.xyz + q_rot(p.s, cm), any(p.s != vec4f(0)));
+    let lift = dot(up, (end - start.delta.xyz) - q_rot(start.quat, cm));
+    let post = dot(up, end - dynamic);
+    // A pivoting patch can only spend its allowance on the post
+    // displacement. The dynamic ascent still costs kinetic energy.
+    let allowed = select(lift, min(post, lift), params.counts1.w == 1u);
+    let repair = max(0., min(allowed, -q.s.w));
+    // At a fixed support the dynamic solve itself can add clearance.
+    // Preserve the possible ballistic rise from incoming momentum.
+    let vup = max(0., dot(com_vel(vels_pred[bi], q, st), up) + g * params.dt);
+    let climb = vup * vup / (2. * g);
+    let cap = 0.5 * g * params.dt * params.dt;
+    let extra = select(0., min(cap, lift - climb), q.s.w > 0.);
+    let trim = max(0., min(lift, max(post, extra)) - repair);
+    p.delta = vec4f(p.delta.xyz - trim * up, p.delta.w);
+    poses_curr[bi].delta = p.delta;
+    // A required overlap repair does not consume kinetic energy.
+    // A downward position correction does not release any either.
+    work = g * st.com_mass.w * (repair + min(0., max(lift, post)));
+  }
+` : ''}  let v = projected_velocity(bi, st, p, q);
   vels_curr[bi] = v;` : ''}
-  let r = atomicLoad(&isl[i_root(bi)]);
+${freePairs ? '  vels_curr[bi].sdot = vec4f(0);' : ''}
   if (!island_capped(r)) { return; }
   let vbar = mean_vel(r);
 ${rigidRecovery ? `  // The post sweep can translate a free island even when its
   // dynamic correction was zero. Reuse the mass sum and enlarge
   // the displacement scale to include the post poses.
-  var budget = 0.;
+  var budget = vec2f(0);
   if (free_translation(r)) {
     atomicMax(&isl[i_maxd(r)], bitcast<u32>(st.com_mass.w * max3(com_disp(bi))));
     if (bi == r) {
@@ -611,8 +792,12 @@ ${rigidRecovery ? `  // The post sweep can translate a free island even when its
   }
   if (needs_work_sum(r)) {
     budget = supported_budget(bi, st, p, q, vbar);
-    atomicStore(&isl[i_budget(bi)], bitcast<u32>(budget));
+    budget.y += work;
+    atomicStore(&isl[i_budget(bi)], bitcast<u32>(budget.y));
+    atomicStore(&isl[i_sum(bi, INITIAL + 2u)], bitcast<u32>(budget.x));
     if (bi == r) {
+      atomicStore(&isl[i_sum(r, INITIAL)], 0u);
+      atomicStore(&isl[i_sum(r, INITIAL + 1u)], 0u);
       atomicStore(&isl[i_sum(r, BUDGET)], 0u);
       atomicStore(&isl[i_sum(r, BUDGET + 1u)], 0u);
     }
@@ -625,7 +810,7 @@ ${rigidRecovery ? `  // The post sweep can translate a free island even when its
   atomicStore(&isl[i_sum(bi, 2u)], 0u);
   atomicStore(&isl[i_sum(bi, 0u)], bitcast<u32>(after));
   atomicStore(&isl[i_sum(bi, 1u)], bitcast<u32>(before));
-  atomicMax(&isl[i_maxk(r)], bitcast<u32>(${rigidRecovery ? 'max(abs(budget), max(after, before))' : 'max(after, before)'}));
+  atomicMax(&isl[i_maxk(r)], bitcast<u32>(${rigidRecovery ? 'max(max(budget.x, abs(budget.y)), max(after, before))' : 'max(after, before)'}));
 }
 
 @compute @workgroup_size(64)
@@ -654,7 +839,10 @@ ${freeSliding ? `    if ((atomicLoad(&isl[i_flags(r)]) & SANCH) != 0u) {
   let after = bitcast<f32>(atomicLoad(&isl[i_sum(bi, 0u)]));
   let before = bitcast<f32>(atomicLoad(&isl[i_sum(bi, 1u)]));
   add_energy(r, vec2f(after, before) * sk);${rigidRecovery ? `
-  if (needs_work_sum(r)) { add_budget(r, bitcast<f32>(atomicLoad(&isl[i_budget(bi)])) * sk); }` : ''}
+  if (needs_work_sum(r)) {
+    add_budget(r, bitcast<f32>(atomicLoad(&isl[i_budget(bi)])) * sk);
+    add_signed(r, INITIAL, bitcast<f32>(atomicLoad(&isl[i_sum(bi, INITIAL + 2u)])) * sk);
+  }` : ''}
 }
 
 @compute @workgroup_size(64)
@@ -675,7 +863,40 @@ ${rigidRecovery ? `  if (free_translation(r)) {
   // Keep both energies in the same fixed-point units. Their ratio is
   // independent of scale, including when the physical totals overflow.
   var ke = read_energy(r);${rigidRecovery ? `
-  if (needs_work_sum(r)) { ke.y = min(ke.y, read_budget(r)); }` : ''}
+  if (needs_work_sum(r)) {
+    let budget = read_signed(r, BUDGET);
+    if (params.counts1.w >= 1u && ke.x > budget * 1.000005 + 0x1p-31f * f32(cnt) && ke.x > 0.) {
+      let initial = max(0., read_signed(r, INITIAL));
+      // If the velocity is rescaled while all the trial displacement
+      // survives, even an exhausted island can keep sliding sideways.
+      // The same fraction of both must satisfy a*a*K <= K0 + a*W.
+      // Pick the positive root without cancellation on an ascent.
+      let work = budget - initial;
+      let disc = sqrt(work * work + 4. * ke.x * initial);
+      let limit = sqrt(max(0., ke.y) / ke.x);
+      let bound = select(2. * initial / max(1e-30, disc - work),
+                         (work + disc) * 0.5 / ke.x, work >= 0.);
+      let fraction = min(1., min(bound, limit));
+      let st = body_props(bi);
+      let mean = mean_vel(r);
+      let p = poses_curr[bi];
+      let v = vels_curr[bi];
+      limit_rise(bi, p, poses_prev[bi], st.com_mass.xyz, mean, fraction);
+      // Preserve the scaled spin in principal coordinates. Rebuild
+      // origin velocity from the COM at the accepted orientation.
+      let q = poses_curr[bi].quat;
+      let w = fraction * q_rot(q, q_rot_inv(p.quat, v.w.xyz));
+      let vc = mean + fraction * (com_vel(v, p, st) - mean);
+      vels_curr[bi].v = vec4f(vc - cross(w, q_rot(q, st.com_mass.xyz)), v.v.w);
+      vels_curr[bi].w = vec4f(w, v.w.w);
+      return;
+    }
+    if (budget < 0.) {
+      let initial = read_signed(r, INITIAL);
+      limit_rise(bi, poses_curr[bi], poses_prev[bi], body_props(bi).com_mass.xyz, mean_vel(r), initial / (initial - budget));
+    }
+    ke.y = min(ke.y, max(0., budget));
+  }` : ''}
   // Errors compound over persistent contacts and bilateral constraints.
   // Allow five ppm for f32 arithmetic and two low bits per body.
   if (!(ke.x > ke.y * 1.000005 + 0x1p-31f * f32(cnt))) { return; }
@@ -683,8 +904,14 @@ ${rigidRecovery ? `  if (free_translation(r)) {
   vels_curr[bi] = scaled_velocity(body_props(bi), poses_curr[bi], vels_curr[bi], mean_vel(r), s);
 }
 `;
-  if (!small) return code;
-  return /* wgsl */ `${wgslCallableKernels(code, ['energy_max', 'energy_sum', 'energy_apply'])}
+  if (!small) return code + (freePairs ? WGSL_PAIR_MOMENTUM + `
+@compute @workgroup_size(64)
+fn energy_pairs(wg: Wg, @builtin(local_invocation_id) lid: vec3u) {
+  pair_momentum(flat_id(wg, lid));
+}
+` : '');
+  return /* wgsl */ `${freePairs ? WGSL_PAIR_MOMENTUM : ''}
+${wgslCallableKernels(code, ['energy_max', 'energy_sum', 'energy_apply'])}
 // The three energy-cap kernels as one workgroup.
 @compute @workgroup_size(256)
 fn energy_small(@builtin(local_invocation_id) lid: vec3<u32>) {
@@ -694,7 +921,9 @@ fn energy_small(@builtin(local_invocation_id) lid: vec3<u32>) {
   storageBarrier();
   for (var bi = tid; bi < nb; bi = bi + 256u) { energy_sum_at(bi); }
   storageBarrier();
-  for (var bi = tid; bi < nb; bi = bi + 256u) { energy_apply_at(bi); }
+  for (var bi = tid; bi < nb; bi = bi + 256u) { energy_apply_at(bi); }${freePairs ? `
+  storageBarrier();
+  for (var bi = tid; bi < nb; bi += 256u) { pair_momentum(bi); }` : ''}
 }
 `;
 }

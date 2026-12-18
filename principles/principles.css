@@ -96,7 +96,7 @@ dl.read dd.warn { color: var(--orange); }
 
 table.left { border-collapse: collapse; margin: 8px 0; font-size: 14px; }
 table.left td { border-top: 1px solid var(--line); padding: 6px 14px 6px 0; vertical-align: top; }
-table.left td:first-child { white-space: nowrap; color: var(--text); font-weight: 600; }
-table.left td:last-child { color: var(--dim); }
+table.left td:first-child { width: 38%; color: var(--text); font-weight: 600; }
+table.left td:last-child { color: var(--dim); padding-right: 0; }
 
 footer { margin-top: 30px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12.5px; max-width: 90ch; }

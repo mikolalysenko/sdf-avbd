@@ -1,0 +1,213 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "opposed_threads",
+  "title": "Opposite V-threads and a self-locking nut",
+  "demo": { "show_spin": true },
+  "source": "Adapted from 04_vthread_nut_and_bolt",
+  "notes": "From left to right, a 16 mm right-hand thread, a 20 mm left-hand thread and the same 16 mm thread with friction increased from 0.012 to 0.1. All three nuts start at the same height. Only the first two should spin down onto the bolt heads. There are no joints or motors.",
+  "dt": 0.0020833333333333333,
+  "duration": 3.5,
+  "output_hz": 120,
+  "gravity": [0, 0, -9.81],
+  "shapes": {
+    "bolt_right": {
+      "type": "expr",
+      "bounds": [0.095, 0.095, 0.125],
+      "lipschitz": 1.08,
+      "vars": {
+        "rb": 0.051,
+        "P": 0.016,
+        "s12": 0.7071067811865476
+      },
+      "expr": "let rho = hypot(x, y); let az = atan2(y, x); let u = z / P - az / (2.0 * pi); let tri = abs((u - floor(u)) - 0.5); let wax = clamp((rho - 0.025) / 0.015, 0.0, 1.0); let th = ((rho - rb) - wax * tri * P) * s12; let tip_chamfer = (z - 0.118 + (rho - rb)) * s12; let shaft = max(max(th, tip_chamfer), abs(z - 0.020) - 0.100); let hex_xy = max(abs(x), 0.5 * abs(x) + 0.86602540378 * abs(y)) - 0.082; let head = max(hex_xy, abs(z + 0.095) - 0.025); return min(shaft, head)"
+    },
+    "nut_right": {
+      "type": "expr",
+      "bounds": [0.088, 0.088, 0.03],
+      "lipschitz": 1.08,
+      "vars": {
+        "rn": 0.0522,
+        "P": 0.016,
+        "s12": 0.7071067811865476,
+        "hn": 0.028
+      },
+      "expr": "let rho = hypot(x, y); let az = atan2(y, x); let u = z / P - az / (2.0 * pi); let tri = abs((u - floor(u)) - 0.5); let wax = clamp((rho - 0.025) / 0.015, 0.0, 1.0); let r_eff = rn + max(0.0, 0.004 - (z + hn)); let bore = ((r_eff - rho) + wax * tri * P) * s12; let hex_xy = max(abs(x), 0.5 * abs(x) + 0.86602540378 * abs(y)) - 0.074; return max(max(abs(z) - hn, hex_xy), bore)"
+    },
+    "bolt_left": {
+      "type": "expr",
+      "bounds": [0.095, 0.095, 0.125],
+      "lipschitz": 1.08,
+      "vars": {
+        "rb": 0.051,
+        "P": 0.02,
+        "s12": 0.7071067811865476
+      },
+      "expr": "let rho = hypot(x, y); let az = atan2(y, x); let u = z / P + az / (2.0 * pi); let tri = abs((u - floor(u)) - 0.5); let wax = clamp((rho - 0.025) / 0.015, 0.0, 1.0); let th = ((rho - rb) - wax * tri * P) * s12; let tip_chamfer = (z - 0.118 + (rho - rb)) * s12; let shaft = max(max(th, tip_chamfer), abs(z - 0.020) - 0.100); let hex_xy = max(abs(x), 0.5 * abs(x) + 0.86602540378 * abs(y)) - 0.082; let head = max(hex_xy, abs(z + 0.095) - 0.025); return min(shaft, head)"
+    },
+    "nut_left": {
+      "type": "expr",
+      "bounds": [0.088, 0.088, 0.03],
+      "lipschitz": 1.08,
+      "vars": {
+        "rn": 0.0522,
+        "P": 0.02,
+        "s12": 0.7071067811865476,
+        "hn": 0.028
+      },
+      "expr": "let rho = hypot(x, y); let az = atan2(y, x); let u = z / P + az / (2.0 * pi); let tri = abs((u - floor(u)) - 0.5); let wax = clamp((rho - 0.025) / 0.015, 0.0, 1.0); let r_eff = rn + max(0.0, 0.004 - (z + hn)); let bore = ((r_eff - rho) + wax * tri * P) * s12; let hex_xy = max(abs(x), 0.5 * abs(x) + 0.86602540378 * abs(y)) - 0.074; return max(max(abs(z) - hn, hex_xy), bore)"
+    }
+  },
+  "bodies": [
+    {
+      "name": "bolt_right",
+      "motion": "static",
+      "shape": "bolt_right",
+      "pos": [-0.24, 0, 0.12],
+      "mu": 0.012
+    },
+    {
+      "name": "nut_right",
+      "motion": "dynamic",
+      "shape": "nut_right",
+      "pos": [-0.24, 0, 0.2],
+      "density": 2700,
+      "mu": 0.012
+    },
+    {
+      "name": "bolt_left",
+      "motion": "static",
+      "shape": "bolt_left",
+      "pos": [0, 0, 0.12],
+      "mu": 0.012
+    },
+    {
+      "name": "nut_left",
+      "motion": "dynamic",
+      "shape": "nut_left",
+      "pos": [0, 0, 0.2],
+      "density": 2700,
+      "mu": 0.012
+    },
+    {
+      "name": "bolt_held",
+      "motion": "static",
+      "shape": "bolt_right",
+      "pos": [0.24, 0, 0.12],
+      "mu": 0.1
+    },
+    {
+      "name": "nut_held",
+      "motion": "dynamic",
+      "shape": "nut_right",
+      "pos": [0.24, 0, 0.2],
+      "density": 2700,
+      "mu": 0.1
+    }
+  ],
+  "checks": [
+    {
+      "label": "16 mm right-hand nut tracks its thread",
+      "type": "screw_lead",
+      "body": "nut_right",
+      "pitch": 0.016,
+      "z_enter": 0.185,
+      "z_exit": 0.095,
+      "max": 0.0015
+    },
+    {
+      "label": "16 mm right-hand nut stays aligned",
+      "type": "value",
+      "body": "nut_right",
+      "observable": "tilt",
+      "window": [0, 3.5],
+      "reduce": "max",
+      "max": 0.052
+    },
+    {
+      "label": "16 mm right-hand nut stays on the seat",
+      "type": "value",
+      "body": "nut_right",
+      "observable": "pos.z",
+      "window": [3.4, 3.5],
+      "reduce": "mean",
+      "target": 0.078,
+      "tol": 0.0005
+    },
+    {
+      "label": "16 mm right-hand nut stops turning",
+      "type": "value",
+      "body": "nut_right",
+      "observable": "omega.z",
+      "window": [3.4, 3.5],
+      "reduce": "maxabs",
+      "max": 0.02
+    },
+    {
+      "label": "20 mm left-hand nut tracks its thread",
+      "type": "screw_lead",
+      "body": "nut_left",
+      "pitch": -0.02,
+      "z_enter": 0.185,
+      "z_exit": 0.095,
+      "max": 0.0015
+    },
+    {
+      "label": "20 mm left-hand nut stays aligned",
+      "type": "value",
+      "body": "nut_left",
+      "observable": "tilt",
+      "window": [0, 3.5],
+      "reduce": "max",
+      "max": 0.052
+    },
+    {
+      "label": "20 mm left-hand nut stays on the seat",
+      "type": "value",
+      "body": "nut_left",
+      "observable": "pos.z",
+      "window": [3.4, 3.5],
+      "reduce": "mean",
+      "target": 0.078,
+      "tol": 0.0005
+    },
+    {
+      "label": "20 mm left-hand nut stops turning",
+      "type": "value",
+      "body": "nut_left",
+      "observable": "omega.z",
+      "window": [3.4, 3.5],
+      "reduce": "maxabs",
+      "max": 0.02
+    },
+    {
+      "label": "High friction holds the third nut after taking up the clearance",
+      "type": "value",
+      "body": "nut_held",
+      "observable": "pos.z",
+      "window": [0, 3.5],
+      "reduce": "min",
+      "min": 0.198
+    },
+    {
+      "label": "No sustained rotation under static friction",
+      "type": "value",
+      "body": "nut_held",
+      "observable": "angle_z",
+      "window": [0, 3.5],
+      "reduce": "maxabs",
+      "max": 0.03
+    },
+    {
+      "label": "All three nuts come to rest",
+      "type": "rms_speed",
+      "at": 3.5,
+      "max": 0.005
+    },
+    {
+      "label": "Thread and seat penetration",
+      "type": "penetration",
+      "frames": "every:8",
+      "max": 0.0005
+    }
+  ]
+}

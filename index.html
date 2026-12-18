@@ -31,9 +31,10 @@
 <header class="site"><div class="wrap">
   <a class="brand" href="index.html">Signed Distance Physics</a>
   <nav>
-    <a href="demo/index.html">Live demo</a>
+    <a href="demo/index.html?scene=04_vthread_nut_and_bolt&amp;play=1">Live demo</a>
     <a href="method/index.html">How contact works</a>
     <a href="results/index.html">Results</a>
+    <a href="benchmarks/index.html">Replays</a>
     <a href="scenes/index.html">Scenes</a>
     <a href="principles/index.html">2D principles</a>
     <a href="https://github.com/mikolalysenko/sdf-avbd">Source</a>
@@ -43,18 +44,15 @@
 <main class="wrap">
 <section class="hero">
   <div>
-    <p class="kicker">WebGPU · signed distance fields · block descent</p>
+    <p class="kicker">WebGPU · <a id="release" href="https://github.com/mikolalysenko/sdf-avbd/releases/latest">Latest release</a></p>
     <h1>Physics where every body is a function</h1>
-    <p class="lead">A rigid, elastic or self-moving body is a signed distance function, and contact between any two
-      of them is found from the two functions alone. The broad phase, the contact search, the solve and the
-      integration all run in WebGPU compute shaders: the same ones in your browser and on the command line.</p>
+    <p class="lead">Signed distance functions describe rigid and elastic bodies. The same WebGPU shaders find contacts and solve motion in the browser and on the command line.</p>
     <div class="btn-row">
-      <a class="btn primary" href="demo/index.html?play=1">Open the live demo</a>
-      <a class="btn" href="method/index.html">How contact works</a>
-      <a class="btn" href="results/index.html">Results</a>
+      <a class="btn primary" href="demo/index.html?scene=04_vthread_nut_and_bolt&amp;play=1">Open the live demo</a>
+      <a class="btn" href="benchmarks/index.html">V-thread replay</a>
     </div>
-    <p class="small dim" style="margin-top:14px">The demo needs a browser with WebGPU. Without one, the
-      <a href="scenes/index.html">recordings</a> show every scene.</p>
+    <p class="small dim" style="margin-top:14px">The demo runs on WebGPU. Browsers without it can play the
+      <a href="scenes/index.html">recordings</a> and explore each measured run.</p>
   </div>
   <figure id="hero-media"></figure>
 </section>
@@ -63,15 +61,32 @@
   <div class="grid c4" id="tiles"></div>
 </section>
 
+<section class="hero" id="thread-update" aria-labelledby="thread-title">
+  <figure id="thread-media"></figure>
+  <div>
+    <p class="kicker">Scenario 04 · V-thread</p>
+    <h2 id="thread-title">Watch the nut seat and stop</h2>
+    <p id="thread-result">Track the stripe as the nut turns on the bolt. The cutaway shows where the threads meet.</p>
+    <div class="btn-row">
+      <a class="btn primary" href="demo/index.html?scene=04_vthread_nut_and_bolt&amp;play=1&amp;cutaway=1&amp;spin=1">Run cutaway</a>
+      <a class="btn" href="benchmarks/index.html">Compare both builds</a>
+    </div>
+    <p class="small dim"><a href="demo/index.html?scene=04_vthread_nut_and_bolt&amp;play=1&amp;cutaway=1&amp;contacts=1">Show contacts</a>,
+      try <a href="demo/index.html?scene=opposed_threads&amp;play=1&amp;spin=1">opposite handedness</a> or
+      <a href="demo/index.html?scene=reversing_thread&amp;play=1">reverse the torque</a>.
+      <a href="https://github.com/mikolalysenko/sdf-avbd/releases/download/v1.1.0/sdf-avbd-1.1.0-thread-runs.zip">Download all three thread trajectories (ZIP)</a></p>
+  </div>
+</section>
+
 <section class="start">
   <h2>Start here</h2>
   <div class="grid c3">
-    <a class="card" href="demo/index.html"><h3>Live demo</h3><p>All 65 scenes running in your browser. Grab a body and throw it, shoot marbles into a pile, load your own scene file.</p></a>
+    <a class="card" href="demo/index.html"><h3>Live demo</h3><p>Run any scene in your browser. Grab a body and throw it, shoot marbles into a pile, load your own scene file.</p></a>
     <a class="card" href="method/index.html"><h3>How contact works</h3><p>One pair of shapes followed through every stage of the method, then the engine's own counts for a hundred thousand bodies.</p></a>
-    <a class="card" href="results/index.html"><h3>Results</h3><p>Every scene simulated and checked, more than once: what passes, what fails, and how long a step takes.</p></a>
+    <a class="card" href="results/index.html"><h3>Results</h3><p>Inspect the checks from each run and compare measured step times with the speed limits.</p></a>
     <a class="card" href="scenes/index.html"><h3>Scenes</h3><p>A recording of every scene, from two crossed lenses to a 102,401-body impact, each one click from the live demo.</p></a>
     <a class="card" href="principles/index.html"><h3>The ideas in 2D</h3><p>Three small pages that cut the method down to two dimensions and 920 lines of plain JavaScript you can read in one sitting.</p></a>
-    <a class="card" href="https://github.com/mikolalysenko/sdf-avbd"><h3>Source</h3><p>The engine, the specification it is written against, the benchmark scenes with their independent checker, and the tests.</p></a>
+    <a class="card" href="benchmarks/index.html#impact"><h3>Replays</h3><p>Scrub through the 100k-brick impact, inspect the thread motion or compare GPU time by stage.</p></a>
   </div>
 </section>
 
@@ -99,8 +114,7 @@
     </div>
     <div class="card pad">
       <h3>Everything on the GPU</h3>
-      <p>Nothing is read back to the CPU while stepping. Poses come back only at output frames, so a step of the
-        largest benchmark scene, 102,401 bodies, is a few milliseconds of GPU time. The browser demo and the command-line simulator load the
+      <p>The GPU finds pairs, builds and solves constraints, then integrates motion. The CPU receives compact counters asynchronously and reads poses at output frames. The browser demo and the command-line simulator load the
         very same modules.</p>
     </div>
   </div>
@@ -113,13 +127,17 @@
 
 <section>
   <h2>Run it yourself</h2>
-<pre><code>git clone https://github.com/mikolalysenko/sdf-avbd && cd sdf-avbd
+  <p><a href="https://github.com/mikolalysenko/sdf-avbd/releases/download/v1.1.0/sdf-avbd-1.1.0-site.zip">Download the app and recordings ↓</a> · <a href="https://github.com/mikolalysenko/sdf-avbd/blob/main/BENCHMARKS.md">Reproduce the results</a></p>
+  <p>Unzip the app and run <code>node serve.mjs</code> in its folder. Open <a href="http://127.0.0.1:8080/">127.0.0.1:8080</a> to watch the 87 recordings or run the solver with WebGPU.</p>
+  <p>To build from source and check the nut and bolt, use the following commands.</p>
+<pre><code>git clone https://github.com/mikolalysenko/sdf-avbd &amp;&amp; cd sdf-avbd
 npm ci
-npm start                                  # the pages and the live demo on http://127.0.0.1:8080
-./sdf-sim scenarios/05_mechanical_clock.json out/clock
-uv run --with numpy python3 verify.py check scenarios/05_mechanical_clock.json out/clock
-npm test</code></pre>
-  <p class="small dim">Made and measured with Node 26. The simulator runs headless through Dawn (the <code>webgpu</code> package); the checker needs Python with numpy.</p>
+mkdir -p out
+./sdf-sim scenarios/04_vthread_nut_and_bolt.json out/nut
+uv run --with numpy python3 verify.py check scenarios/04_vthread_nut_and_bolt.json out/nut
+npm test
+npm start   # http://127.0.0.1:8080</code></pre>
+  <p class="small dim">Made and measured with Node 26. The simulator uses Dawn through the <code>webgpu</code> package. The checker uses Python with NumPy.</p>
 </section>
 </main>
 
@@ -130,7 +148,7 @@ npm test</code></pre>
 </div></footer>
 
 <script type="module">
-import { h, tryJSON, fmtInt, fmtMs, verdict, stepMs, clip } from './site.js';
+import { h, tryJSON, fmtInt, fmtMs, verdict, stepMs, clip, player, releaseLink, measurementDates, threadCaption } from './site.js';
 
 const $ = (id) => document.getElementById(id);
 const [results, media, build] = await Promise.all([tryJSON('data/results.json'), tryJSON('media/media.json'), tryJSON('data/build.json')]);
@@ -142,11 +160,30 @@ const HERO = ['14_gyroid_stack_100k', '13_gyroid_blocks_16k', '07_squishy_toy_st
 const hero = HERO.find(has);
 if (hero) {
   const info = results?.scenes.find((sc) => sc.id === hero);
-  $('hero-media').append(clip(hero, { autoplay: true }),
-    h('figcaption', null, info ? `${info.title}. ${fmtInt(info.dynamic)} moving bodies, ${fmtMs(stepMs(info))} per step. ` : '', h('a', { href: `scenes/index.html#${hero}` }, 'About this scene')));
+  $('hero-media').append(player(hero, media, { autoplay: !matchMedia('(prefers-reduced-motion: reduce)').matches }),
+    h('figcaption', null, info ? `${info.title}. ${fmtInt(info.dynamic)} moving bodies, ${fmtMs(stepMs(info))} per step. Playback at ${has(hero).speed}× speed. ` : '', h('a', { href: `scenes/index.html#${hero}` }, 'About this scene')));
 }
 
+const threadId = '04_vthread_nut_and_bolt';
+const thread = results?.scenes.find(sc => sc.id === threadId);
+if (has(threadId)) {
+  $('thread-media').append(player(threadId, media),
+    h('figcaption', null, 'The white stripe in the overview shows the nut turning. ',
+      h('a', { href: 'results/index.html#' + threadId }, 'See all checks')));
+} else {
+  $('thread-media').append(h('img', {class: 'shot', src: 'benchmarks/opposed_threads_t2p60.png', alt: 'Three threaded nuts on bolts'}),
+    h('figcaption', null, 'The three-bolt example at 2.60 s.'));
+}
+if (thread && verdict(thread) === 'pass') {
+  const measured = threadCaption(thread, results, await tryJSON('benchmarks/latest.json'));
+  if (measured) {
+    $('thread-result').textContent = `The nut passed all ${thread.runs[0].total} checks ${results.runs > 1 ? `in each of ${results.runs} runs` : 'in this run'}. ${measured} Track the stripe to see the rotation.`;
+  }
+}
 const FEATURED = [
+  ['opposed_threads', 'Left- and right-handed threads turn in opposite directions while a third nut holds'],
+  ['reversing_thread', 'Applied torque lifts a nut off its seat and sends it back down'],
+  ['free_tops', 'Watch a spinning block flip around its intermediate axis'],
   ['05_mechanical_clock', 'A watch escapement: gears, a balance and its hairspring, driven through contact'],
   ['07_squishy_toy_stack', 'A stack of squishy creatures whose eyes bulge when they are squashed'],
   ['loco_tidepool', 'An octopus, two crabs and an anemone that move by changing shape'],
@@ -168,22 +205,25 @@ if (results) {
   const tile = (label, value, unit, note) => h('div', { class: 'card tile' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value, unit ? h('small', null, ` ${unit}`) : null), h('div', { class: 'note' }, note));
   $('tiles').replaceChildren(...[
     big ? tile('Largest benchmark scene', fmtInt(big.dynamic), 'bodies', `${fmtMs(stepMs(big))} of GPU time per step`) : null,
-    tile('Benchmark scenes passing', String(pass(off)), `of ${off.length}`, `every check, in ${runs}`),
-    tile('Example scenes passing', String(pass(ex)), `of ${ex.length}`, `every check, in ${runs}`),
-    tile('Scenes to try', String(results.scenes.length), '', 'in the live demo and as recordings'),
+    tile('Benchmark scenes passing', String(pass(off)), `of ${off.length}`, `in ${runs}`),
+    tile('Example scenes passing', String(pass(ex)), `of ${ex.length}`, `in ${runs}`),
+    tile('Scenes to try', String(results.scenes.length), '', results.scenes.every(s => has(s.id)) ? 'in the live demo and as recordings' : 'in the live demo'),
   ].filter(Boolean));
   const failingOff = off.filter((sc) => verdict(sc) !== 'pass');
   const names = (list) => list.map((sc) => short(sc.id)).join(', ');
   $('status').replaceChildren(...[
-    h('p', null, h('b', null, `${pass(off)} of ${off.length} benchmark scenes and ${pass(ex)} of ${ex.length} example scenes pass every one of their checks in ${runs}`),
-      ` (measured ${(results.finished || results.started || '').slice(0, 10)} on ${results.environment.gpu}).`),
+    h('p', null, h('b', null, `${pass(off)} of ${off.length} benchmark scenes and ${pass(ex)} of ${ex.length} example scenes passed in ${runs}`),
+      ` on ${results.environment.gpu} (${measurementDates(results)}).`),
     failingOff.length ? h('p', null, `In the benchmark suite, not passing: ${names(failingOff)}. `, `The suite’s rule is that a failing check is a bug in the engine, so ${failingOff.length === 1 ? 'this is an open bug' : 'these are open bugs'}.`) : null,
-    h('p', null, 'The examples are further scenes with checks of their own, several of them deliberately hard (momentum and energy kept, exact rest positions, puzzles that must stay assembled). The ', h('a', { href: 'results/index.html' }, 'results page'), ' lists every scene and every check, with the verifier’s output for the ones that fail.'),
+    h('p', null, 'The verifier skips velocity consistency when output frames are more than 30 ms apart. View ',
+      h('a', { href: 'results/index.html' }, 'each run and its checks'), ' or ',
+      h('a', { href: 'benchmarks/index.html' }, 'inspect the first run frame by frame'), '.'),
   ].filter(Boolean));
 } else {
   $('status').replaceChildren(h('p', null, 'Results are not part of this copy of the site.'));
 }
-if (build) $('rev').textContent = `revision ${build.commit}`;
+if (build?.version) $('release').replaceWith(releaseLink(build));
+if (build) $('rev').textContent = `Revision ${build.commit}`;
 </script>
 </body>
 </html>

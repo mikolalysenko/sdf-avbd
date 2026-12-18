@@ -92,7 +92,9 @@ fn narrow_bnb_search(wg: Wg, @builtin(local_invocation_index) lane: u32${grid ? 
     // Stagger the three split planes. Resize both sides around each
     // plane, keeping the entire parent covered and each radius exact.
     let key = (params.counts1.y + pair.x * 17u + pair.y * 47u) * 0x9e3779b9u;
-    let offset = select(unpack4x8snorm(key).xyz * 0.38, vec3f(0), support);
+    // A deeper refinement resolves both sides of the patch. Keep the
+    // root cells balanced so a change of IDs cannot bias the lever arms.
+    let offset = select(unpack4x8snorm(key).xyz * 0.38, vec3f(0), support || config.x > 2u);
     let side = octant_sign(octant);
     half *= 1.0 - side * offset;
     var center = low.xyz + 0.5 * extent.xyz * (1.0 + offset) + side * half;

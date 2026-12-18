@@ -1,3 +1,5 @@
+import { WGSL_ROLLING } from './wgsl_rolling.js';
+
 // A contact with a fixed plane can lose one rotational degree of
 // freedom at a time. Solve for a pressure patch or two loaded points
 // on a pivot line. The bounds supply trial points only. Both fields
@@ -10,6 +12,75 @@ fn on_surface(field: u32, q: vec4f, x: vec3f, n: vec3f, tol: f32) -> bool {
   let f = eval_shape_grad(field, q_rot_inv(q, x), vec4f(0), params.time);
   let slope = length(f.yzw);
   return slope > 1e-6 && abs(f.x) <= tol * slope && length(f.yzw - slope * q_rot_inv(q, n)) <= 0.00025 * slope;
+}
+
+// Move the approximate contact along the load axis to the actual
+// surface. A warm witness can be off the surface by more than tol.
+fn point_depth(wall: u32, com: vec3f, up: vec3f, offset: f32) -> f32 {
+  let q = poses_prev[wall].quat;
+  let field = body_props(wall).info.x;
+  let f = eval_shape_grad(field, q_rot_inv(q, com - up * offset), vec4f(0), params.time);
+  let slope = dot(f.yzw, q_rot_inv(q, up));
+  if (slope < 1e-6) { return -1.; }
+  return offset + f.x / slope;
+}
+
+// A single pressure centre under the COM has no normal moment. For
+// slip on a principal tangent, a unit change in linear speed changes
+// the contact speed by 1 + m r²/I. Integrate only until rolling starts.
+// Twist or rotation of the slip direction needs the coupled solve.
+fn point_motion(i: u32, wall: u32, up: vec3f, com: vec3f, depth: f32,
+                tangent: vec3f, fall: f32, tol: f32, mu: f32) -> PlaneMotion {
+  let st = body_props(i);
+  if (depth <= tol || depth > 2. * st.bbox_c_r.w) { return PlaneMotion(); }
+  let arm = -depth * up;
+  let w = vels_pred[i].w.xyz;
+  let free = poses_pred[i].quat;
+  let dt = params.dt;
+  let slip = tangent + cross(w, arm);
+  let speed = length(slip);
+  let epsilon = 0.0002 * max(fall, length(tangent));
+  if (mu > 0. && abs(dot(w, up)) * depth > epsilon) { return PlaneMotion(); }
+  var motion = PlaneMotion(true, dt * tangent, free, tangent, w);
+  if (mu > 0. && speed > epsilon) {
+    let direction = slip / speed;
+    let axis = cross(up, direction);
+    if (length(cross(axis, w)) * depth > epsilon) { return PlaneMotion(); }
+    // Over a very short step a flat face can pass the endpoint
+    // tolerances. A point response also requires the same centre of
+    // curvature on either side of the loaded normal.
+    let old = poses_prev[i].quat;
+    let center = q_rot(old, st.com_mass.xyz);
+    for (var j = 0u; j < 2u; j++) {
+      let ray = normalize(up + select(-0.02, 0.02, j == 1u) * direction);
+      if (!on_surface(st.info.x, old, center - depth * ray, -ray, tol)) { return PlaneMotion(); }
+    }
+    let basis = q_mul(free, st.q_principal);
+    let local = q_rot_inv(basis, axis);
+    let moment = local * st.eig_mu.xyz;
+    let inertia = dot(moment, local);
+    if (inertia <= 0. || length(cross(moment, local)) > 1e-4 * inertia) { return PlaneMotion(); }
+    let response = st.com_mass.w * depth / inertia;
+    let drag = min(mu * fall, speed / (1. + depth * response));
+    let dv = -drag * direction;
+    let dw = response * drag * axis;
+    // Drag acts at the Coulomb limit for the sliding part of
+    // the step. Carry the final speed over the rest of it.
+    let time = dt * (1. - 0.5 * drag / max(mu * fall, 1e-20));
+    let q = q_norm(q_mul(q_from_rotvec(time * dw), free));
+    motion = PlaneMotion(true, dt * tangent + time * dv, q, tangent + dv, w + dw);
+  }
+  // Check both fields along the loaded path. An edge, change of
+  // curvature or different material feature can invalidate the step.
+  let field = body_props(wall).info.x;
+  let p = poses_prev[wall];
+  for (var j = 0u; j < 3u; j++) {
+    let t = 0.5 * f32(j);
+    let q = q_norm(mix(poses_prev[i].quat, motion.q, t));
+    if (!on_surface(st.info.x, q, q_rot(q, st.com_mass.xyz) + arm, -up, tol) ||
+        !on_surface(field, p.quat, com + arm + t * motion.shift, up, tol)) { return PlaneMotion(); }
+  }
+  return motion;
 }
 
 struct PlaneContact {
@@ -43,6 +114,7 @@ struct Landing {
   approach: f32,
   spin: f32,
   sine: f32,
+  spread: vec3f,
 }
 
 // Bound the time to reach the next level orientation. Both the drop
@@ -59,14 +131,32 @@ fn plane_landing(c: PlaneContact) -> Landing {
   let sine = length(axis);
   let cosine = dot(direction, -up);
   let height = dot(down, st.bbox_c_r.xyz - st.com_mass.xyz) + dot(abs(down), st.bbox_h_feat.xyz);
-  let drop = c.height - height;
+  var drop = c.height - height;
   let tol = 2e-5 * c.size;
   let spin = dot(vels_pred[c.id].w.xyz, axis) / max(sine, 1e-7);
   let reach = params.dt * (approach + st.bbox_c_r.w * max(0., spin));
   if (cosine < cos(PLANE_TURN_LIMIT) || sine * st.bbox_c_r.w > reach + tol ||
-      drop > params.dt * approach + tol || drop < -tol) { return Landing(); }
+      drop > params.dt * approach + tol) { return Landing(); }
+  var spread = vec3f(0);
+  if (drop < -tol) {
+    // A conservative bound can extend beyond a face. Test the axis
+    // through the COM, then a broader stencil for a recessed centre.
+    // A root is a proposal only. Every row must clear the level plane.
+    let trial = st.com_mass.xyz + c.height * down;
+    for (var probe = 0u; ; probe++) {
+      let d = eval_shape_grad(st.info.x, trial + spread, vec4f(0), params.time);
+      let slope = dot(d.yzw, down);
+      if (slope > max(1e-6, 0.98 * length(d.yzw))) {
+        drop = d.x / slope;
+        if (drop <= params.dt * approach + tol && drop >= -0.001 * c.size &&
+            clear_landing(c, down, c.height - drop)) { break; }
+      }
+      if (probe != 0u) { return Landing(); }
+      spread = 0.5 * (vec3f(1) - abs(down)) * st.bbox_h_feat.xyz;
+    }
+  }
   let q = select(q_norm(q_mul(q_norm(vec4f(1. + cosine, axis)), old)), old, sine < 1e-7);
-  return Landing(true, q, down, drop, approach, spin, sine);
+  return Landing(true, q, down, drop, approach, spin, sine, spread);
 }
 
 // Balance both the incoming momentum and the braking moment at a
@@ -98,10 +188,18 @@ fn land_on_patch(c: PlaneContact, hit: Landing) -> PlaneMotion {
   let q = hit.q;
   let slide = tangent - drag;
   let shift = params.dt * slide + drag * (max(0., drop) / approach) - up * drop;
-  let u = normalize(cross(up, select(vec3f(1,0,0), vec3f(0,1,0), abs(up.x) > 0.75)));
-  let v = cross(up, u);
+  var u = radius * normalize(cross(up, select(vec3f(1,0,0), vec3f(0,1,0), abs(up.x) > 0.75)));
+  var v = cross(up, u);
+  if (any(hit.spread != vec3f(0))) {
+    // Opposite equal loads cancel in pairs. The two diagonals have
+    // equal length, so the same friction budget supplies the twist.
+    if (length(hit.spread) < radius) { return PlaneMotion(); }
+    u = q_rot(q, hit.spread);
+    let side = nearest_axis(hit.spread);
+    v = q_rot(q, hit.spread - 2. * side * dot(hit.spread, side));
+  }
   for (var j = 0u; j < 4u; j++) {
-    let r = arm + select(-radius, radius, (j & 1u) == 0u) * select(u, v, j >= 2u);
+    let r = arm + select(-1., 1., (j & 1u) == 0u) * select(u, v, j >= 2u);
     if (!on_surface(st.info.x, q, r + q_rot(q, st.com_mass.xyz), -up, tol) ||
         !wall_point(c, c.com + shift + r)) { return PlaneMotion(); }
   }
@@ -277,6 +375,62 @@ fn plane_response(i: u32, wall: u32, local: vec3f, up: vec3f, mu: f32, size: f32
 }
 `;
 
+export const WGSL_FIXED_CONTACTS = /* wgsl */ `
+fn roll_on_point(i: u32, wall: u32, start: u32, count: u32, size: f32, mu: f32) -> PlaneMotion {
+  let pred = poses_pred[i];
+  let v = vels_pred[i];
+  let g = params.gravity.xyz * params.dt;
+  let fall = length(g);
+  if (fall < 1e-8 || v.w.w != 0.) { return PlaneMotion(); }
+  let up = -g / fall;
+  let old = poses_prev[i];
+  let cm = body_props(i).com_mass.xyz;
+  let velocity = v.v.xyz + cross(v.w.xyz, q_rot(pred.quat, cm));
+  let incoming = -dot(velocity, up);
+  if (abs(incoming - fall) > 1e-4 * fall) { return PlaneMotion(); }
+  let tangent = velocity + incoming * up;
+  if (length(v.w.xyz) * params.dt < 1e-6 && length(tangent) < 1e-5 * fall) { return PlaneMotion(); }
+  let w = poses_prev[wall];
+  let com = body_rel_pos(old, w) + q_rot(old.quat, cm);
+  let tol = 2e-5 * size;
+  // No other constraints may close after the vertical correction.
+  // Project the most aligned witness onto the gravity axis.
+  var depth = 0.;
+  var best = 0.999;
+  for (var j = 0u; j < count; j++) {
+    let ci = support_row(start + j, 1u);
+    let h = 5u * ci;
+    let other = bitcast<u32>(contacts_hot[h].y) == wall;
+    let n = contacts_hot[h + 2u].xyz;
+    let a = dot(select(-n, n, other), up);
+    if (a < 0.5 || contacts_hot[h + 3u].w + a * incoming * params.dt < -tol) { return PlaneMotion(); }
+    if (a > best) {
+      best = a;
+      let x = contacts_cold[4u * ci + u32(other)].xyz;
+      depth = dot(com - q_rot(w.quat, x), up);
+    }
+  }
+  if (depth <= tol) { return PlaneMotion(); }
+  depth = point_depth(wall, com, up, depth);
+  return point_motion(i, wall, up, com, depth, tangent, incoming, tol, mu);
+}
+
+${WGSL_ROLLING}
+// A protrusion outside the pressure stencil can reach the plane
+// first. Check every material witness against the proposed depth.
+fn clear_landing(c: PlaneContact, face: vec3f, depth: f32) -> bool {
+  let cm = body_props(c.id).com_mass.xyz;
+  let start = sm_off(c.id);
+  for (var k = start; k < start + sm_deg(c.id); k++) {
+    let ci = support_row(k, 1u);
+    let row = bitcast<vec4u>(contacts_hot[5u * ci]);
+    let x = contacts_cold[4u * ci + u32(c.id == row.y)].xyz;
+    if (dot(face, x - cm) > depth + 0.002 * c.size) { return false; }
+  }
+  return true;
+}
+`;
+
 // In a small graph each dynamic body has one invocation during
 // pressure initialization. Only an isolated, fixed support qualifies.
 // A single additional contact returns the whole patch to AVBD.
@@ -292,27 +446,38 @@ fn balance_plane(i: u32) {
   if (poses_prev[wall].delta.w != 0.) { return; }
   let st = body_props(i);
   let size = min(st.bbox_h_feat.w, st.bbox_c_r.w);
-  let old = poses_prev[i];
   let v = vels_pred[i];
   if (!near_plane(length(v.v.xyz) * params.dt, length(v.w.xyz) * params.dt, size, st.bbox_c_r.w)) { return; }
-  let w = poses_prev[wall].quat;
-  let normal = contacts_hot[h + 2u];
-  let local = nearest_axis(q_rot_inv(w, select(normal.xyz, -normal.xyz, i == row.y)));
-  let up = normalize(q_rot(w, local));
-  if (dot(up, params.gravity.xyz) >= 0.) { return; }
-  for (var j = 0u; j < count; j++) {
-    let k = 5u * support_row(start + j, 1u);
-    let m = bitcast<vec4u>(contacts_hot[k]);
-    if (select(m.y, m.x, i == m.y) != wall || (m.w & (1u | 8u | TURNING_PLANE)) != 0u) { return; }
+  if (!single_support(i, wall, start, count)) { return; }
+  var solved = follow_surface(i, wall, start, count);
+  if (!solved.valid) {
+    let w = poses_prev[wall].quat;
+    let normal = contacts_hot[h + 2u];
+    let local = nearest_axis(q_rot_inv(w, select(normal.xyz, -normal.xyz, i == row.y)));
+    let up = normalize(q_rot(w, local));
+    if (dot(up, params.gravity.xyz) >= 0.) { return; }
+    solved = roll_on_point(i, wall, start, count, size, normal.w);
+    if (!solved.valid) { solved = roll_on_sites(i, wall, start, count, size, normal.w, up, local); }
+    if (!solved.valid) { solved = plane_response(i, wall, local, up, normal.w, size); }
   }
-  let solved = plane_response(i, wall, local, up, normal.w, size);
+  // A recessed seat can lie inside a larger guide. Its support
+  // patches need not share a single global plane. At rest test the
+  // actual material sites now, before the coupled iterations. Leave
+  // impacts, applied loads and appreciable corrections to AVBD.
+  if (!solved.valid && count >= 3u && v.w.w == 0.) {
+    let old = poses_prev[i];
+    let free = v.v.xyz - params.dt * params.gravity.xyz;
+    let tol = 1e-5 * size;
+    if ((length(free) + st.bbox_c_r.w * length(v.w.xyz)) * params.dt <= tol) {
+      let rest = patch_motion(i, wall, start, count, old.delta.xyz, old.quat);
+      if (rest.valid && length(rest.shift) + st.bbox_c_r.w * length(q_diff_world(rest.q, old.quat)) <= tol) {
+        solved = rest;
+      }
+    }
+  }
   if (!solved.valid) { return; }
-  let next = q_rot(solved.q, st.com_mass.xyz);
-  let dx = solved.shift + (q_rot(old.quat, st.com_mass.xyz) - next);
   closed_support[i] = true;
-  poses_curr[i] = BodyPose(old.home, vec4f(old.delta.xyz + dx, old.delta.w), solved.q, vec4f(solved.w, 0));
-  poses_pred[i].home.w = -2.;
-  poses_pred[i].s = vec4f(solved.v - cross(solved.w, next), 0);
+  commit_motion(i, solved);
   for (var j = 0u; j < count; j++) {
     let k = 5u * support_row(start + j, 1u);
     let m = bitcast<vec4u>(contacts_hot[k]);

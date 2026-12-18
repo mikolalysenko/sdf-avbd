@@ -1,0 +1,61 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "gyroid_ledges",
+  "title": "Tipping point · 32 pairs of gyroid blocks",
+  "notes": "Each column has a different overhang. Four pairs per column start exactly touching and four start with 1 mm of compression. The first two columns stay balanced. The other two tip off their supports. Gold blocks turn blue as they land.",
+  "demo": {
+    "height_colors": [
+      0.055,
+      0.105
+    ],
+    "overview_degrees": [
+      -74,
+      28
+    ]
+  },
+  "dt": 0.008333333333333333,
+  "duration": 1.5,
+  "output_hz": 60,
+  "gravity": [
+    0,
+    0,
+    -9.81
+  ],
+  "shapes": {
+    "fluted_block": {
+      "type": "expr",
+      "bounds": [
+        0.046,
+        0.046,
+        0.046
+      ],
+      "lipschitz": 1.15,
+      "vars": {
+        "h": 0.036,
+        "rr": 0.004,
+        "k": 85
+      },
+      "expr": "let qx = abs(x) - h; let qy = abs(y) - h; let qz = abs(z) - h; let d_box = hypot(hypot(max(qx, 0.0), max(qy, 0.0)), max(qz, 0.0)) + min(max(qx, max(qy, qz)), 0.0) - rr; let g = (sin(k*x)*cos(k*y) + sin(k*y)*cos(k*z) + sin(k*z)*cos(k*x)) / (1.85 * k); return max(d_box, -g - 0.0035)"
+    }
+  },
+  "bodies": [
+    {"name": "floor", "motion": "static", "shape": {"type": "box", "half": [0.6,0.58,0.04], "round": 0.01}, "pos": [0,0,-0.04], "mu": 0.55},
+    {"generator": "grid_3d", "name_prefix": "flat_level_", "motion": "dynamic", "shape": "fluted_block", "count": [1,4,2], "origin": [-0.415,-0.49,0.04], "spacing": [0.25,0.14,0.08], "stagger": [0,0], "mass": 0.22, "mu": 0.55},
+    {"generator": "grid_3d", "name_prefix": "flat_pressed_", "motion": "dynamic", "shape": "fluted_block", "count": [1,4,2], "origin": [-0.415,0.07,0.04], "spacing": [0.25,0.14,0.079], "stagger": [0,0], "mass": 0.22, "mu": 0.55},
+    {"generator": "grid_3d", "name_prefix": "offset_level_", "motion": "dynamic", "shape": "fluted_block", "count": [1,4,2], "origin": [-0.24,-0.49,0.04], "spacing": [0.25,0.14,0.08], "stagger": [0.015,0], "mass": 0.22, "mu": 0.55},
+    {"generator": "grid_3d", "name_prefix": "offset_pressed_", "motion": "dynamic", "shape": "fluted_block", "count": [1,4,2], "origin": [-0.24,0.07,0.04], "spacing": [0.25,0.14,0.079], "stagger": [0.015,0], "mass": 0.22, "mu": 0.55},
+    {"generator": "grid_3d", "name_prefix": "edge_level_", "motion": "dynamic", "shape": "fluted_block", "count": [1,4,2], "origin": [-0.015,-0.49,0.04], "spacing": [0.25,0.14,0.08], "stagger": [0.048,0], "mass": 0.22, "mu": 0.55},
+    {"generator": "grid_3d", "name_prefix": "edge_pressed_", "motion": "dynamic", "shape": "fluted_block", "count": [1,4,2], "origin": [-0.015,0.07,0.04], "spacing": [0.25,0.14,0.079], "stagger": [0.048,0], "mass": 0.22, "mu": 0.55},
+    {"generator": "grid_3d", "name_prefix": "tip_level_", "motion": "dynamic", "shape": "fluted_block", "count": [1,4,2], "origin": [0.25,-0.49,0.04], "spacing": [0.25,0.14,0.08], "stagger": [0.064,0], "mass": 0.22, "mu": 0.55},
+    {"generator": "grid_3d", "name_prefix": "tip_pressed_", "motion": "dynamic", "shape": "fluted_block", "count": [1,4,2], "origin": [0.25,0.07,0.04], "spacing": [0.25,0.14,0.079], "stagger": [0.064,0], "mass": 0.22, "mu": 0.55}
+  ],
+  "checks": [
+    {"type": "contained", "label": "The 16 tops with 0 or 15 mm of offset stay on their ledges", "bodies": ["flat_level_000001", "flat_level_000003", "flat_level_000005", "flat_level_000007", "flat_pressed_000001", "flat_pressed_000003", "flat_pressed_000005", "flat_pressed_000007", "offset_level_000001", "offset_level_000003", "offset_level_000005", "offset_level_000007", "offset_pressed_000001", "offset_pressed_000003", "offset_pressed_000005", "offset_pressed_000007"], "at": 1.5, "box": [[-0.55,-0.55,0.114],[-0.1,0.55,0.126]]},
+    {"type": "contained", "label": "All 16 overhanging tops land on the floor", "bodies": ["edge_level_000001", "edge_level_000003", "edge_level_000005", "edge_level_000007", "edge_pressed_000001", "edge_pressed_000003", "edge_pressed_000005", "edge_pressed_000007", "tip_level_000001", "tip_level_000003", "tip_level_000005", "tip_level_000007", "tip_pressed_000001", "tip_pressed_000003", "tip_pressed_000005", "tip_pressed_000007"], "at": 1.5, "box": [[-0.125,-0.57,0.035],[0.58,0.57,0.075]]},
+    {"type": "displaced_count", "label": "Exactly 16 blocks move at least 50 mm", "at": 1.5, "min_displacement": 0.05, "min": 16, "max": 16},
+    {"type": "contained", "label": "All 32 bases stay at floor level", "at": 1.5, "bodies": ["flat_level_000000", "flat_level_000002", "flat_level_000004", "flat_level_000006", "flat_pressed_000000", "flat_pressed_000002", "flat_pressed_000004", "flat_pressed_000006", "offset_level_000000", "offset_level_000002", "offset_level_000004", "offset_level_000006", "offset_pressed_000000", "offset_pressed_000002", "offset_pressed_000004", "offset_pressed_000006", "edge_level_000000", "edge_level_000002", "edge_level_000004", "edge_level_000006", "edge_pressed_000000", "edge_pressed_000002", "edge_pressed_000004", "edge_pressed_000006", "tip_level_000000", "tip_level_000002", "tip_level_000004", "tip_level_000006", "tip_pressed_000000", "tip_pressed_000002", "tip_pressed_000004", "tip_pressed_000006"], "box": [[-0.5,-0.55,0.035],[0.34,0.55,0.046]]},
+    {"type": "energy", "label": "No increase beyond the initial overlap allowance", "max_rise": 0.018},
+    {"type": "rms_speed", "label": "The blocks settle below 5 mm/s RMS", "at": 1.5, "max": 0.005},
+    {"type": "penetration", "label": "Less than 2 mm of overlap at rest", "frames": "last", "max": 0.002}
+  ]
+}

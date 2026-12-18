@@ -1,30 +1,34 @@
 // The results page, drawn from data/results.json (scripts/collect_results.mjs). Nothing is judged here.
 
-import { h, s, getJSON, tryJSON, fmtInt, fmtMs, median, verdict, statusChip, stepMs, checksLine, tip, decades } from '../site.js';
+import { h, s, getJSON, tryJSON, fmtInt, fmtMs, median, verdict, statusChip, stepMs, checksLine, checkBadge, measuredScore, threadCaption, measurementDates, repeatedTrajectory, tip, decades } from '../site.js';
 
 const $ = (id) => document.getElementById(id);
-const data = await getJSON('data/results.json');
+const [data, replay] = await Promise.all([getJSON('data/results.json'), tryJSON('benchmarks/latest.json')]);
 const scenes = data.scenes.filter((sc) => sc.runs.some((r) => r.total > 0 || r.sim_failed));
 const official = scenes.filter((sc) => sc.group === 'official'), examples = scenes.filter((sc) => sc.group === 'example');
 const N = data.runs, runsWord = N === 1 ? 'one run' : `${N} runs`;
-const day = (data.finished || data.started || '').slice(0, 10);
+const dates = measurementDates(data);
 const short = (id) => id.replace(/_/g, ' ');
 const demo = (sc) => `../demo/index.html?scene=${sc.id}${sc.dynamic >= 16000 ? '' : '&play=1'}`; // a large scene waits for Play
 const count = (list, v) => list.filter((sc) => verdict(sc) === v).length;
 
 // ---- head and tiles -------------------------------------------------------------------------------------------------
-$('lead').textContent = `Every scene, ${scenes.length} of them, was simulated ${N === 1 ? 'once' : `${N} times over`} on ${day} with the command-line simulator on ${data.environment.gpu} and checked by the verifier. This page shows what came out, including what fails.`;
+$('lead').textContent = `We ran all ${scenes.length} scenes ${N === 1 ? 'once' : `${N} times`} on ${data.environment.gpu} with sleeping disabled. The tables show every run of ${data.commit} (${dates}).`;
 
 const largest = (list) => list.reduce((m, sc) => (m && m.dynamic >= sc.dynamic ? m : sc), null);
 const bigOfficial = largest(official) || largest(scenes);
-let checksAll = 0, checksOk = 0;
-for (const sc of scenes) for (const c of sc.checks) { checksAll += 1; if (c.runs.every((r) => r && r.pass)) checksOk += 1; }
+let checksAll = 0, checksOk = 0, skipped = 0;
+for (const sc of scenes) for (const c of sc.checks) {
+  if (c.runs.every(r => r?.skipped)) { skipped++; continue; }
+  checksAll++;
+  if (c.runs.every(r => r?.pass && !r.skipped)) checksOk++;
+}
 const mixedNote = (list) => { const m = count(list, 'mixed'); return m ? `; ${m} more pass${m === 1 ? 'es' : ''} in some runs` : ''; };
 const tile = (label, value, unit, note) => h('div', { class: 'card tile' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value, unit ? h('small', null, ` ${unit}`) : null), h('div', { class: 'note' }, note));
 $('tiles').replaceChildren(...[
-  tile('Benchmark scenes passing', String(count(official, 'pass')), `of ${official.length}`, `every check in all ${runsWord}${mixedNote(official)}`),
-  tile('Example scenes passing', String(count(examples, 'pass')), `of ${examples.length}`, `every check in all ${runsWord}${mixedNote(examples)}`),
-  tile('Checks passing', fmtInt(checksOk), `of ${fmtInt(checksAll)}`, `in all ${runsWord}, over all scenes`),
+  tile('Benchmark scenes passing', String(count(official, 'pass')), `of ${official.length}`, `in all ${runsWord}${mixedNote(official)}`),
+  tile('Example scenes passing', String(count(examples, 'pass')), `of ${examples.length}`, `in all ${runsWord}${mixedNote(examples)}`),
+  tile('Checks passing', fmtInt(checksOk), `of ${fmtInt(checksAll)}`, `in all ${runsWord} · ${skipped} skipped`),
   bigOfficial ? tile(official.length ? 'Largest benchmark scene' : 'Largest scene', fmtInt(bigOfficial.dynamic), 'bodies', `${fmtMs(stepMs(bigOfficial))} per step`) : null,
 ].filter(Boolean));
 
@@ -50,12 +54,56 @@ for (const sc of official) {
 
 // ---- what fails -------------------------------------------------------------------------------------------------------
 const failing = scenes.filter((sc) => verdict(sc) !== 'pass');
-$('fails-lead').textContent = failing.length === 0 ? 'Nothing: every scene passed every check in every run.'
+$('fails-lead').textContent = failing.length === 0 ? `All ${scenes.length} scenes passed in ${runsWord}. The verifier skips the velocity check when frames are more than 30 ms apart. This affects ${skipped} scenes per run.`
   : `${failing.length} of ${scenes.length} scenes fail at least one check in at least one run: ${failing.filter((x) => x.group === 'official').length} in the benchmark suite and ${failing.filter((x) => x.group === 'example').length} among the examples. The benchmark's rule is that a failing check is an engine bug, not a matter of opinion about the check. The verifier's own words:`;
+const mm = m => m > 0 && m < 1e-6 ? '<0.001' : String(Number((m * 1000).toPrecision(4)));
+const repeatable = scenes.filter(sc => repeatedTrajectory(sc) !== null);
+if (repeatable.length && repeatable.length === scenes.length) {
+  const section = $('repeatability');
+  const varied = repeatable.filter(sc => !repeatedTrajectory(sc));
+  const matches = group => group.filter(repeatedTrajectory).length;
+  section.append(h('h3', null, 'Did the runs produce identical motion?'),
+    h('p', { class: 'prose' },
+      `The binary frames matched byte for byte across all ${N} runs for ${matches(official)} of ${official.length} benchmarks and ${matches(examples)} of ${examples.length} examples. `,
+      'The comparison uses SHA-256 hashes of the raw trajectories. It excludes timing data.'));
+  if (varied.length) {
+    const link = sc => h('a', { href: '#' + sc.id, onclick: () => openRow(sc.id) }, short(sc.id));
+    const details = h('details', { class: 'table-toggle' },
+      h('summary', null, 'Inspect the ' + varied.length + ' scenes with differences'));
+    if (varied.every(sc => sc.center_spread)) {
+      varied.sort((a, b) => b.center_spread.peak_m - a.center_spread.peak_m);
+      const peak = varied[0].center_spread;
+      if (peak.peak_m > 0) {
+        section.append(h('p', { class: 'prose' }, 'The largest difference in position was ',
+          h('strong', null, mm(peak.peak_m) + ' mm'), ' for ', h('code', null, peak.body),
+          ' in ', link(varied[0]), ' at ' + peak.at_s.toFixed(3) + ' s.'));
+      }
+      const rows = varied.map(sc => {
+        const s = sc.center_spread;
+        const when = s.body == null ? 'Identical centers' :
+          `${s.body} · ${s.at_s.toFixed(3)} s · runs ${s.runs.join(' and ')}`;
+        return h('tr', null,
+          h('td', null, link(sc), h('div', { class: 'title' }, when)),
+          h('td', { class: 'num' }, mm(s.peak_m)), h('td', { class: 'num' }, mm(s.final_m)));
+      });
+      details.append(
+        h('p', { class: 'prose' }, 'We compared each body’s center at matching output times for every pair of runs. ',
+          'Peak covers all frames. The last column takes the maximum over all bodies in the final frame. ',
+          'A change in rotation or velocity alone can change the hash while leaving the centers in the same place.'),
+        h('table', { id: 'position-spread', class: 'data' },
+          h('thead', null, h('tr', null, h('th', null, 'Scene and peak'),
+            h('th', { class: 'num' }, 'Peak (mm)'), h('th', { class: 'num' }, 'Final (mm)'))),
+          h('tbody', null, rows)));
+    } else {
+      details.append(h('p', { class: 'prose' }, varied.flatMap((sc, i) => [i ? ' · ' : '', link(sc)])));
+    }
+    section.append(details);
+  }
+  section.hidden = false;
+}
 const checkLines = (sc, onlyFailing) => h('ul', { class: 'checks' }, sc.checks.filter((c) => !onlyFailing || c.runs.some((r) => r && !r.pass)).map((c) => {
-  const ok = c.runs.filter((r) => r && r.pass).length, cls = ok === N ? 'pass' : ok === 0 ? 'fail' : 'mixed';
   const details = [...new Set(c.runs.filter(Boolean).map((r) => r.detail))];
-  return h('li', null, h('span', { class: `status ${cls}` }, cls === 'pass' ? 'pass' : cls === 'fail' ? 'fail' : `${ok}/${N}`), h('span', null, c.label),
+  return h('li', null, checkBadge(c), h('span', null, c.label),
     h('span', { class: 'detail' }, details.length === 1 ? details[0] : c.runs.map((r, i) => `run ${i + 1}: ${r ? r.detail : 'no result'}`).join('  ·  ')));
 }));
 const failCard = (sc) => h('div', { class: 'card' },
@@ -174,20 +222,53 @@ const COLS = [
   { key: 'file', name: 'Scene', get: (sc) => (sc.group === 'official' ? '0' : '1') + sc.id },
   { key: 'dynamic', name: 'Moving bodies', num: true, get: (sc) => sc.dynamic },
   { key: 'step', name: 'Step', num: true, get: (sc) => stepMs(sc) ?? Infinity },
-  { key: 'checks', name: `Checks passed, per run`, get: (sc) => sc.runs.reduce((a, r) => a + r.passed, 0) / Math.max(1, sc.runs.reduce((a, r) => a + r.total, 0)) },
+  { key: 'checks', name: `Checks passed, per run`, get: (sc) => sc.runs.reduce((a, r) => a + r.passed - (r.skipped || 0), 0) / Math.max(1, sc.runs.reduce((a, r) => a + r.total - (r.skipped || 0), 0)) },
   { key: 'status', name: 'Status', get: (sc) => ({ pass: 2, mixed: 1, fail: 0 })[verdict(sc)] },
   { key: 'live', name: '' },
 ];
 
+function positionNote(sc) {
+  const same = repeatedTrajectory(sc);
+  if (same === null) return null;
+  const d = sc.center_spread;
+  const text = same ? 'All recorded frames matched byte for byte.' :
+    d ? `Body centers differed by up to ${mm(d.peak_m)} mm over the run and ${mm(d.final_m)} mm in the final frame.` :
+      'The binary frames differed between runs.';
+  const hashes = same ? [sc.runs[0]] : sc.runs;
+  return h('div', { class: 'small' },
+    h('p', null, text, ' ', h('a', { href: '#repeatability' }, 'Compare runs')),
+    h('details', { class: 'frame-hashes' },
+      h('summary', null, same ? 'Frame hash for all runs' : 'Frame hashes by run'),
+      h('p', null, 'Compare the SHA-256 of your .bin file with the digest for the same scene and build.'),
+      hashes.map((run, i) => h('div', null, same ? null : 'Run ' + (i + 1),
+        h('code', null, run.trajectory_sha256)))));
+}
+
+function stepTimings(sc) {
+  const time = ms => h('td', null, ms == null ? '–' : ms.toFixed(4));
+  return h('table', { class: 'run-times', 'aria-label': 'GPU step time in milliseconds' },
+    h('thead', null, h('tr', null,
+      h('th', { scope: 'col' }, 'Run'), h('th', { scope: 'col' }, 'Median (ms)'),
+      h('th', { scope: 'col', title: '95th percentile' }, 'P95 (ms)'))),
+    h('tbody', null, sc.runs.map((r, i) => h('tr', null,
+      h('th', { scope: 'row' }, String(i + 1)), time(r.step_ms_p50), time(r.step_ms_p95)))));
+}
+
 function detailRow(sc) {
+  const motion = threadCaption(sc, data, replay);
   return h('tr', { class: 'detail' }, h('td', { colspan: String(COLS.length) }, h('div', { class: 'cols' },
-    h('div', null, h('div', { class: 'small dim' }, `Checks (${runsWord})`), checkLines(sc, false)),
-    h('div', null,
-      h('div', { class: 'small dim' }, `${fmtInt(sc.bodies)} bodies, ${fmtInt(sc.dynamic)} moving · ${sc.duration} s at ${Math.round(1 / sc.dt)} steps per second · step time per run: ${sc.runs.map((r) => fmtMs(r.step_ms_p50)).join(', ')}${sc.gate_ms ? ` (limit ${sc.gate_ms} ms)` : ''}`),
-      sc.notes ? h('p', { class: 'small', style: { marginTop: '8px' } }, sc.notes) : null,
-      sc.source ? h('p', { class: 'small dim' }, `Source: ${sc.source}`) : null,
-      sc.oracle ? h('div', null, h('div', { class: 'small dim' }, 'Further measurements (first run)'), h('pre', null, sc.oracle)) : null,
+    h('div', { class: 'run-timing' },
+      h('div', { class: 'small dim' }, `${fmtInt(sc.bodies)} bodies, ${fmtInt(sc.dynamic)} moving · ${sc.duration} s at ${Math.round(1 / sc.dt)} steps per second${sc.gate_ms ? ` · Median limit ${sc.gate_ms} ms` : ''}`),
+      stepTimings(sc),
+      positionNote(sc),
       h('p', { class: 'small' }, h('a', { href: `../scenes/index.html#${sc.id}` }, 'Recording'), ' · ', h('a', { href: demo(sc) }, 'Run it live'), ' · ', h('code', null, sc.file)),
+    ),
+    h('div', { class: 'run-checks' }, h('div', { class: 'small dim' }, `Checks (${runsWord})`), checkLines(sc, false)),
+    h('div', { class: 'run-notes' },
+      motion ? h('p', { class: 'small' }, motion, ' ', h('a', { href: '../benchmarks/' }, 'Inspect the trace')) : null,
+      sc.notes ? h('p', { class: 'small', style: { marginTop: '8px' } }, sc.notes) : null,
+      sc.source ? h('p', { class: 'small dim' }, `Source · ${sc.source}`) : null,
+      sc.oracle ? h('div', null, h('div', { class: 'small dim' }, 'Further measurements (first run)'), h('pre', null, sc.oracle)) : null,
     ))));
 }
 
@@ -205,15 +286,26 @@ function renderTable() {
   for (const sc of rows) {
     const open = state.open.has(sc.id);
     const tr = h('tr', { class: 'row', id: sc.id, tabindex: '0', 'aria-expanded': String(open) },
-      h('td', null, h('b', null, short(sc.id)), h('div', { class: 'title' }, sc.title)),
-      h('td', { class: 'num' }, fmtInt(sc.dynamic)),
-      h('td', { class: 'num' }, fmtMs(stepMs(sc))),
-      h('td', null, h('span', { class: 'runs', title: sc.runs.map((r, i) => `run ${i + 1}: ${r.passed}/${r.total}`).join(', ') }, sc.runs.map((r) => h('i', { class: r.pass ? '' : 'f' }))), ` ${checksLine(sc)}`),
+      h('td', null, h('b', null, short(sc.id)), h('div', { class: 'title', title: sc.title }, threadCaption(sc, data, replay) || sc.title)),
+      h('td', { class: 'num' }, fmtInt(sc.dynamic), h('span', { class: 'phone' }, sc.dynamic === 1 ? ' moving body' : ' moving bodies')),
+      h('td', { class: 'num' }, fmtMs(stepMs(sc)), h('span', { class: 'phone' }, '/step')),
+      h('td', null, h('span', { class: 'runs', title: sc.runs.map((r, i) => `run ${i + 1}: ${measuredScore(r)}`).join(', ') }, sc.runs.map((r) => h('i', { class: r.pass ? '' : 'f' }))), ` ${checksLine(sc)}`),
       h('td', null, statusChip(sc)),
       h('td', null, h('a', { href: demo(sc), onclick: (e) => e.stopPropagation() }, 'Live')));
-    const toggle = () => { if (state.open.has(sc.id)) state.open.delete(sc.id); else state.open.add(sc.id); renderTable(); };
+    const toggle = () => {
+      if (state.open.has(sc.id)) state.open.delete(sc.id);
+      else state.open.add(sc.id);
+      const focused = document.activeElement === tr;
+      renderTable();
+      if (focused) document.getElementById(sc.id)?.focus({ preventScroll: true });
+    };
     tr.addEventListener('click', toggle);
-    tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    tr.addEventListener('keydown', e => {
+      if (e.target === tr && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        toggle();
+      }
+    });
     body.append(tr);
     if (open) body.append(detailRow(sc));
   }
@@ -221,16 +313,34 @@ function renderTable() {
 }
 
 function openRow(id) {
+  const existing = document.getElementById(id);
+  if (existing?.getAttribute('aria-expanded') === 'true') return showTarget(existing);
   Object.assign(state, { group: 'all', status: 'all', q: '' });
   search.value = '';
   state.open.add(id);
   renderTable();
-  requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'center' }));
+  showTarget(document.getElementById(id));
+}
+
+function showTarget(row) {
+  if (!row) return;
+  // Native fragment navigation can run after the table is built.
+  row.style.scrollMarginTop = document.querySelector('header.site').offsetHeight + 12 + 'px';
+  requestAnimationFrame(() => row.scrollIntoView({ block: 'start', behavior: 'instant' }));
 }
 renderTable();
-if (location.hash.length > 1 && scenes.some((sc) => sc.id === location.hash.slice(1))) openRow(location.hash.slice(1));
+function showFragment() {
+  const id = location.hash.slice(1);
+  if (scenes.some(sc => sc.id === id)) return openRow(id);
+  if (id !== 'repeatability' || $('repeatability').hidden) return;
+  const details = $('repeatability').querySelector('details');
+  if (details) details.open = true;
+  showTarget($('repeatability'));
+}
+window.addEventListener('hashchange', showFragment);
+showFragment();
 
 // ---- environment --------------------------------------------------------------------------------------------------------
 const e = data.environment;
-$('env').replaceChildren(`Run on ${day}: ${e.gpu} through ${e.backend}, Node ${e.node}, ${e.os}, island sleeping off. Source revision `, h('code', null, data.commit || 'unknown'),
-  `. Step times are the median over all steps of a run as the engine reports them; pass and fail are the verifier's. To make them again:`);
+$('env').replaceChildren(`${dates} · ${e.gpu} through ${e.backend}, Node ${e.node}, ${e.os}, island sleeping off. Source revision `, h('code', null, data.commit || 'unknown'),
+  `. The simulator reports step times. The verifier checks each run independently. Run these commands to repeat the measurements.`);
