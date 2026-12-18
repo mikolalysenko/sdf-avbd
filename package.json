@@ -1,6 +1,6 @@
 {
   "name": "sdf-continuum-physics",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "100% GPU-resident WebGPU Signed-Distance Continuum & Articulated AVBD Physics Engine",
   "type": "module",
   "bin": {

@@ -1,109 +1,98 @@
-// Zero-dependency HTTP server for the pages under `web/` and the live WebGPU demo.
-// Honors HOST and PORT. The URL space is the one `scripts/build_site.mjs` writes out as files:
-//   /                      web/index.html (overview)        /demo/        the 3D demo
-//   /method/ /results/ /scenes/ /principles/                 pages under web/
-//   /src/ /scenarios/ /examples/                             the repository's own directories (shared kernels, scenes)
-//   /data/scenes.json /data/build.json                       answered live here
-//   /media/                                                  MEDIA_DIR if set (rendered frames and clips), else web/media
-
+// The source app and the portable download share this zero-dependency HTTP server.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildInfo, listScenes } from './site_data.js';
+import { pipeline } from 'node:stream/promises';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const HOST = process.env.HOST || '127.0.0.1';
-const PORT = Number(process.env.PORT || 8080);
-const MEDIA_DIR = process.env.MEDIA_DIR ? path.resolve(process.env.MEDIA_DIR) : path.join(ROOT, 'web', 'media');
+const here = fileURLToPath(import.meta.url);
+const bundled = path.basename(here) === 'serve.mjs';
+const root = path.resolve(path.dirname(here), bundled ? '.' : '..');
+const web = bundled ? root : path.join(root, 'web');
+const media = !bundled && process.env.MEDIA_DIR ? path.resolve(process.env.MEDIA_DIR) : path.join(web, 'media');
+const host = process.env.HOST || '127.0.0.1';
+const port = Number(process.env.PORT || 8080);
+const live = new Map();
+if (!bundled) {
+  const { buildInfo, listScenes } = await import('./site_data.js');
+  live.set('/data/build.json', () => buildInfo(root));
+  live.set('/data/scenes.json', () => ({
+    scenes: listScenes(root), hasRecordings: fs.existsSync(path.join(media, 'media.json')),
+  }));
+}
 
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.mjs': 'application/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.mp4': 'video/mp4',
-  '.svg': 'image/svg+xml',
-  '.wgsl': 'text/plain; charset=utf-8',
+const mime = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8', '.mjs': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.wgsl': 'text/plain; charset=utf-8',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp4': 'video/mp4',
 };
 
-const live = {
-  '/data/build.json': () => buildInfo(ROOT),
-  '/data/scenes.json': () => ({ scenes: listScenes(ROOT) }),
-};
+async function serve(req, res) {
+  const url = new URL(req.url || '/', 'http://localhost');
+  const name = decodeURIComponent(url.pathname);
+  if (live.has(name)) {
+    const body = JSON.stringify(await live.get(name)());
+    res.writeHead(200, { 'Content-Type': mime['.json'], 'Cache-Control': 'no-store' }).end(body);
+    return;
+  }
+  const parts = name.replace(/^\/+/, '').split('/');
+  if (name.includes('\\') || parts.some(p => p.startsWith('.'))) return res.writeHead(404).end();
+  let dir = web;
+  if (parts[0] === 'media') {
+    dir = media;
+    parts.shift();
+  } else if (['src', 'scenarios', 'examples'].includes(parts[0])) {
+    dir = path.join(root, parts.shift());
+  }
 
-function resolvePath(pathname) {
-  const rel = pathname.replace(/^\/+/, '');
-  const within = (base, sub) => {
-    const abs = path.resolve(base, sub);
-    return abs === base || abs.startsWith(base + path.sep) ? abs : null;
+  let file = path.join(dir, ...parts);
+  let stat = await fs.promises.stat(file);
+  const directory = stat.isDirectory();
+  if (directory) {
+    file = path.join(file, 'index.html');
+    stat = await fs.promises.stat(file);
+  }
+  const resolved = await fs.promises.realpath(file);
+  const base = await fs.promises.realpath(dir);
+  if (!stat.isFile() || !resolved.startsWith(base + path.sep)) return res.writeHead(404).end();
+  if (directory && !url.pathname.endsWith('/')) {
+    res.writeHead(301, { Location: url.pathname.replace(/^\/+/, '/') + '/' + url.search }).end();
+    return;
+  }
+
+  // Browsers use suffix and open-ended byte ranges when seeking between camera views.
+  const { size } = stat;
+  const headers = {
+    'Content-Type': mime[path.extname(file).toLowerCase()] || 'application/octet-stream',
+    'Content-Length': size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache',
   };
-  if (/^(src|scenarios|examples)\//.test(rel)) return within(ROOT, rel);
-  if (rel.startsWith('media/')) return within(MEDIA_DIR, rel.slice('media/'.length));
-  return within(path.join(ROOT, 'web'), rel);
+  if (req.method === 'HEAD') return res.writeHead(200, headers).end();
+  let options;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  if (m && (m[1] || m[2])) {
+    const start = m[1] ? Number(m[1]) : Math.max(size - Number(m[2]), 0);
+    const end = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
+    if (start > end || start >= size) return res.writeHead(416, { 'Content-Range': 'bytes */' + size }).end();
+    options = { start, end };
+    headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + size;
+    headers['Content-Length'] = end - start + 1;
+  }
+  res.writeHead(options ? 206 : 200, headers);
+  await pipeline(fs.createReadStream(resolved, options), res);
 }
 
 const server = http.createServer((req, res) => {
-  const urlObj = new URL(req.url || '/', `http://${HOST}:${PORT}`);
-  const pathname = decodeURIComponent(urlObj.pathname);
-
-  if (live[pathname]) {
-    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify(live[pathname]()));
-    return;
-  }
-
-  let absPath = resolvePath(pathname);
-  if (!absPath) {
-    res.writeHead(403);
-    res.end('Forbidden');
-    return;
-  }
-
-  // A directory that has an index.html serves it. Without the trailing slash the browser is sent to the slash form
-  // first, so that the page's relative links resolve inside the directory.
-  if (fs.existsSync(absPath) && fs.statSync(absPath).isDirectory() && fs.existsSync(path.join(absPath, 'index.html'))) {
-    if (!pathname.endsWith('/')) {
-      res.writeHead(301, { Location: pathname + '/' + urlObj.search });
-      res.end();
-      return;
+  serve(req, res).catch(err => {
+    if (res.headersSent || res.destroyed) return res.destroy();
+    if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return res.writeHead(404).end('Not found');
+    if (err instanceof URIError || err.code === 'ERR_INVALID_URL' || err.code === 'ERR_INVALID_ARG_VALUE') {
+      return res.writeHead(400).end('Bad request');
     }
-    absPath = path.join(absPath, 'index.html');
-  }
-
-  if (!fs.existsSync(absPath) || !fs.statSync(absPath).isFile()) {
-    res.writeHead(404);
-    res.end('Not found');
-    return;
-  }
-
-  const ext = path.extname(absPath).toLowerCase();
-  const size = fs.statSync(absPath).size;
-  const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'Accept-Ranges': 'bytes' };
-
-  // Byte ranges, so that browsers can seek in the recorded clips.
-  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
-  if (m && (m[1] || m[2])) {
-    const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
-    const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
-    if (start > end || start >= size) {
-      res.writeHead(416, { 'Content-Range': `bytes */${size}` });
-      res.end();
-      return;
-    }
-    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
-    fs.createReadStream(absPath, { start, end }).pipe(res);
-    return;
-  }
-
-  res.writeHead(200, { ...headers, 'Content-Length': size });
-  fs.createReadStream(absPath).pipe(res);
+    res.writeHead(500).end('File unavailable');
+  });
 });
-
-server.listen(PORT, HOST, () => {
-  console.log(`Signed Distance Physics pages and WebGPU demo on http://${HOST}:${PORT}`);
+server.listen(port, host, () => {
+  const address = host.includes(':') ? '[' + host + ']' : host;
+  console.log('Signed Distance Physics at http://' + address + ':' + server.address().port);
 });

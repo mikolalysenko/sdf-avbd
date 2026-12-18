@@ -1,0 +1,35 @@
+{
+  "revision": "44eaa95",
+  "date": "2026-12-17",
+  "sleeping": false,
+  "rates": [
+    {
+      "hz": 30,
+      "output_hz": 30,
+      "substeps": 16,
+      "peak_m": 0.001470126727353489,
+      "final_m": 0.00013255488847819206,
+      "speed_m_s": 0.02381607581882636,
+      "pass": true
+    },
+    {
+      "hz": 60,
+      "output_hz": 30,
+      "substeps": 10,
+      "peak_m": 0.0007667982098554135,
+      "final_m": 0.00019070833311709244,
+      "speed_m_s": 0.026128743574563833,
+      "pass": true
+    },
+    {
+      "hz": 120,
+      "output_hz": 60,
+      "substeps": 5,
+      "peak_m": 0.0011133561227070331,
+      "final_m": 0.00019070833311709244,
+      "speed_m_s": 0.026128743574563833,
+      "pass": true
+    }
+  ],
+  "gpu": "Apple M6"
+}

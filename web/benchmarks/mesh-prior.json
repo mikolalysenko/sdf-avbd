@@ -1,0 +1,873 @@
+{
+  "revision": "ee31855",
+  "date": "2026-12-17",
+  "gpu": "Apple M6",
+  "sleeping": false,
+  "scenes": [
+    {
+      "name": "mesh_drop_pair",
+      "rigid": 2,
+      "p50_ms": 0.089,
+      "checks": [
+        [true, "all trajectory values finite: 0 non-finite values"],
+        [true, "no body sinks more than 1 mm into another or the slab: 0.000950366 m <= 0.001 m (t=0.100 gear in slab)"],
+        [true, "both at rest at the end: 0.00000 <= 0.02"],
+        [true, "both stay on the slab: 0 outside"]
+      ],
+      "limit_m_s": 0.02,
+      "peaks": [
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.5
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.5166666666666666
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.5333333333333334
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.55
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.5666666666666667
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.5833333333333333
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.6
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.6166666666666667
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.6333333333333333
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.65
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.6666666666666667
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.6833333333333333
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.7
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.7166666666666666
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.7333333333333334
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.75
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.7666666666666666
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.7833333333333334
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.8
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.8166666666666667
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.8333333333333333
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.85
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.8666666666666667
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.8833333333333333
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.9
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.9166666666666667
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.9333333333333333
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.95
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.9666666666666666
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 1.9833333333333334
+        },
+        {
+          "max_m_s": 0,
+          "fastest": null,
+          "above": 0,
+          "time_s": 2
+        }
+      ]
+    },
+    {
+      "name": "mesh_pile_16k",
+      "rigid": 16384,
+      "p50_ms": 20.0451,
+      "checks": [
+        [true, "all trajectory values finite: 0 non-finite values"],
+        [true, "all 16,384 bodies end inside the bin: 0 outside"],
+        [true, "sampled penetration at the end <= 4 mm: 0.00217761 m <= 0.004 m (t=3.000 cinquefoil_knot_000734 in s_hook_000734)"],
+        [false, "pile at rest at the end: every body under 0.15 m/s: 0.979633 <= 0.15"]
+      ],
+      "limit_m_s": 0.15,
+      "peaks": [
+        {
+          "max_m_s": 0.4396105664318568,
+          "fastest": "trefoil_knot_000051",
+          "above": 42,
+          "time_s": 2.5
+        },
+        {
+          "max_m_s": 0.4248618078811379,
+          "fastest": "menger_sponge_000223",
+          "above": 41,
+          "time_s": 2.6
+        },
+        {
+          "max_m_s": 0.6529601478120108,
+          "fastest": "trefoil_knot_000095",
+          "above": 43,
+          "time_s": 2.7
+        },
+        {
+          "max_m_s": 0.42897299808405065,
+          "fastest": "menger_sponge_001730",
+          "above": 51,
+          "time_s": 2.8
+        },
+        {
+          "max_m_s": 0.9146136402337959,
+          "fastest": "menger_sponge_001731",
+          "above": 43,
+          "time_s": 2.9
+        },
+        {
+          "max_m_s": 0.9796325593456876,
+          "fastest": "urchin_000225",
+          "above": 49,
+          "time_s": 3
+        }
+      ]
+    },
+    {
+      "name": "mesh_pile_4k",
+      "rigid": 4096,
+      "p50_ms": 5.5907,
+      "checks": [
+        [true, "all trajectory values finite: 0 non-finite values"],
+        [true, "all 4,096 bodies end inside the bin: 0 outside"],
+        [true, "sampled penetration at the end <= 3 mm: 0.00180276 m <= 0.003 m (t=3.000 cinquefoil_knot_000284 in s_hook_000284)"],
+        [false, "sampled penetration in every frame <= 8 mm: 0.00982122 m <= 0.008 m (t=0.400 urchin_000055 in menger_sponge_000055)"],
+        [false, "pile at rest at the end: every body under 0.1 m/s: 0.352222 <= 0.1"]
+      ],
+      "limit_m_s": 0.1,
+      "peaks": [
+        {
+          "max_m_s": 0.3326720736865116,
+          "fastest": "menger_sponge_000340",
+          "above": 10,
+          "time_s": 2.5
+        },
+        {
+          "max_m_s": 0.3753206353013396,
+          "fastest": "urchin_000430",
+          "above": 10,
+          "time_s": 2.533333333333333
+        },
+        {
+          "max_m_s": 0.3584718957810498,
+          "fastest": "menger_sponge_000220",
+          "above": 11,
+          "time_s": 2.566666666666667
+        },
+        {
+          "max_m_s": 0.3435905537721386,
+          "fastest": "menger_sponge_000340",
+          "above": 11,
+          "time_s": 2.6
+        },
+        {
+          "max_m_s": 0.3495071470355744,
+          "fastest": "menger_sponge_000407",
+          "above": 10,
+          "time_s": 2.6333333333333333
+        },
+        {
+          "max_m_s": 0.39411405124173493,
+          "fastest": "trefoil_knot_000151",
+          "above": 19,
+          "time_s": 2.6666666666666665
+        },
+        {
+          "max_m_s": 0.36746067091247986,
+          "fastest": "trefoil_knot_000351",
+          "above": 17,
+          "time_s": 2.7
+        },
+        {
+          "max_m_s": 0.3834447924064495,
+          "fastest": "trefoil_knot_000351",
+          "above": 10,
+          "time_s": 2.7333333333333334
+        },
+        {
+          "max_m_s": 0.4708873762439878,
+          "fastest": "trefoil_knot_000351",
+          "above": 9,
+          "time_s": 2.7666666666666666
+        },
+        {
+          "max_m_s": 0.38345838395624493,
+          "fastest": "menger_sponge_000407",
+          "above": 9,
+          "time_s": 2.8
+        },
+        {
+          "max_m_s": 0.3465404889242926,
+          "fastest": "trefoil_knot_000478",
+          "above": 13,
+          "time_s": 2.8333333333333335
+        },
+        {
+          "max_m_s": 0.3096831640984407,
+          "fastest": "urchin_000000",
+          "above": 8,
+          "time_s": 2.8666666666666667
+        },
+        {
+          "max_m_s": 0.4663005107096213,
+          "fastest": "menger_sponge_000340",
+          "above": 15,
+          "time_s": 2.9
+        },
+        {
+          "max_m_s": 0.399365813196063,
+          "fastest": "trefoil_knot_000351",
+          "above": 12,
+          "time_s": 2.933333333333333
+        },
+        {
+          "max_m_s": 0.41204449023992723,
+          "fastest": "trefoil_knot_000478",
+          "above": 12,
+          "time_s": 2.966666666666667
+        },
+        {
+          "max_m_s": 0.35222176207455247,
+          "fastest": "trefoil_knot_000351",
+          "above": 7,
+          "time_s": 3
+        }
+      ]
+    },
+    {
+      "name": "mesh_pile_512",
+      "rigid": 512,
+      "p50_ms": 1.0533,
+      "checks": [
+        [true, "all trajectory values finite: 0 non-finite values"],
+        [true, "all 512 bodies end inside the bin: 0 outside"],
+        [true, "sampled penetration at the end <= 3 mm: 0.000658050 m <= 0.003 m (t=3.000 urchin_000046 in menger_sponge_000046)"],
+        [true, "sampled penetration in every frame <= 8 mm: 0.00342185 m <= 0.008 m (t=0.233 gear_000019 in rock_000018)"],
+        [false, "pile at rest at the end: every body under 0.1 m/s: 0.117026 <= 0.1"]
+      ],
+      "limit_m_s": 0.1,
+      "peaks": [
+        {
+          "max_m_s": 0.02405141327386209,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.5
+        },
+        {
+          "max_m_s": 0.013223044837544122,
+          "fastest": "s_hook_000043",
+          "above": 0,
+          "time_s": 2.5166666666666666
+        },
+        {
+          "max_m_s": 0.045852831070609494,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.533333333333333
+        },
+        {
+          "max_m_s": 0.04522518977633836,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.55
+        },
+        {
+          "max_m_s": 0.049978889350502036,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.566666666666667
+        },
+        {
+          "max_m_s": 0.051000991372375036,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.5833333333333335
+        },
+        {
+          "max_m_s": 0.05085051772500278,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.6
+        },
+        {
+          "max_m_s": 0.05141539133004743,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.6166666666666667
+        },
+        {
+          "max_m_s": 0.05181544722249463,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.6333333333333333
+        },
+        {
+          "max_m_s": 0.051745739072882393,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.65
+        },
+        {
+          "max_m_s": 0.05185831041005926,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.6666666666666665
+        },
+        {
+          "max_m_s": 0.051776378589433084,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.683333333333333
+        },
+        {
+          "max_m_s": 0.051616238672863114,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.7
+        },
+        {
+          "max_m_s": 0.05120473536939965,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.716666666666667
+        },
+        {
+          "max_m_s": 0.05224613990026322,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.7333333333333334
+        },
+        {
+          "max_m_s": 0.05162450994774546,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.75
+        },
+        {
+          "max_m_s": 0.05206376825174769,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.7666666666666666
+        },
+        {
+          "max_m_s": 0.05176628434285721,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.783333333333333
+        },
+        {
+          "max_m_s": 0.051955646906446634,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.8
+        },
+        {
+          "max_m_s": 0.05181598913626972,
+          "fastest": "rock_000055",
+          "above": 0,
+          "time_s": 2.816666666666667
+        },
+        {
+          "max_m_s": 0.07131479909456476,
+          "fastest": "trefoil_knot_000013",
+          "above": 0,
+          "time_s": 2.8333333333333335
+        },
+        {
+          "max_m_s": 0.10789926967288167,
+          "fastest": "trefoil_knot_000013",
+          "above": 1,
+          "time_s": 2.85
+        },
+        {
+          "max_m_s": 0.13663914120244514,
+          "fastest": "trefoil_knot_000013",
+          "above": 1,
+          "time_s": 2.8666666666666667
+        },
+        {
+          "max_m_s": 0.19202184523672264,
+          "fastest": "trefoil_knot_000013",
+          "above": 1,
+          "time_s": 2.8833333333333333
+        },
+        {
+          "max_m_s": 0.13154066911342008,
+          "fastest": "trefoil_knot_000013",
+          "above": 1,
+          "time_s": 2.9
+        },
+        {
+          "max_m_s": 0.14406416654872556,
+          "fastest": "trefoil_knot_000013",
+          "above": 1,
+          "time_s": 2.9166666666666665
+        },
+        {
+          "max_m_s": 0.18727836258010921,
+          "fastest": "trefoil_knot_000013",
+          "above": 1,
+          "time_s": 2.933333333333333
+        },
+        {
+          "max_m_s": 0.19255243843267544,
+          "fastest": "trefoil_knot_000013",
+          "above": 1,
+          "time_s": 2.95
+        },
+        {
+          "max_m_s": 0.039405769432680586,
+          "fastest": "urchin_000009",
+          "above": 0,
+          "time_s": 2.966666666666667
+        },
+        {
+          "max_m_s": 0.051983252021404774,
+          "fastest": "s_hook_000043",
+          "above": 0,
+          "time_s": 2.9833333333333334
+        },
+        {
+          "max_m_s": 0.11702555410875311,
+          "fastest": "cup_000043",
+          "above": 1,
+          "time_s": 3
+        }
+      ]
+    },
+    {
+      "name": "mesh_rain_4k_stress",
+      "rigid": 4096,
+      "p50_ms": 5.0983,
+      "checks": [
+        [true, "all trajectory values finite: 0 non-finite values"],
+        [true, "all 4,096 bodies end inside the bin: 0 outside"],
+        [true, "sampled penetration at the end <= 3 mm: 0.00280255 m <= 0.003 m (t=3.000 trefoil_knot_000470 in trefoil_knot_000471)"],
+        [false, "sampled penetration in every frame <= 8 mm: 0.00838975 m <= 0.008 m (t=0.433 urchin_000062 in menger_sponge_000061)"],
+        [false, "pile at rest at the end: every body under 0.1 m/s: 0.247294 <= 0.1"]
+      ],
+      "limit_m_s": 0.1,
+      "peaks": [
+        {
+          "max_m_s": 0.33492947488858493,
+          "fastest": "rock_000127",
+          "above": 6,
+          "time_s": 2.5
+        },
+        {
+          "max_m_s": 0.25287209647789555,
+          "fastest": "urchin_000047",
+          "above": 12,
+          "time_s": 2.533333333333333
+        },
+        {
+          "max_m_s": 0.3325548139503528,
+          "fastest": "cup_000407",
+          "above": 10,
+          "time_s": 2.566666666666667
+        },
+        {
+          "max_m_s": 0.31771408948857627,
+          "fastest": "cup_000407",
+          "above": 11,
+          "time_s": 2.6
+        },
+        {
+          "max_m_s": 0.26736669323879064,
+          "fastest": "cup_000471",
+          "above": 9,
+          "time_s": 2.6333333333333333
+        },
+        {
+          "max_m_s": 0.27989412134135794,
+          "fastest": "urchin_000005",
+          "above": 5,
+          "time_s": 2.6666666666666665
+        },
+        {
+          "max_m_s": 0.2720111280549854,
+          "fastest": "cinquefoil_knot_000406",
+          "above": 5,
+          "time_s": 2.7
+        },
+        {
+          "max_m_s": 0.3053866836941888,
+          "fastest": "cup_000471",
+          "above": 2,
+          "time_s": 2.7333333333333334
+        },
+        {
+          "max_m_s": 0.13639959061051032,
+          "fastest": "trefoil_knot_000470",
+          "above": 4,
+          "time_s": 2.7666666666666666
+        },
+        {
+          "max_m_s": 0.15175084235120248,
+          "fastest": "cup_000471",
+          "above": 3,
+          "time_s": 2.8
+        },
+        {
+          "max_m_s": 0.25767903237630724,
+          "fastest": "menger_sponge_000276",
+          "above": 4,
+          "time_s": 2.8333333333333335
+        },
+        {
+          "max_m_s": 0.20024086965431812,
+          "fastest": "menger_sponge_000465",
+          "above": 2,
+          "time_s": 2.8666666666666667
+        },
+        {
+          "max_m_s": 0.31129633046174954,
+          "fastest": "cinquefoil_knot_000406",
+          "above": 5,
+          "time_s": 2.9
+        },
+        {
+          "max_m_s": 0.2995721467426926,
+          "fastest": "cup_000013",
+          "above": 7,
+          "time_s": 2.933333333333333
+        },
+        {
+          "max_m_s": 0.2669174365525833,
+          "fastest": "cinquefoil_knot_000222",
+          "above": 3,
+          "time_s": 2.966666666666667
+        },
+        {
+          "max_m_s": 0.24729364966387749,
+          "fastest": "cinquefoil_knot_000406",
+          "above": 7,
+          "time_s": 3
+        }
+      ]
+    },
+    {
+      "name": "mesh_shoot_16k",
+      "rigid": 16384,
+      "p50_ms": 6.1652,
+      "checks": [
+        [true, "all trajectory values finite: 0 non-finite values"],
+        [true, "all 16,384 bodies end inside the bin: 0 outside"],
+        [true, "sampled penetration at the end <= 3 mm: 0.00137107 m <= 0.003 m (t=3.000 gear3_001995 in menger_sponge7_001994)"],
+        [false, "pile at rest at the end: every body under 0.1 m/s: 0.308862 <= 0.1"]
+      ],
+      "limit_m_s": 0.1,
+      "peaks": [
+        {
+          "max_m_s": 0.27107029944091715,
+          "fastest": "cinquefoil_knot1_001743",
+          "above": 16,
+          "time_s": 2.5
+        },
+        {
+          "max_m_s": 0.3124358300021504,
+          "fastest": "cinquefoil_knot1_000449",
+          "above": 17,
+          "time_s": 2.6
+        },
+        {
+          "max_m_s": 0.3937629079777267,
+          "fastest": "rock6_001316",
+          "above": 13,
+          "time_s": 2.7
+        },
+        {
+          "max_m_s": 0.6246503054161459,
+          "fastest": "menger_sponge5_000377",
+          "above": 24,
+          "time_s": 2.8
+        },
+        {
+          "max_m_s": 0.3959084198662121,
+          "fastest": "urchin2_001773",
+          "above": 19,
+          "time_s": 2.9
+        },
+        {
+          "max_m_s": 0.30886156647998875,
+          "fastest": "menger_sponge5_001743",
+          "above": 18,
+          "time_s": 3
+        }
+      ]
+    },
+    {
+      "name": "mesh_shoot_200k",
+      "rigid": 200704,
+      "p50_ms": 100.8649,
+      "checks": [
+        [true, "all trajectory values finite: 0 non-finite values"],
+        [true, "all 200,704 bodies end inside the bin: 0 outside"],
+        [true, "sampled penetration at the end <= 3 mm: 0.00263838 m <= 0.003 m (t=3.000 trefoil_knot0_000153 in s_hook4_000153)"],
+        [false, "pile at rest at the end: every body under 0.1 m/s: 0.954824 <= 0.1"]
+      ],
+      "limit_m_s": 0.1,
+      "peaks": [
+        {
+          "max_m_s": 1.0934048199023663,
+          "fastest": "rock6_017297",
+          "above": 211,
+          "time_s": 2.5
+        },
+        {
+          "max_m_s": 1.193013196031968,
+          "fastest": "rock6_017753",
+          "above": 184,
+          "time_s": 2.75
+        },
+        {
+          "max_m_s": 0.9548243203194626,
+          "fastest": "rock6_004987",
+          "above": 189,
+          "time_s": 3
+        }
+      ]
+    },
+    {
+      "name": "mesh_shoot_4k",
+      "rigid": 4096,
+      "p50_ms": 1.9803,
+      "checks": [
+        [true, "all trajectory values finite: 0 non-finite values"],
+        [true, "all 4,096 bodies end inside the bin: 0 outside"],
+        [true, "sampled penetration at the end <= 3 mm: 0.00106394 m <= 0.003 m (t=3.000 gear3_000435 in menger_sponge7_000434)"],
+        [false, "pile at rest at the end: every body under 0.1 m/s: 0.434850 <= 0.1"]
+      ],
+      "limit_m_s": 0.1,
+      "peaks": [
+        {
+          "max_m_s": 0.14031096989044445,
+          "fastest": "s_hook4_000505",
+          "above": 1,
+          "time_s": 2.5
+        },
+        {
+          "max_m_s": 0.08142556680710243,
+          "fastest": "rock6_000318",
+          "above": 0,
+          "time_s": 2.533333333333333
+        },
+        {
+          "max_m_s": 0.0568593862954109,
+          "fastest": "rock6_000122",
+          "above": 0,
+          "time_s": 2.566666666666667
+        },
+        {
+          "max_m_s": 0.08056318582818561,
+          "fastest": "urchin2_000312",
+          "above": 0,
+          "time_s": 2.6
+        },
+        {
+          "max_m_s": 0.06891121535413652,
+          "fastest": "urchin2_000385",
+          "above": 0,
+          "time_s": 2.6333333333333333
+        },
+        {
+          "max_m_s": 0.08137401550660459,
+          "fastest": "rock6_000212",
+          "above": 0,
+          "time_s": 2.6666666666666665
+        },
+        {
+          "max_m_s": 0.1949756704243254,
+          "fastest": "menger_sponge5_000243",
+          "above": 3,
+          "time_s": 2.7
+        },
+        {
+          "max_m_s": 0.1656229438370426,
+          "fastest": "urchin2_000233",
+          "above": 1,
+          "time_s": 2.7333333333333334
+        },
+        {
+          "max_m_s": 0.19728013466540642,
+          "fastest": "urchin2_000233",
+          "above": 2,
+          "time_s": 2.7666666666666666
+        },
+        {
+          "max_m_s": 0.32350630374844547,
+          "fastest": "urchin2_000233",
+          "above": 1,
+          "time_s": 2.8
+        },
+        {
+          "max_m_s": 0.5692142818703719,
+          "fastest": "urchin2_000233",
+          "above": 2,
+          "time_s": 2.8333333333333335
+        },
+        {
+          "max_m_s": 0.1192629840437291,
+          "fastest": "rock6_000364",
+          "above": 1,
+          "time_s": 2.8666666666666667
+        },
+        {
+          "max_m_s": 0.3212874275136949,
+          "fastest": "urchin2_000233",
+          "above": 4,
+          "time_s": 2.9
+        },
+        {
+          "max_m_s": 0.43605324377045107,
+          "fastest": "rock6_000212",
+          "above": 7,
+          "time_s": 2.933333333333333
+        },
+        {
+          "max_m_s": 0.3735574051986739,
+          "fastest": "rock6_000308",
+          "above": 6,
+          "time_s": 2.966666666666667
+        },
+        {
+          "max_m_s": 0.4348502323415187,
+          "fastest": "s_hook4_000253",
+          "above": 4,
+          "time_s": 3
+        }
+      ]
+    }
+  ]
+}

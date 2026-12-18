@@ -1,0 +1,141 @@
+{
+  "baseline": "ee31855",
+  "candidate": "44eaa95",
+  "date": "2026-12-17",
+  "device": "Apple M6",
+  "lanes": 32,
+  "order": [
+    "baseline",
+    "candidate",
+    "candidate",
+    "baseline"
+  ],
+  "scenes": [
+    {
+      "id": "01_crossed_lenses",
+      "steps": 720,
+      "ms": {
+        "solver": [43.957303, 69.067406],
+        "graph": [10.895652, 13.255863],
+        "recovery": [18.294602, 19.342496]
+      }
+    },
+    {
+      "id": "02_bowl_and_jacks",
+      "steps": 840,
+      "ms": {
+        "solver": [54.553981, 70.935402],
+        "graph": [7.376383, 8.54955],
+        "recovery": [12.931667, 12.631293]
+      }
+    },
+    {
+      "id": "03_gyroid_sorter",
+      "steps": 720,
+      "ms": {
+        "solver": [36.157884, 51.605353],
+        "graph": [7.243957, 9.070597],
+        "recovery": [12.659713, 13.788047]
+      }
+    },
+    {
+      "id": "04_vthread_nut_and_bolt",
+      "steps": 1680,
+      "ms": {
+        "solver": [60.349942, 61.662263],
+        "graph": [18.316742, 14.37105],
+        "recovery": [12.586968, 9.475256]
+      }
+    },
+    {
+      "id": "05_mechanical_clock",
+      "steps": 1440,
+      "ms": {
+        "solver": [61.864166, 65.76744],
+        "graph": [22.872722, 24.546911],
+        "recovery": [7.143695, 7.965354]
+      }
+    },
+    {
+      "id": "06_all_terrain_car",
+      "steps": 768,
+      "ms": {
+        "solver": [62.075609, 59.966772],
+        "graph": [12.500559, 12.173476],
+        "recovery": [12.54071, 11.792538]
+      }
+    },
+    {
+      "id": "07_squishy_toy_stack",
+      "steps": 900,
+      "ms": {
+        "solver": [86.098819, 88.723188],
+        "graph": [8.404413, 13.480432],
+        "recovery": [13.072463, 13.52452]
+      }
+    },
+    {
+      "id": "08_portable_hole_and_wave",
+      "steps": 960,
+      "ms": {
+        "solver": [42.288335, 43.499997],
+        "graph": [8.128945, 9.707094],
+        "recovery": [16.10148, 15.481983]
+      }
+    },
+    {
+      "id": "09_conservation_oracles",
+      "steps": 480,
+      "ms": {
+        "solver": [27.332155, 27.000835],
+        "graph": [4.096369, 4.669417],
+        "recovery": [10.504816, 8.595119]
+      }
+    },
+    {
+      "id": "10_chains_squash_and_scale",
+      "steps": 1440,
+      "ms": {
+        "solver": [88.948076, 78.843772],
+        "graph": [22.300818, 38.615268],
+        "recovery": [36.758505, 34.820762]
+      }
+    },
+    {
+      "id": "11_deformable_zoo_pile",
+      "steps": 960,
+      "ms": {
+        "solver": [75.809784, 79.99255],
+        "graph": [18.756867, 19.514129],
+        "recovery": [4.42222, 4.534199]
+      }
+    },
+    {
+      "id": "12_thin_plates_and_cards",
+      "steps": 480,
+      "ms": {
+        "solver": [35.541796, 43.897218],
+        "graph": [4.590656, 5.84563],
+        "recovery": [6.254571, 6.508023]
+      }
+    },
+    {
+      "id": "13_gyroid_blocks_16k",
+      "steps": 192,
+      "ms": {
+        "solver": [100.407925, 90.865894],
+        "graph": [11.629327, 18.763237],
+        "recovery": [21.058258, 25.475241]
+      }
+    },
+    {
+      "id": "14_gyroid_stack_100k",
+      "steps": 180,
+      "ms": {
+        "solver": [296.685789, 302.20304],
+        "graph": [36.712955, 86.216261],
+        "recovery": [96.423067, 138.823732]
+      }
+    }
+  ]
+}

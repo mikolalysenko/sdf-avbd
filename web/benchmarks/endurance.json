@@ -1,0 +1,148 @@
+{
+  "revision": "44eaa95",
+  "date": "2026-12-17",
+  "sleeping": false,
+  "scenes": [
+    {
+      "id": "02_bowl_and_jacks",
+      "original_s": 3.5,
+      "output_hz": 60,
+      "steps": 3600,
+      "passed": 10,
+      "checks": 10,
+      "results": [
+        [true, "velocity-motion consistency: median rate mismatch ratio 0.000238 <= 0.5"],
+        [true, "fast ball never tunnels through 5 mm shell: 0 outside"],
+        [true, "all jacks captured inside bowl: 0 outside"],
+        [true, "deepest shell/jack overlap: 0 m <= 0.0004 m"],
+        [true, "settled in bowl at 3.5 s: 0.000329576 <= 0.003"],
+        [true, "active GPU step p50 <= 2.0 ms: <= 2 (self-reported)"],
+        [true, "fast ball never tunnels through 5 mm shell (extended run): 0 outside"],
+        [true, "all jacks captured inside bowl (extended run): 0 outside"],
+        [true, "deepest shell/jack overlap (extended run): 6.9359e-06 m <= 0.0004 m"],
+        [true, "settled in bowl at 15 s (extended run): 0.000370344 <= 0.003"]
+      ],
+      "settling": {
+        "scene": "endurance_02_bowl_and_jacks_15s",
+        "start_s": 14.5,
+        "end_s": 15,
+        "skip_prefix": "",
+        "frames": 31,
+        "rigid": 11,
+        "speed_limit_m_s": 0.001,
+        "quiet": 8,
+        "travel_bound_mm": {
+          "p50": 0.006298615193796805,
+          "p99": 0.12834516768820506,
+          "max": 0.12834516768820506
+        },
+        "worst": "jack_08"
+      }
+    },
+    {
+      "id": "04_vthread_nut_and_bolt",
+      "original_s": 3.5,
+      "output_hz": 120,
+      "steps": 7200,
+      "passed": 12,
+      "checks": 12,
+      "results": [
+        [true, "velocity-motion consistency: median rate mismatch ratio 0 <= 0.5"],
+        [true, "V-thread screw lead tracking (185 mm to 95 mm, P = 16 mm): lead error 0.001 mm <= 1.500 mm"],
+        [true, "nut stays coaxial (tilt <= 3 deg): <= 0.052"],
+        [true, "nut centered radially on shaft: <= 0.002"],
+        [true, "nut seats on bolt head at z = 78 +- 2 mm: |0.0788016 - 0.078| <= 0.002"],
+        [true, "nut comes to rest on seat: 0 <= 0.005"],
+        [true, "deepest V-thread/head penetration: 3.89748e-08 m <= 0.0005 m"],
+        [true, "active GPU step p50 <= 1.5 ms: <= 1.5 (self-reported)"],
+        [true, "nut stays coaxial (tilt <= 3 deg) (extended run): <= 0.052"],
+        [true, "nut centered radially on shaft (extended run): <= 0.002"],
+        [true, "nut seats on bolt head at z = 78 +- 2 mm (extended run): |0.078 - 0.078| <= 0.002"],
+        [true, "nut comes to rest on seat (extended run): 0 <= 0.005"]
+      ],
+      "settling": {
+        "scene": "endurance_04_vthread_nut_and_bolt_15s",
+        "start_s": 14.5,
+        "end_s": 15,
+        "skip_prefix": "",
+        "frames": 61,
+        "rigid": 1,
+        "speed_limit_m_s": 0.001,
+        "quiet": 1,
+        "travel_bound_mm": {
+          "p50": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "worst": null
+      }
+    },
+    {
+      "id": "13_gyroid_blocks_16k",
+      "original_s": 1.6,
+      "output_hz": 10,
+      "steps": 1800,
+      "passed": 6,
+      "checks": 6,
+      "results": [
+        [true, "velocity-motion consistency: frame interval > 30 ms (skipped)"],
+        [true, "all 16,384 Gyroid blocks stay inside bin: 0 outside"],
+        [true, "total energy never explodes: rise=0 <= 5"],
+        [true, "sampled SDF penetration <= 5 mm: 0.00212229 m <= 0.005 m"],
+        [true, "active GPU step p50 <= 18.0 ms (sleeping off): <= 18 (self-reported)"],
+        [true, "all 16,384 Gyroid blocks stay inside bin (extended run): 0 outside"]
+      ],
+      "settling": {
+        "scene": "endurance_13_gyroid_blocks_16k_15s",
+        "start_s": 14.5,
+        "end_s": 15,
+        "skip_prefix": "",
+        "frames": 6,
+        "rigid": 16384,
+        "speed_limit_m_s": 0.001,
+        "quiet": 16384,
+        "travel_bound_mm": {
+          "p50": 0,
+          "p99": 0.00027525627546011775,
+          "max": 0.0005960464477539062
+        },
+        "worst": "gb16k_013239"
+      }
+    },
+    {
+      "id": "14_gyroid_stack_100k",
+      "original_s": 1.5,
+      "output_hz": 10,
+      "steps": 1800,
+      "passed": 8,
+      "checks": 8,
+      "results": [
+        [true, "velocity-motion consistency: frame interval > 30 ms (skipped)"],
+        [true, "wrecker impact displaces >= 400 Gyroid bricks by >= 50 mm: 644 bodies displaced >= 0.05 m (>= 400)"],
+        [true, "no bricks tunnel below ground slab: 0 outside"],
+        [true, "total energy never explodes across 102,401 bodies: rise=0 <= 250"],
+        [true, "sampled SDF penetration <= 8 mm: 0.00121587 m <= 0.008 m"],
+        [true, "active GPU step p50 <= 45.0 ms on 102,401 SDF bodies (sleeping off): <= 45 (self-reported)"],
+        [true, "wrecker impact displaces >= 400 Gyroid bricks by >= 50 mm (extended run): 644 bodies displaced >= 0.05 m (>= 400)"],
+        [true, "no bricks tunnel below ground slab (extended run): 0 outside"]
+      ],
+      "settling": {
+        "scene": "endurance_14_gyroid_stack_100k_15s",
+        "start_s": 14.5,
+        "end_s": 15,
+        "skip_prefix": "",
+        "frames": 6,
+        "rigid": 102401,
+        "speed_limit_m_s": 0.001,
+        "quiet": 102401,
+        "travel_bound_mm": {
+          "p50": 0,
+          "p99": 0.00011920928955078125,
+          "max": 0.04112720489501953
+        },
+        "worst": "gbrick_083719"
+      }
+    }
+  ],
+  "gpu": "Apple M6"
+}

@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benchmarks · Signed Distance Physics</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./report.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Site">
+    <a href="../index.html" class="brand">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="1.6">
+          <ellipse cx="16" cy="16" rx="14" ry="7" transform="rotate(-38 16 16)"/>
+          <ellipse cx="16" cy="16" rx="14" ry="7" transform="rotate(38 16 16)"/>
+          <circle cx="16" cy="16" r="2.8" fill="currentColor"/>
+        </g>
+      </svg>
+      Signed Distance Physics
+    </a>
+    <a class="guide" href="../results/index.html">All runs</a>
+    <a class="action" href="../demo/?scene=04_vthread_nut_and_bolt&amp;play=1">Open simulator <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main>
+  <div class="heading">
+    <div>
+      <h1>GPU benchmarks and replays</h1>
+      <p id="metadata">Reading the verified run…</p>
+    </div>
+    <div class="summaries">
+      <a class="summary" id="summary" href="#suite"></a>
+      <a class="summary" id="review-summary" href="#checks"></a>
+    </div>
+  </div>
+  <p class="caption">The replays use the first verified run of <a href="https://github.com/mikolalysenko/sdf-avbd/releases/tag/v1.1.0">v1.1.0</a>.
+    <a href="../results/">Compare all runs</a> for timings and individual checks. Separate experiments identify the revisions they compare.</p>
+  <noscript>Download the <a href="latest.json">verified results</a> or the <a href="release.json">earlier results</a> as JSON.</noscript>
+  <div id="results" hidden>
+    <section class="feature" aria-labelledby="feature-title">
+      <div class="story">
+        <small>Scenario 04</small>
+        <h2 id="feature-title">V-thread nut and bolt</h2>
+        <p id="descent"></p>
+        <div class="actions">
+          <a id="thread" class="action">Run the scene <span aria-hidden="true">↗</span></a>
+          <a id="thread-cutaway">Watch the cutaway ↗</a>
+          <a href="../demo/?scene=04_vthread_nut_and_bolt&amp;play=1&amp;recording=1&amp;cutaway=1&amp;contacts=1">Play the contact recording ↗</a>
+          <a href="../demo/?scene=opposed_threads&amp;play=1">Compare three bolts →</a>
+          <a href="#torque">See the torque reverse ↓</a>
+          <a href="#thread-loads">Compare loaded stops ↓</a>
+          <a href="https://github.com/mikolalysenko/sdf-avbd/releases/download/v1.1.0/sdf-avbd-1.1.0-thread-runs.zip">Download thread runs (ZIP)</a>
+          <a href="#thread-neighbors">Add distant bodies ↓</a>
+        </div>
+      </div>
+      <figure>
+        <figcaption>
+          <span id="quantity" role="radiogroup" aria-label="Measured nut motion">
+            <label><input type="radio" name="quantity" value="height" checked><span>Height (mm)</span></label>
+            <label><input type="radio" name="quantity" value="turns"><span>Turns</span></label>
+            <label><input type="radio" name="quantity" value="speed"><span>Speed</span></label>
+          </span>
+          <span id="time"></span>
+        </figcaption>
+        <div id="chart">
+          <svg id="plot" role="img" aria-label="Nut height over time on the two measured builds"></svg>
+          <input id="scrub" type="range" min="0" step="1" aria-label="Inspect both trajectories at a time">
+        </div>
+        <div class="legend">
+          <span class="current" id="current"></span>
+          <span class="release" id="release"></span>
+        </div>
+        <div id="speed-info" hidden>
+          <label>Compare speeds on
+            <select id="speed-run">
+              <option value="fixed">Fixed</option>
+              <option value="release">Earlier</option>
+            </select>
+          </label>
+          <p class="caption">Both lines measure clockwise turns per second. The pose rate includes the position correction along the thread. The stored rate comes from angular velocity.</p>
+        </div>
+      </figure>
+    </section>
+
+    <div class="sections" role="navigation" aria-label="Benchmark sections">
+      <a href="#suite">Official suite</a>
+      <a href="#impact">100k impact</a>
+      <a href="#profile">GPU profile</a>
+      <a href="#rotation">Free rotation</a>
+      <a href="#offsets">Distant threads</a>
+      <a href="#pile-rates">Step rates</a>
+      <a href="#settling">Settling</a>
+      <a href="#mesh-speed">Mesh speeds</a>
+      <a href="#checks">All cases</a>
+    </div>
+    <section id="suite" aria-labelledby="table-title">
+      <div class="section-head">
+        <h2 id="table-title">Official suite</h2>
+        <label>View
+          <select id="run" aria-label="Official results to display"></select>
+        </label>
+      </div>
+      <p id="description" aria-live="polite"></p>
+      <div class="scroll" tabindex="0" aria-labelledby="table-title" role="region">
+        <table>
+          <thead>
+            <tr id="run-head">
+              <th scope="col">Scenario</th><th scope="col">Dynamic bodies</th>
+              <th scope="col">Median (ms)</th><th scope="col">p95 (ms)</th>
+              <th scope="col">Limit (ms)</th><th scope="col" class="budget">Limit used</th>
+              <th scope="col">Checks</th>
+            </tr>
+            <tr id="compare-head" hidden>
+              <th scope="col">Scenario</th><th scope="col">Dynamic bodies</th>
+              <th scope="col">Earlier (ms)</th><th scope="col">Fixed (ms)</th>
+              <th scope="col">Change</th><th scope="col" class="budget">Shorter / longer</th>
+              <th scope="col">Fixed checks</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p id="compare-note" class="caption" hidden>Change uses the earlier time as the denominator. Negative values mean shorter steps. Each build ran separately, so small differences may reflect run-to-run variation. The <a href="#profile">GPU profile</a> measures individual stages against an earlier baseline.</p>
+      <p class="caption">* The counts exclude velocity checks skipped by the verifier. The 16k and 100k trajectories are sampled 100 ms apart. Only the median is subject to the time limit. Select a score to inspect checks on either build or a scene name to open the simulator.</p>
+      <dialog id="details" aria-labelledby="case-heading">
+        <form method="dialog"><button class="action" autofocus>Close</button></form>
+        <small id="case-revision"></small>
+        <h2 id="case-heading"></h2>
+        <select id="check-run" aria-label="Show checks for build"></select>
+        <ul id="case-list"></ul>
+        <a id="case-scene">Open in the current simulator ↗</a>
+      </dialog>
+    </section>
+    <section id="impact" hidden aria-labelledby="impact-title">
+      <div class="section-head">
+        <h2 id="impact-title">100k stack impact</h2>
+        <a id="impact-link">Run live ↗</a>
+      </div>
+      <div class="impact-grid">
+        <div>
+          <small id="impact-source"></small>
+          <p class="impact-total"><strong id="impact-count"></strong> bricks</p>
+          <p id="impact-distance"></p>
+          <p id="impact-verifier"></p>
+        </div>
+        <figure>
+          <svg id="impact-map" role="img" aria-label="Bricks displaced by the wrecker"></svg>
+          <figcaption>
+            <span class="impact-key">Wrecker center</span>
+            <span id="impact-scale">Bricks per cell</span>
+          </figcaption>
+          <div class="replay-controls">
+            <button type="button" class="action" id="impact-play">Replay</button>
+            <input type="range" id="impact-seek" min="0" step="1" aria-label="Impact time">
+            <output id="impact-time" for="impact-seek"></output>
+          </div>
+        </figure>
+      </div>
+      <p id="impact-caption" class="caption"></p>
+    </section>
+    <section id="profile" hidden aria-labelledby="profile-heading">
+      <div class="section-head">
+        <h2 id="profile-heading">GPU time by stage</h2>
+        <label>Scene
+          <select id="profile-scene" aria-label="Scene to profile">
+            <option value="">All 14 scenarios</option>
+          </select>
+        </label>
+      </div>
+      <p id="profile-info"></p>
+      <div class="scroll" tabindex="0" aria-labelledby="profile-heading" role="region">
+        <table>
+          <thead><tr>
+            <th scope="col">Stage</th>
+            <th scope="col" id="baseline"></th>
+            <th scope="col" id="candidate"></th>
+            <th scope="col">Time change</th>
+            <th scope="col" class="profile-plot">GPU time (ms)</th>
+          </tr></thead>
+          <tbody id="profile-rows"></tbody>
+        </table>
+      </div>
+      <p class="caption">These are totals over every simulation step. We ran each scene four times on one GPU, with two runs of the newer build between two baseline runs. Each column averages the two runs for that build. The percentage shows the change in time relative to the earlier build. A positive value means more GPU time.</p>
+      <p class="caption">The profiler measures solver stages separately. Collision detection, prediction and rendering are outside this measurement. Use the official suite for full step timings.</p>
+      <a href="solver.json" download="sdf-profile.json">Download stage timings ↓</a>
+    </section>
+    <section id="rotation" hidden aria-labelledby="rotation-heading">
+      <div class="section-head">
+        <h2 id="rotation-heading">Torque-free rotation</h2>
+        <a href="../demo/?scene=free_tops&amp;play=1">Run three free tops ↗</a>
+      </div>
+      <p>Three identical boxes start at the same spin speed, each slightly off a different axis.
+        Watch the orange box flip near 1.9 s. The white dots mark the positive ends of the axes.</p>
+      <div class="rotation-grid">
+        <figure>
+          <figcaption>Axis tilt from the start <span>Recorded at 60 Hz · ½ speed</span></figcaption>
+          <div id="rotation-boxes"></div>
+          <div class="replay-controls">
+            <button type="button" class="action" id="rotation-play">Play</button>
+            <input type="range" id="rotation-seek" min="0" step="1" aria-label="Inspect all three body axes">
+            <output id="rotation-time" for="rotation-seek"></output>
+          </div>
+        </figure>
+        <div>
+          <label>Separate spin test
+            <select id="rotation-shape" aria-label="Box dimensions in the spin test">
+              <option>All 108 boxes</option>
+            </select>
+          </label>
+          <table>
+            <thead><tr><th scope="col">Peak drift</th><th scope="col" id="rotation-baseline"></th><th scope="col" id="rotation-candidate"></th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Energy</th><td id="rotation-baseline-energy"></td><td id="rotation-candidate-energy"></td></tr>
+              <tr><th scope="row">Angular momentum</th><td id="rotation-baseline-momentum"></td><td id="rotation-candidate-momentum"></td></tr>
+            </tbody>
+          </table>
+          <p class="caption" id="rotation-summary"></p>
+        </div>
+      </div>
+      <p class="caption"><span id="rotation-method"></span> <a href="rotation.json" download>Download samples and drift data ↓</a></p>
+    </section>
+    <section id="measurements" aria-labelledby="example-title">
+      <h2 id="example-title">Example measurements</h2>
+      <p>Open any example in the simulator or download the measurements, including the Git revision and GPU.</p>
+      <div id="thread-frames" role="group" aria-label="Opposite V-threads with rotation marks">
+        <figure>
+          <img src="opposed_threads_t0p00.png" width="540" height="330" loading="lazy"
+               alt="Three nuts start at the tops of their bolts.">
+          <figcaption><time datetime="PT0S">0.00 s</time> Equal starting heights</figcaption>
+        </figure>
+        <figure>
+          <img src="opposed_threads_t2p60.png" width="540" height="330" loading="lazy"
+               alt="The yellow nut in the middle has reached the bolt head. The red nut is still descending.">
+          <figcaption><time datetime="PT2.6S">2.60 s</time> Left-hand nut seated</figcaption>
+        </figure>
+        <figure>
+          <img src="opposed_threads_t3p50.png" width="540" height="330" loading="lazy"
+               alt="The red and yellow nuts have stopped on the bolt heads. The blue nut remains at the top.">
+          <figcaption><time datetime="PT3.5S">3.50 s</time> Both moving nuts seated</figcaption>
+        </figure>
+      </div>
+      <dl class="examples">
+        <dt><a href="../demo/?scene=opposed_threads&amp;play=1">Opposite V-threads ↗</a></dt>
+        <dd>
+          <span id="nut-summary">The yellow nut turns counterclockwise and the red nut turns clockwise. Higher friction holds the blue nut near the top.</span>
+          <a href="../demo/?scene=opposed_threads&amp;play=1&amp;cutaway=1">See all three in section ↗</a>
+          <figure id="nut-motion" hidden>
+            <figcaption>Turns from above <span>¼ speed · <code id="nut-build"></code></span></figcaption>
+            <div id="nut-readings"></div>
+            <div class="replay-controls">
+              <button type="button" class="action" id="nut-play">Play</button>
+              <input type="range" id="nut-seek" min="0" step="1" aria-label="Inspect height and turns for all three nuts">
+              <output id="nut-time" for="nut-seek"></output>
+            </div>
+            <p class="caption">CW means clockwise and CCW means counterclockwise. Each white mark starts at the right.</p>
+            <a href="opposed.json" download="opposed-threads.json">Download the recorded motion ↓</a>
+          </figure>
+        </dd>
+        <dt id="offsets" hidden>V-thread far from the origin</dt>
+        <dd id="offset-test" hidden>
+          <p>Moving the <a href="../demo/?scene=04_vthread_nut_and_bolt&amp;play=1&amp;spin=1">original bolt and nut</a> together should leave their motion unchanged. At 100 km, adjacent 32-bit heights are 7.8 mm apart. The solver keeps a local offset for each body.</p>
+          <div class="offset-controls">
+            <label>Vertical offset <select id="offset-height"></select></label>
+            <a id="offset-demo">Run at this height ↗</a>
+          </div>
+          <div id="offset-runs"></div>
+          <p class="caption" id="offset-note"></p>
+          <a href="thread-offsets.json" download>Download the five comparisons ↓</a>
+        </dd>
+        <dt id="torque"><a href="../demo/?scene=reversing_thread&amp;play=1">V-thread under reversing torque ↗</a></dt>
+        <dd>
+          <span id="torque-note">Watch the white stripe when the torque reverses. The nut keeps climbing before it returns to the seat.</span>
+          <figure id="torque-trace" hidden>
+            <figcaption>
+              <span id="torque-time"></span>
+              <span class="current" id="torque-height"></span>
+              <span id="torque-load"></span>
+              <span id="torque-spin"></span>
+            </figcaption>
+            <div id="torque-chart">
+              <svg id="torque-plot" role="img" aria-label="Measured nut height in millimeters and applied torque in newton meters over time"></svg>
+              <input id="torque-seek" type="range" min="0" step="1" aria-label="Inspect nut height, applied torque and spin at a recorded time">
+            </div>
+            <div id="torque-events">
+              <button class="action" type="button" id="torque-reverse">Torque reversed</button>
+              <button class="action" type="button" id="torque-peak">Peak height</button>
+              <button class="action" type="button" id="torque-end">Final frame</button>
+            </div>
+            <p class="caption">Positive torque and spin are counterclockwise. The meter shows the load during the last integration step. Spin comes from the stored angular velocity. <a href="torque.json" download="reversing-thread.json">Download samples ↓</a></p>
+          </figure>
+        </dd>
+        <dt id="thread-loads" hidden>Spin under load</dt>
+        <dd id="load-comparison" hidden>
+          <p id="load-summary"></p>
+          <p>How well does a seated nut resist torque? Both builds ran the same 16 starting angles on left and right threads, once near the origin and again with 100 km added to each coordinate.</p>
+          <div class="offset-controls">
+            <label>Offset
+              <select id="load-place">
+                <option value="all">Both</option>
+                <option value="0">0 m</option>
+                <option value="100000">100 km</option>
+              </select>
+            </label>
+            <label>Interval
+              <select id="load-window">
+                <option value="both">Both stops under load</option>
+                <option value="first_rad_s">First tightening</option>
+                <option value="second_rad_s">After returning</option>
+                <option value="unloaded_rad_s">After unloading</option>
+              </select>
+            </label>
+          </div>
+          <div id="load-results" aria-live="polite"></div>
+          <p class="caption" id="load-range"></p>
+          <p class="caption">The two stops cover 1–1.5 s and 4.45 s to torque release. The release time varies from 4.5 to 5.375 s. Each run ends at 6 s. <a href="thread-loads.json" download>Download all measurements ↓</a></p>
+        </dd>
+        <dt id="thread-neighbors" hidden>V-thread with distant bodies</dt>
+        <dd id="neighbor-panel" hidden>
+          <p id="neighbor-summary"></p>
+          <div class="offset-controls">
+            <label>Motion
+              <select id="neighbor-mode">
+                <option value="gravity">Gravity</option>
+                <option value="torque">Reversing torque</option>
+              </select>
+            </label>
+            <label>Extra spheres <select id="neighbor-count"></select></label>
+          </div>
+          <figure id="neighbor-trace">
+            <figcaption>Nut height above the bolt origin</figcaption>
+            <div id="neighbor-readings">
+              <span id="neighbor-prior"></span>
+              <span id="neighbor-latest"></span>
+            </div>
+            <div id="neighbor-chart">
+              <span id="neighbor-max"></span>
+              <svg id="neighbor-view" viewBox="0 0 600 126" preserveAspectRatio="none" role="img" aria-label="Nut height over time. The dashed line shows the earlier build.">
+                <path d="M0 4H600M0 63H600M0 122H600" stroke="var(--line)"/>
+                <polyline stroke="var(--prior)" stroke-dasharray="6 4"/>
+                <polyline stroke="var(--accent)"/>
+                <line y1="0" y2="126" stroke="var(--ink)"/>
+              </svg>
+              <span id="neighbor-min"></span>
+            </div>
+            <div class="replay-controls">
+              <button type="button" class="action" id="neighbor-play">Play</button>
+              <input type="range" id="neighbor-seek" min="0" step="1" aria-label="Inspect nut height in both builds">
+              <output id="neighbor-time" for="neighbor-seek"></output>
+            </div>
+            <div class="trace-actions">
+              <button type="button" class="action" id="neighbor-gap">Largest difference</button>
+              <button type="button" class="action" id="neighbor-end">Last frame</button>
+            </div>
+            <p class="caption" id="neighbor-result" aria-live="polite"></p>
+          </figure>
+          <p class="caption" id="neighbor-stop"></p>
+          <p class="caption">At each stop the nut must stay within 0.15 mm of the seat and spin no faster than 0.05 rad/s. It must also turn 7.70 ± 0.01 times under gravity or climb to at least 118 mm on reversal.</p>
+          <a href="thread-neighbors.json" download>Download the paired runs ↓</a>
+        </dd>
+        <dt><a href="../demo/?scene=slip_to_roll&amp;play=1">From sliding to rolling ↗</a></dt>
+        <dd>Four balls start at 0.7 m/s. Watch the stripes as the orange ball reverses its spin and the green ball speeds up. From front to back, they finish at 0.3, 0.5, 0.7 and 0.9 m/s.</dd>
+        <dt><a href="../demo/?scene=gyroid_ledges&amp;play=1">Tipping point ↗</a></dt>
+        <dd>The upper blocks start 0, 15, 48 and 64 mm off center. The first two columns stay balanced. Watch the 16 overhanging blocks turn from gold to blue as they land.</dd>
+        <dt id="burr"><a href="../demo/?scene=burr_puzzle_three_ways&amp;play=1">Six-piece burr puzzles ↗</a></dt>
+        <dd>
+          Only the notches hold these pieces together. One puzzle sits untouched, a 3.6 kg ball strikes the second and the third lands on a corner.
+          <figure id="burr-trace" hidden>
+            <div id="burr-groups" role="group" aria-label="Select a puzzle">
+              <button type="button" class="action" aria-pressed="true">Untouched</button>
+              <button type="button" class="action" aria-pressed="false">Struck</button>
+              <button type="button" class="action" aria-pressed="false">Thrown</button>
+            </div>
+            <figcaption>Largest change in spacing between pieces</figcaption>
+            <div id="burr-readings">
+              <span id="burr-prior"></span>
+              <span id="burr-latest"></span>
+            </div>
+            <div id="burr-chart">
+              <span id="burr-max"></span>
+              <svg id="burr-view" viewBox="0 0 600 126" preserveAspectRatio="none" role="img" aria-label="Maximum change in 3D spacing over four seconds. The dashed line shows the earlier build.">
+                <path d="M0 4H600M0 63H600M0 122H600" stroke="var(--line)"/>
+                <polyline stroke="var(--prior)" stroke-dasharray="6 4"/>
+                <polyline stroke="var(--accent)"/>
+                <line y1="0" y2="126" stroke="var(--ink)"/>
+              </svg>
+              <span>0 mm</span>
+            </div>
+            <div class="replay-controls">
+              <button type="button" class="action" id="burr-play">Play</button>
+              <input type="range" id="burr-seek" min="0" step="1" aria-label="Inspect both builds frame by frame">
+              <output id="burr-time" for="burr-seek"></output>
+            </div>
+            <p class="caption" id="burr-summary"></p>
+            <div class="trace-actions">
+              <button type="button" class="action" id="burr-before">Earlier peak</button>
+              <button type="button" class="action" id="burr-after">New peak</button>
+              <a href="burr.json" download="burr-comparison.json">Download both traces and checks ↓</a>
+            </div>
+          </figure>
+        </dd>
+        <dt id="chain"><a href="../demo/?scene=heavy_tip_torus_chain&amp;play=1">Heavy-tip chain ↗</a></dt>
+        <dd>
+          <span id="chain-summary">A chain of 12 rings swings from a fixed end. Contact alone holds the rings together.</span>
+          <figure id="chain-motion" hidden>
+            <figcaption>
+              <span id="chain-height"></span>
+              <span id="chain-spacing"></span>
+              <span id="chain-source"></span>
+            </figcaption>
+            <svg id="chain-view" viewBox="-740 -865 1480 840" role="img"
+                 aria-label="Side view of the recorded link centres. The tip is orange and its path is traced across the swing.">
+              <line id="chain-floor" x1="-710" x2="710" stroke="var(--muted)" stroke-width="3" stroke-dasharray="12 10"/>
+              <polyline id="chain-path" fill="none" stroke="var(--prior)" opacity=".5" stroke-width="4"/>
+              <polyline id="chain-line" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linejoin="round"/>
+            </svg>
+            <div class="replay-controls">
+              <button type="button" class="action" id="chain-play">Play</button>
+              <input type="range" id="chain-seek" min="0" step="1" aria-label="Inspect the recorded swing">
+              <output id="chain-time" for="chain-seek"></output>
+            </div>
+            <p class="caption">The dashed line marks the <span id="chain-limit"></span> minimum. Spacing is the largest 3D distance between adjacent ring centres in this frame.</p>
+            <div class="trace-actions">
+              <button type="button" class="action" id="chain-low">Lowest tip</button>
+              <a href="chain.json" download="heavy-tip-chain.json">Download positions and checks ↓</a>
+            </div>
+          </figure>
+        </dd>
+        <dt><a href="../demo/?scene=gyroid_interlock_array_1296">1,296 gyroid pairs ↗</a></dt>
+        <dd>The 2,592 bodies slide together until the lattice walls meet. <a data-reading="rms" href="?case=gyroid_interlock_array_1296#checks">Inspect speed and overlap</a>.</dd>
+        <dt><a href="../demo/?scene=ring_raceways">Ring raceways ↗</a></dt>
+        <dd>Follow 16 beads around their tracks and <a href="?case=ring_raceways#checks">compare the measured lap rates and radial errors</a>.</dd>
+        <dt><a href="../demo/?scene=pendulum_wave">Pendulum wave ↗</a></dt>
+        <dd><a href="?case=pendulum_wave#checks">Compare the measured periods</a> of 256 pendulums with the elliptic-integral reference.</dd>
+        <dt><a href="../demo/?scene=loco_crowd&amp;follow=hopper_3&amp;play=1">Hopper landing ↗</a></dt>
+        <dd>Follow the third hopper inside the center ring. Near 9.95 s it lands beside the wall. <a href="?case=loco_crowd#checks">Check all three hoppers against the 0.4 radian tilt limit</a>.</dd>
+        <dt id="pen"><a href="../demo/?scene=loco_pen&amp;play=1">Seven creatures in a pen ↗</a></dt>
+        <dd>Lift the six-legged walker by the top of its back and lower it onto the floor. <a data-reading="overlap" href="?case=loco_pen#checks">Inspect the separate 12-second run</a>.</dd>
+        <dt><a href="../demo/?scene=loco_octopus&amp;play=1">Crawling octopuses ↗</a></dt>
+        <dd>Watch the three octopuses crawl and turn. <a data-reading="overlap" href="?case=loco_octopus#checks">Check posture and travel over 12 seconds</a>.</dd>
+        <dt><a href="../demo/?scene=mesh_drop_pair&amp;play=1">Tilted gear and knot ↗</a></dt>
+        <dd>The gear and knot use sampled distance grids. <a data-reading="overlap" href="?case=mesh_drop_pair#checks">Check contact depth and final speeds</a>.</dd>
+        <dt><a href="../demo/?scene=mesh_pile_512&amp;play=1">512-body pile ↗</a></dt>
+        <dd>The pile settled at three step rates. The solver took more substeps at the lower rates to keep gravity from moving small features too far between contact searches.</dd>
+      </dl>
+      <div class="scroll" id="pile-rates">
+        <table aria-label="Step rates for the 512-body pile" aria-describedby="pile-info">
+          <thead>
+            <tr><th>Step rate</th><th>GPU substeps</th><th>Output</th><th>Peak overlap</th><th>Final overlap</th><th>Top final speed</th></tr>
+          </thead>
+          <tbody id="rate-rows"></tbody>
+        </table>
+      </div>
+      <p class="caption" id="pile-info"><span id="rate-build">Reading the 512-body runs…</span> The example uses 120 Hz. Peak overlap is sampled at output frames, so a lower output rate can miss peaks. <a href="pile-rates.json" download>Download results ↓</a></p>
+    </section>
+    <section aria-labelledby="settling-title" id="settling" hidden>
+      <div class="section-head">
+        <h2 id="settling-title">Motion near rest</h2>
+        <label id="settling-selector" hidden>Duration
+          <select id="settling-run">
+            <option value="original">Original runs</option>
+            <option value="15">15-second trials</option>
+          </select>
+        </label>
+      </div>
+      <p>How far can the surface of a slow body move? This table compares saved poses over the final half-second. A body counts as slow if linear speed plus radius times angular speed stayed at or below 1 mm/s at every sample.</p>
+      <div id="endurance" hidden>
+        <p class="caption"><strong id="endurance-score"></strong> · <a href="endurance.json" download>Download trials ↓</a></p>
+        <p class="caption">These four trials repeat the end checks at 15 s with the original limits. The table covers 14.5 to 15 s. These trials are separate from the official suite.</p>
+      </div>
+      <p class="caption" id="settling-key" hidden>The second line in each row shows an earlier run with the same sampling and speed limit. The set of slow bodies can change between runs. <a href="settling-prior.json" download>Earlier measurements&nbsp;↓</a></p>
+      <div class="scroll">
+        <table aria-label="Upper bounds on travel for slow bodies" aria-describedby="settling-info">
+          <thead>
+            <tr><th>Scene</th><th>Slow / tracked</th><th>Samples</th><th>Median (mm)</th><th>p99 (mm)</th><th>Max (mm)</th></tr>
+          </thead>
+          <tbody id="settling-rows"></tbody>
+        </table>
+      </div>
+      <p class="caption" id="settling-info"><span id="settling-build"></span> For each slow body we add the translation and the largest possible displacement from rotation between consecutive samples. These bounds can miss motion between samples. Launcher shots are excluded. These measurements are separate from the pass counts.</p>
+    </section>
+    <section aria-labelledby="mesh-speed-heading" id="mesh-speed" hidden>
+      <div class="section-head">
+        <h2 id="mesh-speed-heading">Peak speed near the end</h2>
+        <select id="mesh-case" aria-label="Mesh example to inspect"></select>
+      </div>
+      <p id="peak-about"></p>
+      <p class="caption" id="mesh-steps"></p>
+      <figure class="peak-chart">
+        <figcaption>
+          <strong id="peak-time"></strong>
+          <span id="peak-threshold"></span>
+        </figcaption>
+        <div id="peak-plot">
+          <div id="peak-bars" aria-hidden="true"></div>
+          <div id="peak-limit" aria-hidden="true"></div>
+          <input id="peak-sample" type="range" min="0" step="1" aria-label="Inspect a speed sample">
+        </div>
+        <div class="peak-axis"><span id="peak-start"></span><span id="peak-end"></span></div>
+        <div class="peak-readings">
+          <div id="peak-previous" hidden>
+            <span class="release" id="previous-build"></span>
+            <strong id="previous-value"></strong>
+            <span id="previous-count"></span>
+            <span id="previous-body"></span>
+          </div>
+          <div>
+            <span class="current" id="peak-build"></span>
+            <strong id="peak-value"></strong>
+            <span id="peak-count"></span>
+            <span id="peak-body"></span>
+          </div>
+        </div>
+      </figure>
+      <p class="caption">Each bar shows the fastest target at that time, excluding launcher shots. The dashed line marks the speed limit. Only the final sample counts toward the check. Select a time or use the arrow keys to compare samples. <a id="peak-case-link">View checks ↗</a> <a id="peak-source" href="mesh-prior.json" download hidden>Earlier samples ↓</a></p>
+    </section>
+    <section aria-labelledby="checks-heading" id="checks" hidden>
+      <div class="section-head">
+        <h2 id="checks-heading">Examples</h2>
+        <input type="search" id="filter" aria-label="Find an example" placeholder="Find a case…" autocomplete="off">
+      </div>
+      <p id="checks-info"></p>
+      <div class="review-totals">
+        <strong id="review-count"></strong>
+        <label><input id="failed-only" type="checkbox"> Failed cases only</label>
+      </div>
+      <p id="matches" role="status"></p>
+      <div id="check-groups"></div>
+      <p class="caption">Open a case for its individual checks. Additional measurements, such as period error and interlock counts, are separate from the score. Times are medians in milliseconds per step. <a href="../results/">Compare timings across runs</a>.</p>
+      <a href="examples.json" download="sdf-examples.json">Download results ↓</a>
+    </section>
+    <footer>
+      <h2>How to read these results</h2>
+      <p>Each run used the native WebGPU CLI with sleeping disabled. The numbers cover full simulation steps, including collision detection, constraint solving and integration. Browser frame times also include rendering.</p>
+      <p>Checks include motion, contact, conservation and timing where applicable. The plot uses recorded poses at 120 Hz. A position correction along the thread makes the nut’s visible rotation faster than its stored angular velocity during descent.</p>
+      <p>Node 26.13.0 · webgpu 0.6.2 · Python 3.12.16 · NumPy 2.5.5. The mesh examples use the JavaScript grid checker.</p>
+      <div class="downloads">
+        <a href="latest.json" download="sdf-verified.json">Verified run ↓</a>
+        <a href="release.json" download="sdf-release.json">Earlier run ↓</a>
+        <a href="https://github.com/mikolalysenko/sdf-avbd/blob/v1.1.0/verify.py">Verifier ↗</a>
+        <a href="https://github.com/mikolalysenko/sdf-avbd/blob/v1.1.0/scripts/mesh_check.mjs">Grid checker ↗</a>
+      </div>
+    </footer>
+  </div>
+</main>
+<script type="module" src="./report.js"></script>
+</body>
+</html>

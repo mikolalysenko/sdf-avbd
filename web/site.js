@@ -22,6 +22,15 @@ export function h(tag, attrs, ...kids) {
   for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid);
   return el;
 }
+// Use the release for this copy of the site, even in an older downloaded build.
+export function releaseLink(build) {
+  const tag = 'v' + build.version;
+  return h('a', {
+    id: 'release-link', href: REPO + '/releases/tag/' + tag,
+    title: build.commit + ' · ' + build.subject,
+    'aria-label': 'GitHub release ' + tag + ', build ' + build.commit,
+  }, tag + ' ↗');
+}
 export function s(tag, attrs, ...kids) {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [k, v] of Object.entries(attrs || {})) if (v != null) el.setAttribute(k, v);
@@ -30,6 +39,12 @@ export function s(tag, attrs, ...kids) {
 }
 
 // numbers
+// Run timestamps are UTC. Long collections can span midnight.
+export function measurementDates({ started, finished }) {
+  const days = [started, finished].filter(Boolean).map(t => t.slice(0, 10));
+  return [...new Set(days)].join(' to ') + (days.length ? ' UTC' : '');
+}
+
 export const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
 export const fmtMs = (x) => (x == null ? '–' : x < 0.995 ? `${x.toFixed(3)} ms` : x < 9.95 ? `${x.toFixed(2)} ms` : `${x.toFixed(1)} ms`);
 export const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(Math.round(n)));
@@ -50,7 +65,39 @@ export const verdictLabel = (scene) => {
 };
 export const statusChip = (scene) => h('span', { class: `status ${verdict(scene)}` }, verdictLabel(scene));
 export const stepMs = (scene) => median(scene.runs.map((r) => r.step_ms_p50));
-export const checksLine = (scene) => scene.runs.map((r) => (r.sim_failed ? 'no run' : `${r.passed}/${r.total}`)).join(' · ');
+// The fixture title describes nominal motion. Use the measured endpoint
+// only if the trace metadata and first-run timings match the table.
+export function threadCaption(scene, results, report) {
+  const trace = report?.trace;
+  if (!scene || !results?.commit || results.commit !== report?.revision || scene.id !== trace?.id ||
+      report.date !== results.started?.slice(0, 10) || report.gpu !== results.environment.gpu ||
+      trace.columns?.join() !== 'height_mm,clockwise_turns') return null;
+  const run = scene.runs?.[0];
+  const entry = report.scenes?.find(row => row.id === scene.id);
+  if (!entry || !run || entry.p50_ms !== run.step_ms_p50 || entry.p95_ms !== run.step_ms_p95) return null;
+  const end = trace.samples?.at(-1);
+  if (!end || !Number.isFinite(end[0]) || !Number.isFinite(end[1])) return null;
+  return `In the first run the nut turned ${end[1].toFixed(2)} times and finished at ${end[0].toFixed(2)} mm.`;
+}
+
+// The verifier credits a skipped consistency check. Count only measured
+// checks here, retaining the original score in the downloadable results.
+export const measuredScore = (r) => r.sim_failed ? 'no run' : `${r.passed - (r.skipped || 0)}/${r.total - (r.skipped || 0)}`;
+// A passing check and an identical trajectory are separate observations.
+export function repeatedTrajectory({ runs }) {
+  if (runs.length < 2 || !runs.every(r => !r.sim_failed && /^[0-9a-f]{64}$/.test(r.trajectory_sha256))) return null;
+  return runs.every(r => r.trajectory_sha256 === runs[0].trajectory_sha256);
+}
+export const checksLine = (scene) => scene.runs.map(measuredScore).join(' · ');
+export function checkBadge(check) {
+  const seen = check.runs.filter(Boolean);
+  const tested = seen.filter(r => !r.skipped);
+  if (seen.length === check.runs.length && !tested.length) return h('span', { class: 'status skipped' }, 'skip');
+  const ok = tested.filter(r => r.pass).length;
+  const all = seen.length === check.runs.length && ok === tested.length;
+  return h('span', { class: 'status ' + (all ? 'pass' : ok ? 'mixed' : 'fail') },
+    all ? 'pass' : ok ? ok + '/' + check.runs.length : 'fail');
+}
 
 // One tooltip for the page. show(node | string, x, y) in client coordinates.
 let tipEl = null;
@@ -92,9 +139,141 @@ export function decades(lo, hi) {
   return out;
 }
 
+export const cameraKey = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+
+// Keep camera and contact controls in sync with live links. A recording can
+// stand in for a different view only on the same scene and time grid.
+export function recordedViews(id, media) {
+  const main = media?.scenes?.[id];
+  if (!main) return [];
+  const views = [[id, main.camera?.split(',')[0] || 'Overview']];
+  for (const [name, shot] of Object.entries(media.scenes)) {
+    if (name === id || shot.frames !== main.frames || shot.speed !== main.speed) continue;
+    if (shot.scene === id && shot.preset) views.push([name, shot.preset]);
+    else if (!shot.scene && name === id + '_contacts') views.push([name, 'Contacts']);
+  }
+  return views;
+}
+
+export function recordingFor(id, media, params) {
+  const names = new Set(recordedViews(id, media).map(([key]) => key));
+  const camera = params.get('cutaway') === '1' ? 'cutaway' : params.get('camera');
+  const follow = params.get('follow');
+  const chosen = camera ? id + '_' + cameraKey(camera) : id;
+  if (!camera && follow) {
+    // A slug can erase differences in case or punctuation. Match the exact body name.
+    const key = id + '_follow_' + cameraKey(follow);
+    if (params.get('contacts') === '1' && names.has(key + '_contacts') &&
+        media.scenes[key + '_contacts'].follow === follow) return key + '_contacts';
+    if (names.has(key) && media.scenes[key].follow === follow) return key;
+  }
+  if (params.get('contacts') === '1') {
+    if (names.has(chosen + '_contacts')) return chosen + '_contacts';
+    if (!names.has(chosen) && names.has(id + '_contacts')) return id + '_contacts';
+  }
+  return names.has(chosen) ? chosen : id;
+}
+
+// Changing angles updates only the view. Keep the caller’s playback mode,
+// vertical offset, spin settings and deployment path intact.
+export function viewURL(href, id, media, key) {
+  if (!recordedViews(id, media).some(([name]) => name === key)) throw Error('Unknown view for ' + id);
+  const url = new URL(href);
+  const params = url.searchParams;
+  params.set('scene', id);
+  for (const name of ['camera', 'cutaway', 'contacts', 'follow']) params.delete(name);
+  const suffix = key.slice(id.length);
+  const view = suffix.replace(/_contacts$/, '').slice(1);
+  const { follow } = media.scenes[key];
+  if (suffix.endsWith('_contacts')) params.set('contacts', '1');
+  if (follow) params.set('follow', follow);
+  else if (view === 'cutaway') params.set('cutaway', '1');
+  else if (view) params.set('camera', view);
+  return url;
+}
+
+// Setting src clears currentTime and playbackRate until metadata arrives.
+// Keep the requested position through rapid changes of camera.
+const loadingView = new WeakMap();
+
+export function closeRecording(video) {
+  loadingView.delete(video);
+  video.onloadedmetadata = null;
+  video.pause();
+  if (video.src.startsWith('blob:')) URL.revokeObjectURL(video.src);
+}
+
+function loadRecording(video, src, time = 0, rate = 1) {
+  video.dataset.recording = src;
+  const target = { time, rate };
+  loadingView.set(video, target);
+  const restore = () => {
+    if (loadingView.get(video) !== target) return;
+    loadingView.delete(video);
+    video.onloadedmetadata = null;
+    if (target.time) video.currentTime = Math.min(target.time, video.duration);
+    video.playbackRate = target.rate;
+  };
+  video.onloadedmetadata = async function ready() {
+    if (loadingView.get(video) !== target) return;
+    if (video.seekable.length && video.seekable.end(0) > 0) return restore();
+
+    // A static server without byte ranges can still play a clip linearly.
+    // Keep that playback available while obtaining a seekable local copy.
+    video.playbackRate = target.rate;
+    try {
+      const response = await fetch(src);
+      if (!response.ok) return;
+      const blob = await response.blob();
+      if (video.onloadedmetadata !== ready || !video.isConnected) return;
+      const playing = !video.paused;
+      target.time = Math.max(target.time, video.currentTime);
+      target.rate = video.playbackRate;
+      video.onloadedmetadata = restore;
+      video.src = URL.createObjectURL(blob);
+      if (playing) video.play().catch(() => {});
+    } catch {
+      // The original stream is still usable.
+    } finally {
+      if (video.onloadedmetadata === ready) {
+        video.onloadedmetadata = null;
+        loadingView.delete(video);
+      }
+    }
+  };
+  video.src = src;
+}
+
+// Alternate angles use the same frame schedule. Switching cameras keeps
+// the playhead at the same point in the simulation, including when paused.
+export function player(id, media, { initial = id, autoplay = false, onView } = {}) {
+  const video = clip(initial, { controls: true, autoplay });
+  const views = recordedViews(id, media);
+  if (views.length < 2) return video;
+  const buttons = views.map(([key, label], i) => h('button', {
+    type: 'button', 'aria-pressed': String(key === initial),
+    onclick() {
+      if (buttons[i].getAttribute('aria-pressed') === 'true') return;
+      const pending = loadingView.get(video);
+      const playing = !video.paused;
+      const time = Math.max(video.currentTime, pending?.time ?? 0);
+      const rate = pending?.rate ?? video.playbackRate;
+      closeRecording(video);
+      video.autoplay = false;
+      video.poster = new URL(`media/${key}_1.jpg`, ROOT).href;
+      video.setAttribute('aria-label', `Recording of ${id.replaceAll('_', ' ')} · ${label}`);
+      loadRecording(video, new URL(`media/${key}.mp4`, ROOT).href, time, rate);
+      if (playing) video.play().catch(() => {});
+      buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
+      onView?.(key);
+    },
+  }, label));
+  return h('div', { class: 'player' }, video,
+    h('div', { class: 'angles', role: 'group', 'aria-label': 'Recorded view' }, buttons));
+}
+
 // A recording. With autoplay or controls it is a plain video with a still as its poster. Otherwise it is the
-// still (an image the browser loads lazily) and the clip is fetched and laid over it while the pointer is on it
-// or it has focus.
+// still (an image the browser loads lazily) until hover, tap or keyboard activation.
 export function clip(id, { autoplay = false, controls = false, thumb = false } = {}) {
   const still = new URL(`media/${id}_${thumb ? 'thumb' : '1'}.jpg`, ROOT).href, src = new URL(`media/${id}.mp4`, ROOT).href;
   const label = `Recording of ${id.replace(/_/g, ' ')}`;
@@ -109,20 +288,30 @@ export function clip(id, { autoplay = false, controls = false, thumb = false } =
     v.poster = still;
     v.controls = controls;
     v.autoplay = autoplay;
-    v.src = src;
+    loadRecording(v, src);
     return v;
   }
   const img = h('img', { src: still, alt: label, loading: 'lazy', decoding: 'async' });
-  const box = h('div', { class: 'shot clip', tabindex: '0', role: 'img', 'aria-label': `${label}; plays while pointed at` }, img);
+  const box = h('button', { class: 'shot clip', type: 'button', 'aria-label': label, 'aria-pressed': 'false' }, img);
   let v = null;
   const play = () => {
-    if (!v) { v = video(); v.src = src; box.append(v); }
+    if (!v) {
+      v = video();
+      v.src = src;
+      const reflect = () => box.setAttribute('aria-pressed', String(!v.paused));
+      v.addEventListener('play', reflect);
+      v.addEventListener('pause', reflect);
+      box.append(v);
+    }
     v.play().catch(() => {});
   };
-  const stop = () => v && v.pause();
-  box.addEventListener('pointerenter', play);
-  box.addEventListener('pointerleave', stop);
-  box.addEventListener('focus', play);
+  const stop = () => v?.pause();
+  // A tap also emits enter, leave and focus before click. Only the
+  // click should toggle playback for touch or keyboard activation.
+  box.addEventListener('pointerenter', e => {
+    if (e.pointerType === 'mouse' && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
+  });
+  box.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') stop(); });
   box.addEventListener('blur', stop);
   box.addEventListener('click', () => (v && !v.paused ? stop() : play()));
   return box;

@@ -44,6 +44,7 @@ function copy(from, to, keep = () => true) {
 }
 
 copy(path.join(ROOT, 'web'), out);
+copy(path.join(ROOT, 'src', 'server.js'), path.join(out, 'serve.mjs'));
 copy(path.join(ROOT, 'src', 'core'), path.join(out, 'src', 'core'));
 copy(path.join(ROOT, 'src', 'gpu'), path.join(out, 'src', 'gpu'));
 copy(path.join(ROOT, 'scenarios'), path.join(out, 'scenarios'), (f) => f.endsWith('.json'));
@@ -52,8 +53,8 @@ if (media) copy(media, path.join(out, 'media'), (f) => /\.(jpg|png|webp|mp4|json
 
 fs.mkdirSync(path.join(out, 'data'), { recursive: true });
 const scenes = listScenes(ROOT);
-fs.writeFileSync(path.join(out, 'data', 'scenes.json'), JSON.stringify({ scenes }));
-fs.writeFileSync(path.join(out, 'data', 'build.json'), JSON.stringify({ ...buildInfo(ROOT), static: true }));
+fs.writeFileSync(path.join(out, 'data', 'scenes.json'), JSON.stringify({ scenes, hasRecordings: fs.existsSync(path.join(out, 'media', 'media.json')) }));
+fs.writeFileSync(path.join(out, 'data', 'build.json'), JSON.stringify({ ...await buildInfo(ROOT), static: true }));
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 
 console.log(`${out}: ${files + 3} files, ${(bytes / 1048576).toFixed(1)} MB, ${scenes.length} scenes${media ? '' : ', no media'}`);
