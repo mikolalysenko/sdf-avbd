@@ -1,6 +1,6 @@
 # Example scenes
 
-Fifty-one scenes in the same `sdp-scenario-2` format as `scenarios/`. They are not part of the benchmark suite and
+Fifty-six scenes in the same `sdp-scenario-2` format as `scenarios/`. They are not part of the benchmark suite and
 are not checksum-locked. The live demo lists every `*.json` file here.
 
 Each file carries a `source` (where the scene came from), `notes` (what it shows and the oracle behind it) and
@@ -15,16 +15,230 @@ scripts/run_examples.sh OUT_DIR        # every scene here: simulate, verify, ext
 uv run --with numpy python3 verify.py check examples/gyroid_interlock_pair.json OUT/gyroid_interlock_pair
 ```
 
-**Which scenes pass their checks today is in [`RESULTS.md`](../RESULTS.md)** and on the
-[results page](https://mikolalysenko.github.io/sdf-avbd/results/), from fresh runs of every scene. Not all
-do. The checks of the ported scenes are oracles for the physics (keep the energy, stay interlocked, come to rest
-where a rigid body would), and several of those scenes are here because they are hard. The checks of the creature
-and tentacle scenes are regression limits set from measured runs, as their sections say. The sections below are
-notes from when each family of scenes was written; their measurements carry their own dates and were not all
-repeated since.
+All 56 examples passed in the December 17 run, with 531 measured checks. See the
+[summary](../RESULTS.md) or the [individual checks](https://mikolalysenko.github.io/sdf-avbd/results/).
+The ported scenes test physical behavior such as conservation of energy, interlocking and settling.
+The creatures and tentacles use regression limits from earlier runs.
+The dated development notes below describe earlier measurements and their limitations.
 
 A `source` that names `sdf-contact` or `sdf-reimplementation-challenge` refers to earlier projects the scene was
 ported from; they are not part of this repository.
+
+Check the 21 generated examples without overwriting any files by running
+`python3 -B examples/tools/check_generators.py`. The toy box starts with the weight
+7 mm off center along each horizontal axis. Watch it compress the toy, slide off and
+let the eyes and ears retract. The hoop heights in `tentacle_stir` use the same
+calculation across Python versions so regeneration preserves the initial positions.
+
+## Free rotation
+
+Open [free_tops](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=free_tops&play=1) to compare three torque-free
+boxes. The green box turns about its long axis, the orange box about its middle axis and the blue
+box about its shortest axis. All three start slightly off-axis with the same spin speed. Watch
+the orange box tumble around 1.9 seconds. The long and short axes stay close to their starting
+directions while the middle axis reverses.
+
+The example checks each rotation against an independent Euler-top integration and checks each
+box's energy and momentum separately. Run the same four seconds offscreen with
+
+```sh
+./sdf-sim examples/free_tops.json OUT/free_tops
+uv run --with numpy python3 verify.py check examples/free_tops.json OUT/free_tops
+```
+
+## V-threads
+
+[Watch the cutaway](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=04_vthread_nut_and_bolt&cutaway=1&recording=1&play=1)
+to follow the nut from 200 mm down to the 78 mm seat. Inspect its [recorded motion](https://mikolalysenko.github.io/sdf-avbd/benchmarks/#nut-motion)
+or [download all three trajectories](https://github.com/mikolalysenko/sdf-avbd/releases/tag/v1.1.0).
+
+Open [opposed_threads](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=opposed_threads&play=1).
+The nuts start at the same height, with no joints, motors or prescribed motion. Choose **Top-Down** to
+follow their white stripes, or **Front-Side Profile** to see when they land. Use **Controls → Spin**
+to show or hide the stripes. The option changes only the renderer. Use `&spin=1` or `&spin=0` on a
+scene link to override `demo.show_spin` when the page opens.
+
+[Replay the single nut](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=04_vthread_nut_and_bolt&play=1&spin=1) with the same
+marks or [watch it in section](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=04_vthread_nut_and_bolt&play=1&spin=1&cutaway=1).
+Open **Controls → Camera Preset → Cutaway** to see inside any scene, including the
+[three nuts](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=opposed_threads&play=1&cutaway=1) and the
+[16k bin](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=13_gyroid_blocks_16k&play=1&cutaway=1).
+The section passes through the camera target and faces the viewer. Orbit to rotate the cut.
+Hatching marks the exposed material. You can grab it through the hidden side.
+
+[Show contacts in the cutaway](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=04_vthread_nut_and_bolt&play=1&cutaway=1&contacts=1)
+to see which parts of the thread carry the load. A yellow cross marks each contact
+and the cyan line shows its normal. Contacts on the far side can project over the center
+of the bolt. Pause and drag the background to rotate the section.
+
+```sh
+node scripts/render_audit.js scenarios/04_vthread_nut_and_bolt.json OUT/nut --spin --cutaway --times 0,1.75,3.5
+```
+
+| From left to right | Pitch | Friction | What to watch for |
+|---|---:|---:|---|
+| Right-hand thread | 16 mm | 0.012 | The nut turns clockwise viewed from above and stops on the head. |
+| Left-hand thread | 20 mm | 0.012 | It turns the other way and seats first. |
+| High-friction control | 16 mm | 0.1 | It takes up the clearance and stays near the top. |
+
+The [single-bolt benchmark](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=04_vthread_nut_and_bolt&play=1) uses the first
+assembly. [Inspect all 13 checks](https://mikolalysenko.github.io/sdf-avbd/benchmarks/?case=opposed_threads#checks)
+or check both thread directions, alignment, seating, spin, static friction and overlap together locally.
+
+```sh
+./sdf-sim examples/opposed_threads.json OUT/opposed_threads
+uv run --with numpy python3 verify.py check examples/opposed_threads.json OUT/opposed_threads
+```
+
+In the December 17 measurements the [three-nut run](https://mikolalysenko.github.io/sdf-avbd/benchmarks/#thread-frames)
+passed all 13 checks. The red nut completed 7.70 clockwise turns and the yellow nut completed
+6.16 counterclockwise turns, viewed from above. Their lead errors were 0.001 mm and 0.038 mm.
+The high-friction nut ended at 198.79 mm. Use [**Replay**](https://mikolalysenko.github.io/sdf-avbd/benchmarks/#nut-motion) below the three frames to
+follow the marks from above at quarter speed. Move the slider with the arrow keys
+to step through all 421 samples. In the downloaded motion data positive turns are
+clockwise and negative turns are counterclockwise.
+
+To reproduce the website frames and the motion data from a clean checkout, run
+
+```sh
+node scripts/render_audit.js examples/opposed_threads.json OUT/threads --size 540x330 --times 0,2.6,3.5
+uv run --with numpy python3 verify.py check examples/opposed_threads.json OUT/opposed_threads > OUT/opposed_threads.verify.txt
+node scripts/thread_report.mjs "$(git rev-parse --short HEAD)" examples/opposed_threads.json OUT/opposed_threads > OUT/opposed.json
+```
+
+### Position and clearance checks
+
+Run `node --test test/gpuGuidedContact.test.js` to exercise the nut with small
+initial offsets, a tilt and translations of the whole assembly up to 100 km.
+[Compare five world heights](https://mikolalysenko.github.io/sdf-avbd/benchmarks/#offsets) in the benchmark report.
+Choose **Run at this height** to launch the live scene, or
+[watch at 100 km](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=04_vthread_nut_and_bolt&play=1&spin=1&offset=100000).
+The optional `offset` value is a vertical translation in meters. Reset keeps it.
+Choosing another scene loads that scene at its original position.
+[Compare 20 runs with bystanders](https://mikolalysenko.github.io/sdf-avbd/benchmarks/#thread-neighbors)
+to see both thread motions with up to 1,100 distant bodies. These bodies sit on separate
+plates well clear of the bolts. As the number of active bodies changes the GPU has to distribute
+the work differently. All 20 runs passed with the updated shader code.
+
+The tests measure height and energy relative to the bolt. They check the screw
+lead during descent and require the nut to stay on the seat for the final eight
+frames. The CLI writes `float64` records for the distant assembly so a reader
+can recover sub-millimetre motion from the trajectory.
+
+### Reversing the torque on a V-thread
+
+Open [reversing_thread](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=reversing_thread&play=1). The nut starts at
+88 mm on a right-hand thread with 16 mm pitch. Watch the white stripe from above. The arrow in the
+meter shows the direction of the applied torque about the world Z axis. The nut can still be spinning
+the other way.
+
+| Time | Applied torque | Motion |
+|---|---:|---|
+| 0–1 s | 0 N·m | Gravity brings the nut down to the head. |
+| 1–1.5 s | −0.20 N·m | Clockwise torque holds it on the seat. |
+| 1.5–2.5 s | +0.20 N·m | Counterclockwise torque backs it off the head. |
+| 2.5–4.75 s | −0.20 N·m | It coasts up, reverses and tightens again. |
+| 4.75–6 s | 0 N·m | The nut stays seated. |
+
+To show the same meter in another scene, set `demo.z_torque_meter` to the body name.
+It sums the active Z components of the body's explicit torque pulses. Set `demo.show_spin`
+to `true` to paint a stripe on each dynamic body. Neither display changes the simulated loads.
+
+```sh
+./sdf-sim examples/reversing_thread.json OUT/reversing_thread
+uv run --with numpy python3 verify.py check examples/reversing_thread.json OUT/reversing_thread
+```
+
+[Compare spin under load](https://mikolalysenko.github.io/sdf-avbd/benchmarks/#thread-loads) across
+16 starting angles, both thread directions and two offsets. The comparison measures absolute
+axial spin at 120 Hz from 1–1.5 s, from 4.45 s to release, and from release through 6 s.
+It also checks that each nut rises to at least 118 mm before returning to the seat.
+All 64 nuts stayed below 0.05 rad/s in both loaded intervals. To repeat the comparison, point `BASE` and `NEW` at two clean checkouts
+with dependencies installed and `OUT` at a scratch directory.
+
+```sh
+node scripts/thread_loads.mjs "$BASE" "$NEW" "$OUT" > "$OUT/thread-loads.json"
+```
+
+### Heavy-tip chain
+
+[Run the live chain](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=heavy_tip_torus_chain&play=1) or inspect
+[all 361 recorded frames](https://mikolalysenko.github.io/sdf-avbd/benchmarks/#chain). Select **Lowest tip**
+to jump to the closest approach to the 100 mm limit. Each line segment joins the centres of
+two adjacent rings in a side view. The position download includes depth.
+
+```sh
+scene=examples/heavy_tip_torus_chain.json
+stem="$OUT/heavy_tip_torus_chain"
+./sdf-sim "$scene" "$stem"
+uv run --with numpy python3 verify.py check "$scene" "$stem" > "$stem.verify.txt"
+uv run --with numpy python3 scripts/example_oracles.py "$scene" "$stem" > "$stem.oracle.txt"
+node scripts/chain_report.mjs "$(git rev-parse --short HEAD)" "$scene" "$stem" > "$OUT/chain.json"
+```
+
+### Rolling and interrupted contact
+
+In [From sliding to rolling](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=slip_to_roll&play=1), each ball
+starts at 0.7 m/s. Watch the stripes to see the orange ball reverse its spin and the green
+one trade excess spin for forward speed. Choose **Follow Motion** for a close-up.
+The four spheres have radius 50 mm. Friction stops changing the forward speed when it
+matches the rim speed. For a solid sphere, conservation of angular momentum about the
+contact gives a final speed of `(5v₀ + 2rω₀) / 7`. See the [15 recorded checks](https://mikolalysenko.github.io/sdf-avbd/benchmarks/?case=slip_to_roll#checks)
+for the final speeds, spins and positions, energy, overlap and velocity consistency.
+
+| Ball | Initial spin (rad/s) | Final speed (m/s) | Final spin (rad/s) |
+|---|---:|---:|---:|
+| Orange | −14 | 0.3 | 6 |
+| Blue | 0 | 0.5 | 10 |
+| Yellow | 14 | 0.7 | 14 |
+| Green | 28 | 0.9 | 18 |
+
+The [rolling ball](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=rolling_ball&play=1) starts in pure rolling
+contact and should keep its speed and spin. The pellets in the
+[thin-plate scene](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=12_thin_plates_and_cards&play=1) also collide with
+each other. The sliding test checks position,
+speed and spin at 60, 120 and 600 Hz for both 8 and 80 balls.
+
+```sh
+./sdf-sim examples/slip_to_roll.json OUT/slip
+uv run --with numpy python3 verify.py check examples/slip_to_roll.json OUT/slip
+node --test --test-concurrency=1 test/gpuSliding.test.js test/gpuSupport.test.js
+```
+
+### Fixed and moving supports
+
+In the [portable hole and wave](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=08_portable_hole_and_wave&play=1),
+one ball drops to a shelf, the tripod stays on the slab and another ball rides the wave.
+The wave should carry its rider
+120 mm over the final two seconds.
+
+`node --test test/gpuBoundary.test.js` also checks a rising platform, a ball lifting off
+and stationary contacts in both body orders.
+
+## Tipping off a ledge
+
+Open [Tipping point](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=gyroid_ledges&play=1) and slow playback
+to watch 32 pairs of gyroid blocks. From left to right, the upper blocks start 0, 15, 48
+and 64 mm off center. In each column four pairs start touching and four overlap by 1 mm.
+The left two columns stay balanced. The 16 overhanging blocks on the right tip off their
+bases and turn from gold to blue as they land.
+
+The colors track the height of each block's origin. The optional `demo.height_colors`
+setting gives the blue and gold heights in meters. The camera starts at the azimuth and
+elevation in `demo.overview_degrees`. Both settings affect only the renderer.
+
+```sh
+./sdf-sim examples/gyroid_ledges.json OUT/ledges
+uv run --with numpy python3 verify.py check examples/gyroid_ledges.json OUT/ledges
+```
+
+## Creature pen
+
+[Run the seven creatures](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=loco_pen&play=1)
+and lift the six-legged walker by its back. In v1.1.0 the hexapod starts 80 mm farther from the center.
+This gives it room to land when the hopper and sidewinder pass through its starting area.
+The 12-second run passed all 11 checks with the original limits. Each creature reached 20 mm/s
+and stayed in the pen. Peak sampled overlap was 0.073 mm against a 3 mm limit.
 
 ## Bodies with shape coordinates (added 2026-12-02)
 
@@ -105,7 +319,7 @@ somewhere else, dragged along the floor through the toys and the other creatures
 up the picture lifts, a level drag slides. The handle holds one point and the body hangs from it, so pick a
 creature up by the top of its back if it is to hang level. `scripts/demo_loco_check.mjs` does these in headless
 Chrome on `loco_pen`: it holds the trotter by the tip of its tail, lifts the hexapod and puts it back down, drags
-the millipede across the pen and presses the worm down (10 of 10 runs pass). The ground reaches 1.2 m beyond each fence, so a creature that is tossed over it lands
+the millipede across the pen and presses the worm down. The ground reaches 1.2 m beyond each fence, so a creature that is tossed over it lands
 and can be fetched back.
 
 The demo's control panel covers the left of the picture and its camera looks from the -y side, so whatever starts at
