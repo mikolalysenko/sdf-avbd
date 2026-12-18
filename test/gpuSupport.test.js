@@ -1,3 +1,4 @@
+import { withBystanders } from '../scripts/bystanders.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -337,6 +338,81 @@ for (const links of [1, 2]) test(`A stack next to a ${links}-link mechanism bala
   }
 });
 
+test('A loose SDF bound lands on the face or its raised rails in either rigid solver', async () => {
+  const { device } = await initWebGPU();
+  // Both shapes extend 40 mm below the origin. A pressure stencil
+  // around the centre alone misses the two rails by 0.45 mm.
+  const bounds = [0.046, 0.046, 0.046];
+  const shapes = {
+    slab: { type: 'expr', bounds, lipschitz: 1,
+      expr: 'return max(max(abs(x), abs(y)) - 0.035, abs(z) - 0.04)' },
+    rails: { type: 'expr', bounds, lipschitz: 1, expr: [
+      'let side = max(abs(x), abs(y)) - 0.035',
+      'let rail = max(abs(abs(x) - 0.025) - 0.009, abs(y) - 0.034)',
+      'return min(max(side, abs(z) - 0.03955), max(rail, abs(z) - 0.04))',
+    ].join('; ') },
+  };
+  for (const count of [4, 64]) {
+    const bodies = [{ name: 'floor', motion: 'static', shape: { type: 'box', half: [1, 1, 0.04] },
+      pos: [0, 0, -0.04], mu: 0.5 }];
+    for (let i = 0; i < count; i++) {
+      bodies.push({ name: 'block_' + i, motion: 'dynamic', shape: i % 2 ? 'rails' : 'slab',
+        mass: 0.2, mu: 0.5, pos: [(i % 8 - 3.5) * 0.18, (Math.floor(i / 8) - 3.5) * 0.18, 0.04008],
+        quat: [Math.cos(0.0002), Math.sin(0.0002), 0, 0] });
+    }
+    const scene = new ScenarioData({ format: 'sdp-scenario-2', id: 'recessed_landing',
+      dt: 1 / 120, output_hz: 120, duration: 0.15, gravity: [0, 0, -9.81], shapes, bodies, checks: [] });
+    const engine = await GpuSdfEngine.create(device, scene);
+    try {
+      assert.equal(engine.multiLaneRigid, count === 64);
+      for (const steps of [1, scene.totalSteps - 1]) {
+        await engine.stepBatch(steps);
+        const { poses, vels } = await engine.readState();
+        for (const b of scene.dynamicInScenarioOrder) {
+          const p = 16 * b.gpuIndex, v = 12 * b.gpuIndex;
+          const height = poses[p + 2] + poses[p + 6];
+          const label = `${count} bodies, ${b.name}, height ${height}`;
+          assert.ok(Math.abs(height - 0.04) < 1e-6, label);
+          assert.ok(Math.hypot(poses[p + 9], poses[p + 10]) < 1e-6, label);
+          assert.ok(Math.abs(vels[v + 2]) < 1e-5, label);
+        }
+      }
+    } finally {
+      engine.destroy();
+    }
+  }
+});
+
+test('A rolling body keeps traction on a rough support during a second contact', async () => {
+  const file = new URL('../scenarios/12_thin_plates_and_cards.json', import.meta.url);
+  const raw = withBystanders(JSON.parse(readFileSync(file, 'utf8')), 300);
+  const scene = new ScenarioData(raw);
+  const check = raw.checks.find(c => c.type === 'rms_speed' && c.bodies.includes('pellet_0'));
+  const ids = check.bodies.map(name => scene.byName.get(name).gpuIndex);
+  const { device } = await initWebGPU();
+  const engine = await GpuSdfEngine.create(device, scene);
+  try {
+    await engine.stepBatch(scene.totalSteps - scene.stepsPerFrame);
+    const before = await engine.readState();
+    await engine.stepBatch(scene.stepsPerFrame);
+    const { poses, vels } = await engine.readState();
+    let motion = 0, speed = 0;
+    // The pellets and cards both have their COM at the material origin.
+    for (const i of ids) {
+      for (let k = 0; k < 3; k++) {
+        const j = 16 * i + k;
+        const dx = poses[j] - before.poses[j] + (poses[j + 4] - before.poses[j + 4]);
+        motion += (dx * raw.output_hz) ** 2;
+        speed += vels[12 * i + k] ** 2;
+      }
+    }
+    const rms = Math.sqrt(Math.max(motion, speed) / ids.length);
+    assert.ok(rms <= check.max, 'last frame RMS speed ' + rms);
+  } finally {
+    engine.destroy();
+  }
+});
+
 test('Fast landings transfer load to the nearest layer without crushing a thin stack', async () => {
   const { device } = await initWebGPU();
   const raw = JSON.parse(readFileSync(new URL('../scenarios/12_thin_plates_and_cards.json', import.meta.url)));
@@ -367,4 +443,34 @@ test('Fast landings transfer load to the nearest layer without crushing a thin s
   } finally {
     engine.destroy();
   }
+});
+
+test('A horizontal chain transfers a concentrated load through the swing without opening a link', async () => {
+  const { device } = await initWebGPU();
+  const raw = stack('heavy_tip_torus_chain');
+  const scene = new ScenarioData(raw);
+  const links = raw.bodies.map(b => 16 * scene.byName.get(b.name).gpuIndex);
+  const reach = 2 * (raw.shapes.link.R - raw.shapes.link.r);
+  const engine = await GpuSdfEngine.create(device, scene, { batchOutputFrames: true });
+  let low = Infinity, maxSpacing = 0;
+  try {
+    for (let first = 1; first < scene.nFrames; ) {
+      const count = Math.min(engine.framesPerRead, scene.nFrames - first);
+      await engine.stepBatch(count * scene.stepsPerFrame, 0);
+      await engine.visitOutputFrames(0, count, poses => {
+        let last = null;
+        for (const i of links) {
+          const x = [0, 1, 2].map(k => poses[i + k] + poses[i + 4 + k]);
+          if (last) maxSpacing = Math.max(maxSpacing, Math.hypot(...x.map((v, k) => v - last[k])));
+          last = x;
+        }
+        low = Math.min(low, last[2]);
+      });
+      first += count;
+    }
+  } finally {
+    engine.destroy();
+  }
+  assert.ok(low >= 0.1 && low < 0.12, 'lowest tip height ' + low);
+  assert.ok(maxSpacing <= reach + 0.0008, 'link spacing ' + maxSpacing);
 });

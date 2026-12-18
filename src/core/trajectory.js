@@ -1,9 +1,15 @@
 // Streaming binary trajectory writer (`sdp-trajectory-bin-1`) for Node.js CLI (`./sdf-sim`).
-// Writes compact raw little-endian float32 frames directly to disk so even 102,401-body
-// trajectories serialize in milliseconds without holding gigabytes of JSON in RAM.
+// Stream raw little-endian frames without building a whole trajectory in memory.
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { needsSplitOrigin } from './math.js';
+
+export function trajectoryArray(dtype = 'float32') {
+  if (dtype === 'float32') return Float32Array;
+  if (dtype === 'float64') return Float64Array;
+  throw Error(`Unsupported trajectory dtype: ${dtype}`);
+}
 
 export class BinaryTrajectoryWriter {
   constructor(scenario, outputStem) {
@@ -14,8 +20,6 @@ export class BinaryTrajectoryWriter {
     this.binFilename = path.basename(this.binPath);
 
     fs.mkdirSync(path.dirname(path.resolve(this.jsonPath)), { recursive: true });
-    this.fd = fs.openSync(this.binPath, 'w');
-
     this.dynBodies = scenario.dynamicInScenarioOrder;
     this.numDyn = this.dynBodies.length;
     this.allRigid = this.dynBodies.every((b) => b.m === 0);
@@ -25,10 +29,15 @@ export class BinaryTrajectoryWriter {
       floatsPerFrame += 13 + 2 * b.m;
     }
     this.floatsPerFrame = floatsPerFrame;
-    const framesPerWrite = Math.min(scenario.nFrames, Math.max(1, Math.floor(16384 / Math.max(1, floatsPerFrame))));
-    this.frameBuf = new Float32Array(framesPerWrite * floatsPerFrame);
+    this.dtype = this.dynBodies.some(needsSplitOrigin) ? 'float64' : 'float32';
+    const ArrayType = trajectoryArray(this.dtype);
+    // A frame may straddle two blocks. Carry its unflushed suffix forward.
+    this.blockFloats = 65536 / ArrayType.BYTES_PER_ELEMENT;
+    this.frameBuf = new ArrayType(this.blockFloats - 1 + floatsPerFrame);
     this.bufferedFloats = 0;
     this.framesWritten = 0;
+    this.bytesWritten = 0;
+    this.fd = fs.openSync(this.binPath, 'w');
   }
 
   /**
@@ -39,6 +48,7 @@ export class BinaryTrajectoryWriter {
    *     [vx, vy, vz, pad, wx, wy, wz, pad, sdot0, sdot1, sdot2, sdot3]
    */
   writeFrameFromGpuState(poseData, velData) {
+    if (this.framesWritten >= this.scenario.nFrames) throw new Error('Too many trajectory frames');
     const out = this.frameBuf;
     let dst = this.bufferedFloats;
     const dyn = this.dynBodies;
@@ -50,7 +60,7 @@ export class BinaryTrajectoryWriter {
       const pOff = gi * 16;
       const vOff = gi * 12;
 
-      // Reconstruct world position in f64 before rounding to output f32
+      // Reconstruct world position in f64 before converting to the output type.
       out[dst + 0] = poseData[pOff + 0] + poseData[pOff + 4];
       out[dst + 1] = poseData[pOff + 1] + poseData[pOff + 5];
       out[dst + 2] = poseData[pOff + 2] + poseData[pOff + 6];
@@ -60,7 +70,10 @@ export class BinaryTrajectoryWriter {
       let qx = poseData[pOff + 9];
       let qy = poseData[pOff + 10];
       let qz = poseData[pOff + 11];
-      const qn = Math.hypot(qw, qx, qy, qz) || 1.0;
+      const qn = Math.hypot(qw, qx, qy, qz);
+      if (!(qn > 0) || !Number.isFinite(qn)) {
+        throw new Error(`Invalid quaternion in frame ${this.framesWritten} for ${b.name}`);
+      }
       out[dst + 3] = qw / qn;
       out[dst + 4] = qx / qn;
       out[dst + 5] = qy / qn;
@@ -83,28 +96,44 @@ export class BinaryTrajectoryWriter {
     }
 
     this.bufferedFloats = dst;
-    if (dst === out.length) this.flush();
+    if (dst >= this.blockFloats) this.flush(dst - dst % this.blockFloats);
     this.framesWritten++;
   }
 
-  flush() {
-    const bytes = new Uint8Array(this.frameBuf.buffer, 0, this.bufferedFloats * 4);
-    let offset = 0;
-    while (offset < bytes.length) offset += fs.writeSync(this.fd, bytes, offset, bytes.length - offset);
-    this.bufferedFloats = 0;
+  flush(count = this.bufferedFloats) {
+    const bytes = new Uint8Array(this.frameBuf.buffer, 0, count * this.frameBuf.BYTES_PER_ELEMENT);
+    for (let offset = 0; offset < bytes.length;) {
+      const written = fs.writeSync(this.fd, bytes, offset, bytes.length - offset, this.bytesWritten);
+      if (!written) throw new Error(`No progress writing ${this.binPath} at byte ${this.bytesWritten}`);
+      this.bytesWritten += written;
+      offset += written;
+    }
+    this.frameBuf.copyWithin(0, count, this.bufferedFloats);
+    this.bufferedFloats -= count;
+  }
+
+  close() {
+    if (this.fd < 0) return;
+    fs.closeSync(this.fd);
+    this.fd = -1;
   }
 
   finish(stats) {
-    this.flush();
-    fs.closeSync(this.fd);
-    this.fd = -1;
-    if (this.framesWritten !== this.scenario.nFrames) {
-      throw new Error(`Expected ${this.scenario.nFrames} frames written, got ${this.framesWritten}`);
+    try {
+      if (this.framesWritten !== this.scenario.nFrames) {
+        throw new Error(`Expected ${this.scenario.nFrames} frames written, got ${this.framesWritten}`);
+      }
+      this.flush();
+      fs.fsyncSync(this.fd);
+      const expected = this.framesWritten * this.floatsPerFrame * this.frameBuf.BYTES_PER_ELEMENT;
+      if (fs.fstatSync(this.fd).size !== expected) throw new Error(`Trajectory length mismatch in ${this.binPath}`);
+    } finally {
+      this.close();
     }
     const header = {
       format: 'sdp-trajectory-bin-1',
       scenario_id: this.scenario.id,
-      dtype: 'float32',
+      dtype: this.dtype,
       binary_file: this.binFilename,
       bodies: '@scenario_dynamic',
       coord_counts: null,

@@ -4,7 +4,7 @@
 // The incremental support solve also needs small rotation differences
 // in the primal, dual and velocity recovery kernels. Other uses (e.g.
 // bounding motion in the broadphase) can take the shorter path.
-export function commonWgsl(accurateIncrement = false) {
+export function commonWgsl(accurateIncrement = false, splitOrigins = false) {
   return /* wgsl */ `
 // ---------------------------------------------------------------------------
 // Quaternion [w, x, y, z] (stored in vec4<f32> as x=w, y=qx, z=qy, w=qz)
@@ -91,7 +91,7 @@ struct SimParams {
   time: f32,
   gravity: vec4<f32>,      // xyz = gravity, w = step_index as f32
   counts0: vec4<u32>,      // x = num_bodies, y = num_dynamic, z = num_forces, w = num_joints
-  counts1: vec4<u32>,      // x = num_couplings, y = step_index, z = avbd_iter, w = color_id
+  counts1: vec4<u32>,      // x = num_couplings, y = step_index, z = max B&B seeds, w = gravity ticks (0 below clearance)
   broadphase0: vec4<f32>,  // x = fine_cell_size, y = inv_fine_cell, z = warm_alpha, w = warm_gamma
   caps0: vec4<u32>,        // x = hash_mask, y = max_pairs, z = max_contacts, w = pair_cache_mask
 };
@@ -153,9 +153,25 @@ fn body_world_pos(p: BodyPose) -> vec3<f32> {
   return p.home.xyz + p.delta.xyz;
 }
 
-// Relative position (p_a - p_b) avoiding large world-coordinate cancellation!
+${splitOrigins ? `// Keep the rounded high part separate from the residual. Metal fast
+// math can otherwise reassociate (a - b) + d into (a + d) - b. A
+// clamp to the finite f32 range preserves every finite position.
+fn rounded_origin(v: vec3f) -> vec3f {
+  const largest = 3.402823466e38f;
+  return clamp(v, vec3f(-largest), vec3f(largest));
+}
+
+fn pose_in_frame(body: BodyPose, origin: vec3f) -> BodyPose {
+  let home = rounded_origin(body.home.xyz - origin);
+  return BodyPose(vec4f(home, body.home.w), body.delta, body.quat, body.s);
+}
+` : ''}
+fn home_difference(a: vec3f, b: vec3f) -> vec3f {
+  return ${splitOrigins ? 'rounded_origin(a - b)' : 'a - b'};
+}
+
 fn body_rel_pos(pa: BodyPose, pb: BodyPose) -> vec3<f32> {
-  return (pa.home.xyz - pb.home.xyz) + (pa.delta.xyz - pb.delta.xyz);
+  return home_difference(pa.home.xyz, pb.home.xyz) + (pa.delta.xyz - pb.delta.xyz);
 }
 
 // interp_pose uses the normalized chord between same-hemisphere quaternions.
@@ -199,6 +215,34 @@ fn oct_unpack_f32(code_f: f32) -> vec3<f32> {
 }
 
 export const WGSL_COMMON = commonWgsl();
+export const WGSL_SPLIT_ORIGINS = commonWgsl(false, true);
+
+// Read the unpadded sweep in a common frame. Subtract the two high
+// parts before adding the local endpoint, as in pose_in_frame.
+export function sweepEndpointWgsl(splitOrigins, bodyCount = 'params.counts0.x') {
+  return /* wgsl */ `
+fn sweep_endpoint(bi: u32, side: u32, origin: vec3f) -> vec3f {
+${splitOrigins ? `  let base = 2u * ${bodyCount} + 3u * bi;
+  let d = home_difference(world_aabbs[base].xyz, origin);
+  return d + world_aabbs[base + 1u + side].xyz;` :
+'  return world_aabbs[2u * bi + side].xyz - origin;'}
+}
+`;
+}
+
+// Every pass evaluating a pair, including the dual contact refresh,
+// uses the same translation for both times. Material anchors and the
+// lever stored relative to A's home need no conversion between passes.
+export function pairPosesWgsl(cfg, numbered = false) {
+  const names = numbered ? ['pose_a1', 'pose_b1', 'pose_a0', 'pose_b0'] : ['pose_a', 'pose_b', 'prev_a', 'prev_b'];
+  const origin = cfg.splitOrigins ? 'poses_prev[a].home.xyz' : 'vec3f(0)';
+  const load = (p) => cfg.splitOrigins ? `pose_in_frame(${p}, pair_origin)` : p;
+  return `  let pair_origin = ${origin};
+  let ${names[0]} = ${load('poses_curr[a]')};
+  let ${names[1]} = ${load('poses_curr[b]')};
+  let ${names[2]} = ${load('poses_prev[a]')};
+  let ${names[3]} = ${load('poses_prev[b]')};`;
+}
 
 // Free shape-parameter row helpers: shared by the constraint solve (rows) and the narrowphase polish (the row's
 // start-of-step value that seeds the accepted overlap). Needs the shape and material-map WGSL in the same module.

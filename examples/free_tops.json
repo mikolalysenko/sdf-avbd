@@ -1,0 +1,31 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "free_tops",
+  "title": "Three free tops and the intermediate-axis flip",
+  "demo": { "show_spin": true },
+  "source": "Principal-axis comparison using the triaxial box in 09_conservation_oracles",
+  "notes": "Three identical boxes start with the same spin speed, slightly off their long, middle and short axes. Follow the white stripe. Only the middle box tumbles end over end. No gravity, contacts, motors or joints.",
+  "dt": 0.004166666666666667,
+  "duration": 4,
+  "output_hz": 60,
+  "gravity": [0, 0, 0],
+  "shapes": {
+    "bar": { "type": "box", "half": [0.1, 0.05, 0.02] }
+  },
+  "bodies": [
+    { "name": "long", "shape": "bar", "motion": "dynamic", "mass": 1, "pos": [-0.29, 0, 0], "omega": [6, 0.03, 0.02] },
+    { "name": "middle", "shape": "bar", "motion": "dynamic", "mass": 1, "pos": [0, 0, 0], "omega": [0.02, 6, 0.03] },
+    { "name": "short", "shape": "bar", "motion": "dynamic", "mass": 1, "pos": [0.29, 0, 0], "omega": [0.03, 0.02, 6] }
+  ],
+  "checks": [
+    { "label": "long-axis rotation", "type": "oracle_rotation", "body": "long", "oracle": "torque_free", "max_angle": 0.01 },
+    { "label": "intermediate-axis flip", "type": "oracle_rotation", "body": "middle", "oracle": "torque_free", "max_angle": 0.01 },
+    { "label": "short-axis rotation", "type": "oracle_rotation", "body": "short", "oracle": "torque_free", "max_angle": 0.01 },
+    { "label": "long-axis energy", "type": "energy", "bodies": ["long"], "max_rise": 0.00005, "max_drop": 0.00005 },
+    { "label": "intermediate-axis energy", "type": "energy", "bodies": ["middle"], "max_rise": 0.00005, "max_drop": 0.00005 },
+    { "label": "short-axis energy", "type": "energy", "bodies": ["short"], "max_rise": 0.00005, "max_drop": 0.00005 },
+    { "label": "long-axis momentum", "type": "momentum", "bodies": ["long"], "max_dP": 0.00005, "max_dL": 0.00005 },
+    { "label": "intermediate-axis momentum", "type": "momentum", "bodies": ["middle"], "max_dP": 0.00005, "max_dL": 0.00005 },
+    { "label": "short-axis momentum", "type": "momentum", "bodies": ["short"], "max_dP": 0.00005, "max_dL": 0.00005 }
+  ]
+}

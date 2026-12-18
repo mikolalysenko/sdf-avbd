@@ -48,6 +48,99 @@ test('Opposite spins stop against twelve simultaneous contacts per bearing', asy
   }
 });
 
+test('A free bead spins a pinned bar in both small and large populations', async () => {
+  const { device } = await initWebGPU();
+  for (const count of [0, 256]) {
+    const scene = new ScenarioData({
+      format: 'sdp-scenario-2', id: 'bar', duration: 0.2, dt: 1 / 480, output_hz: 60, gravity: [0, 0, 0],
+      shapes: { bar: { type: 'box', half: [0.125, 0.01, 0.01] }, bead: { type: 'sphere', r: 0.01 } },
+      bodies: [
+        { name: 'bar', shape: 'bar', mass: 1, pos: [0, 0, 0], mu: 0 },
+        { name: 'bead', shape: 'bead', mass: 1, pos: [0.08, -0.1, 0], vel: [0, 1, 0], mu: 0 },
+        ...Array.from({ length: count }, (_, i) => ({
+          name: 'free' + i, shape: 'bead', mass: 1, pos: [1, 0.1 * (i % 16), 0.1 * (i >> 4)],
+        })),
+      ],
+      joints: [{ type: 'hinge', a: 'bar', b: null, pa: [0, 0, 0], pb: [0, 0, 0],
+        axis_a: [0, 0, 1], axis_b: [0, 0, 1] }],
+      checks: [],
+    });
+    const engine = await GpuSdfEngine.create(device, scene);
+    try {
+      assert.ok(engine.worldHinges);
+      await engine.stepBatch(96);
+      const { poses, vels } = await engine.readState();
+      const bar = scene.byName.get('bar').gpuIndex, bead = scene.byName.get('bead').gpuIndex;
+      const p = 16 * bar;
+      const angle = 2 * Math.atan2(poses[p + 11], poses[p + 8]);
+      assert.ok(angle > 0.3 && angle < 1.2, `bar rotation = ${angle}`);
+      for (let i = 0; i < 3; i++) assert.ok(Math.abs(poses[p + i] + poses[p + i + 4]) < 1e-7);
+      assert.ok(vels[12 * bead + 1] < 0.85, 'the free body reacted to contact');
+      assert.ok(vels[12 * bar + 6] > 2, 'the bearing allows rotation about the pin');
+      // The pivot can exert a force but no moment about z. Both bodies
+      // have unit mass. The square-section bar spins about a transverse
+      // principal axis and the bead has isotropic inertia.
+      const inertia = Math.max(...scene.bodies[bar].eigInertia);
+      const sphereI = scene.bodies[bead].eigInertia[0];
+      const omega = vels[12 * bar + 6];
+      const [vx, vy, vz, , wx, wy, wz] = vels.subarray(12 * bead);
+      const x = poses[16 * bead] + poses[16 * bead + 4];
+      const y = poses[16 * bead + 1] + poses[16 * bead + 5];
+      const momentum = inertia * omega + x * vy - y * vx + sphereI * wz;
+      const twiceEnergy = inertia * omega ** 2 + vx ** 2 + vy ** 2 + vz ** 2 + sphereI * (wx ** 2 + wy ** 2 + wz ** 2);
+      assert.ok(Math.abs(momentum - 0.08) < 0.0008, `axial momentum = ${momentum}`);
+      assert.ok(twiceEnergy <= 1.0001, `energy ratio = ${twiceEnergy}`);
+    } finally {
+      engine.destroy();
+    }
+  }
+});
+
+test('Unloaded pendulums exchange gravity and kinetic energy on short and long steps', async () => {
+  const { device } = await initWebGPU();
+  const axis = [0, 1, 0], pin = [0, 0, 0.1];
+  const angle = 0.65, radius = 0.02;
+  const quat = axisAngleQuat(axis, angle);
+  const origin = matVec(quatToMat(quat), pin);
+  const pivots = [[-0.3, 0, 0], [0.3, 0, 0]];
+  const initial = -9.81 * origin[2];
+  for (const hz of [240, 30, 4]) {
+    const scene = new ScenarioData({
+      format: 'sdp-scenario-2', id: 'swing', dt: 1 / hz, duration: 4, output_hz: 2, gravity: [0, 0, -9.81],
+      shapes: { weight: { type: 'sphere', r: radius } },
+      bodies: pivots.map((p, i) => ({
+        name: 'bob' + i, shape: 'weight', mass: 1, pos: p.map((x, j) => x - origin[j]), quat,
+      })),
+      joints: [
+        { type: 'hinge', a: null, b: 'bob0', pa: pivots[0], pb: pin, axis_a: axis, axis_b: axis },
+        { type: 'hinge', b: null, a: 'bob1', pb: pivots[1], pa: pin, axis_a: axis, axis_b: axis },
+      ],
+      checks: [],
+    });
+    const engine = await GpuSdfEngine.create(device, scene, hz === 30 ? { fuseMax: 0 } : {});
+    try {
+      let peak = 0;
+      for (let j = 0; j < 8; j++) {
+        await engine.stepBatch(scene.stepsPerFrame);
+        const { poses, vels } = await engine.readState();
+        for (const b of scene.dynamicInScenarioOrder) {
+          const i = b.gpuIndex;
+          const z = poses[16 * i + 2] + poses[16 * i + 6];
+          const speed = Math.hypot(...vels.slice(12 * i, 12 * i + 3));
+          const spin = vels[12 * i + 5];
+          const energy = 9.81 * z + 0.5 * (speed ** 2 + b.eigInertia[1] * spin ** 2);
+          assert.ok(Math.abs(energy - initial) < 2e-5, 'energy drift at ' + hz + ' Hz: ' + (energy - initial));
+          assert.ok(Math.abs(speed - pin[2] * Math.abs(spin)) < 1e-6);
+          peak = Math.max(peak, speed);
+        }
+      }
+      assert.ok(peak > 0.25, 'the pin must allow swinging');
+    } finally {
+      engine.destroy();
+    }
+  }
+});
+
 test('A tilted off-centre bearing preserves the free spin with either endpoint fixed', async () => {
   const { device } = await initWebGPU();
   const axis = [0, 0.6, 0.8];

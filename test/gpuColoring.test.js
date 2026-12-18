@@ -106,6 +106,131 @@ test('Separating pairs release their old colours while remaining neighbours stay
   }
 });
 
+test('Rigid rows keep neighbour order and side bits across the fused and scanned graphs', async () => {
+  const { device } = await initWebGPU();
+  for (const single of [true, false]) {
+    // A bead in a corner with neighbours on both sides of its ID.
+    const bodies = [
+      { name: 'floor', motion: 'static', shape: 'wall', pos: [0, 0, -0.125] },
+      { name: 'middle', shape: 'bead', mass: 1, pos: [0, 0, 0] },
+      { name: 'right', motion: single ? 'static' : 'dynamic', shape: 'bead', mass: 1, pos: [0.05, 0, 0] },
+      { name: 'left', motion: 'static', shape: 'bead', pos: [-0.05, 0, 0] },
+    ];
+    const scene = new ScenarioData({
+      format: 'sdp-scenario-2', id: 'corner', dt: 1 / 240, output_hz: 240, duration: 1 / 60,
+      gravity: [0, 0, -9.81], bodies, checks: [],
+      shapes: { wall: { type: 'box', half: [0.3, 0.1, 0.1] }, bead: { type: 'sphere', r: 0.025 } },
+    });
+    for (const smallBook of [true, false]) {
+      const engine = await GpuSdfEngine.create(device, scene, { smallBook });
+      try {
+        await engine.stepBatch(4);
+        const { contacts } = await engine.readActiveContacts();
+        const expected = contacts.flatMap(({ a, b }, i) => a === 1 ? [[b, i]] : b === 1 ? [[a, i | 0x20000000]] : []);
+        expected.sort(([a, i], [b, j]) => a - b || i - j);
+        assert.deepEqual([...new Set(expected.map(([a]) => a))], [0, 2, 3]);
+        const offset = 4 * (128 + engine.bodyStride + 1);
+        const [first] = new Uint32Array(await engine._readBuffer(engine.bufSolverWs, 4, offset));
+        const rows = await engine._readBuffer(engine.bufSolverWs, expected.length * 4, (engine.csrBaseU32 + first) * 4);
+        assert.deepEqual([...new Uint32Array(rows)], expected.map(([, tag]) => tag));
+      } finally {
+        engine.destroy();
+      }
+    }
+  }
+});
+
+test('Large contact graphs sort by full neighbour ID before the witness index', async () => {
+  const { device } = await initWebGPU();
+  const n = 2048, bi = 700, base = adjacencyBase(n), side = 0x20000000;
+  // Two neighbours share the same low nine bits. One has two contacts.
+  const pairs = [[bi, 1600], [3, bi], [bi, 1088], [600, bi], [bi, 1600]];
+  const rows = new Uint32Array(pairs.length * 20);
+  pairs.forEach(([a, b], i) => rows.set([a, b, 0, a === bi ? 64 : 128], i * 20));
+  const bodies = new Uint32Array(n * 48);
+  for (let i = 0; i < n; i++) if (i !== bi) bodies[48 * i + 1] = 2 << 16;
+  const params = new Uint32Array(24), graph = new Uint32Array(base + pairs.length);
+  params.set([n, 1], 8);
+  graph[128 + bi] = graph[128 + 2 * n + bi] = pairs.length;
+  graph.set([side + 3, 0, 2, 4, side + 1], base);
+  const module = device.createShaderModule({ code: buildColoringWgsl({
+    jointOffsetVec4: 0, couplingOffsetVec4: 0, bodyStride: n, csrBaseU32: base,
+    maxAdjItems: pairs.length, colorListOffsetU32: pairs.length, hasJointRows: false,
+  }) });
+  const pipeline = device.createComputePipeline({
+    layout: 'auto', compute: { module, entryPoint: 'count_color_buckets' },
+  });
+  const buffers = [];
+  function bind(binding, data, usage = GPUBufferUsage.STORAGE) {
+    const buffer = device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
+    buffers.push(buffer);
+    device.queue.writeBuffer(buffer, 0, data);
+    return { binding, resource: { buffer } };
+  }
+  const read = device.createBuffer({ size: 4 * pairs.length, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+  try {
+    const output = bind(5, graph, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
+    const encoder = device.createCommandEncoder(), pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [bind(0, params, GPUBufferUsage.UNIFORM), bind(1, bodies), bind(2, rows), output],
+    }));
+    pass.dispatchWorkgroups(n / 64);
+    pass.end();
+    encoder.copyBufferToBuffer(output.resource.buffer, base * 4, read, 0, read.size);
+    device.queue.submit([encoder.finish()]);
+    await read.mapAsync(GPUMapMode.READ);
+    assert.deepEqual([...new Uint32Array(read.getMappedRange())], [side + 1, side + 3, 2, 0, 4]);
+  } finally {
+    read.destroy();
+    for (const buffer of buffers) buffer.destroy();
+  }
+});
+
+async function checkSerialOrder(engine) {
+  const last = engine.activeColors - 1;
+  const graph = engine.bufSolverWs;
+  const counts = new Uint32Array(await engine._readBuffer(graph, 80 * 4));
+  const start = engine.csrBaseU32 + engine.colorListOffsetU32 + counts[48 + last];
+  const count = counts[16 + last];
+  assert.ok(count > 1);
+  const ids = new Uint32Array(await engine._readBuffer(graph, count * 4, start * 4));
+  assert.ok(ids.every((id, i) => id < engine.scenario.numBodies && (!i || id > ids[i - 1])),
+    'serial body IDs ' + ids.join(','));
+  return count;
+}
+
+test('Overlapping clusters keep the serial sweep in GPU body order across workgroups', async () => {
+  const { device } = await initWebGPU();
+  const dt = 1 / 240;
+  // Each cluster forms a clique of 27 bodies, more than the number
+  // of independent colours. Spread the cliques over several workgroups.
+  const scene = new ScenarioData({
+    format: 'sdp-scenario-2', id: 'clusters', dt, duration: dt, output_hz: 240, gravity: [0, 0, -9.81],
+    shapes: { bead: { type: 'sphere', r: 0.025 } },
+    bodies: [
+      { name: 'floor', motion: 'static', shape: { type: 'box', half: [4, 4, 0.1] }, pos: [0, 0, -0.1] },
+      ...Array.from({ length: 8 }, (_, i) => ({
+        generator: 'grid_3d', name_prefix: 'bead_' + i + '_', motion: 'dynamic', shape: 'bead',
+        count: [3, 3, 3], origin: [0.25 * i, 0, 0.5], spacing: [0.012, 0.012, 0.012], mass: 1,
+      })),
+    ],
+    checks: [],
+  });
+  for (const options of [{}, { smallBook: false, mlSubgroups: false }]) {
+    const engine = await GpuSdfEngine.create(device, scene, options);
+    try {
+      assert.ok(engine.multiLaneRigid);
+      await engine.stepBatch(1);
+      const tail = await checkSerialOrder(engine);
+      assert.ok(tail >= scene.numDynamic - 8 * (engine.activeColors - 1));
+    } finally {
+      engine.destroy();
+    }
+  }
+});
+
 test('The overflow bucket resolves every edge of a complete spring graph', async () => {
   const { device } = await initWebGPU();
   const count = 24, dt = 1 / 128, stiffness = 2000;
@@ -129,7 +254,7 @@ test('The overflow bucket resolves every edge of a complete spring graph', async
       await engine.stepBatch(1);
       const { vels } = await engine.readState();
       const last = engine.activeColors - 1;
-      const [overflow] = new Uint32Array(await engine._readBuffer(engine.bufSolverWs, 4, 4 * (16 + last)));
+      const overflow = await checkSerialOrder(engine);
       assert.ok(overflow >= count - last && overflow > 1);
       for (const b of bodies) {
         const i = scene.byName.get(b.name).gpuIndex;
@@ -161,6 +286,14 @@ test('Neighbour masks span multiple subgroups and retain the same colours withou
   }
   await compareGraphs(device, 79, { lanes: 1 });
   await compareGraphs(device, 63, { lanes: 1, fixed: true, smallRigid: true });
+});
+
+test('Modal contact lists preserve joint sides and deduplicate repeated coupling terms', async () => {
+  const { device } = await initWebGPU();
+  for (const n of [17, 128]) {
+    await compareGraphs(device, n, { orderedContacts: true });
+  }
+  await compareGraphs(device, 63, { lanes: 1, orderedContacts: true });
 });
 
 async function compareGraphs(device, n, { fixed, smallRigid, orderedContacts, lanes = laneWidth(device) }) {
@@ -199,7 +332,7 @@ async function compareGraphs(device, n, { fixed, smallRigid, orderedContacts, la
         maxAdjItems: capacity, colorListOffsetU32: capacity, activeColors: n > 32 ? 18 : 8,
         lanes, smallBook: true, fusedGraph: true, subgroupScan: masked && n <= lanes,
         bodyCount: masked ? n : undefined,
-        smallRigid, orderedContacts, hasModes: !!orderedContacts,
+        smallRigid, orderedContacts, hasJointRows: !fixed, hasModes: !!orderedContacts,
       }) });
       const pipeline = device.createComputePipeline({
         layout: 'auto', compute: { module, entryPoint: 'adjacency_and_colour' },
@@ -236,6 +369,28 @@ async function compareGraphs(device, n, { fixed, smallRigid, orderedContacts, la
         total += Number(rows[20 * j] < dynamic) + Number(rows[20 * j + 1] < dynamic);
       }
       assert.equal(a[1], total);
+      if (orderedContacts) {
+        // Rebuild the expected tags from the input rows. The upper bits of
+        // a temporary contact key may carry body IDs up to 127 beside
+        // joints, but must never be decoded as a joint or coupling.
+        const items = Array.from({ length: dynamic }, () => []);
+        for (let i = 0; i < nc; i++) {
+          const u = rows[20 * i], v = rows[20 * i + 1];
+          if (u < dynamic) items[u].push([v, i]);
+          if (v < dynamic) items[v].push([u, 0x20000000 + i]);
+        }
+        for (let i = 0; i < nj; i++) {
+          items[i % n].push([n, 0x40000000 + i], [n, 0x80000000 + i]);
+          items[(i + 1) % n].push([n, 0x60000000 + i]);
+          items[(i + 2) % n].push([n, 0x80000000 + i]);
+        }
+        for (const [body, list] of items.entries()) {
+          const first = base + a[128 + stride + body];
+          list.sort(([u, a], [v, b]) => u - v || a - b);
+          assert.deepEqual([...a.subarray(first, first + list.length)], list.map(x => x[1]),
+            `step ${step}, body ${body}`);
+        }
+      }
       // Compare degrees, offsets, cursors, persistent colours, counts,
       // and the complete lists. Scratch colours can legitimately differ.
       for (const [i, len] of [[0, 112], [128, stride * 3 + n], [base, total]]) {

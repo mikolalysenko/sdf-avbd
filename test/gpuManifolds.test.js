@@ -1,9 +1,71 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { resolveShapeAssets } from '../src/core/shape_assets.js';
 import { ScenarioData } from '../src/core/scenario.js';
 import { matVec, quatToMat } from '../src/core/math.js';
 import { initWebGPU } from '../src/gpu/device.js';
 import { GpuSdfEngine } from '../src/gpu/engine.js';
+import { WGSL_COMMON } from '../src/gpu/wgsl_common.js';
+import { WGSL_RIGID_MATCH } from '../src/gpu/wgsl_narrowphase.js';
+
+test('A refreshed rigid patch transfers each compatible load at most once', async () => {
+  const { device } = await initWebGPU();
+  const size = 8 * 4;
+  const output = device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+  const read = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+  try {
+    const module = device.createShaderModule({ code: `
+      ${WGSL_COMMON}
+      const K_MAX = 8u;
+      const WITNESS_STRIDE = 4u;
+      var<private> pair_cache: array<vec4f, 36>;
+      @group(0) @binding(0) var<storage, read_write> out: array<u32, 8>;
+      ${WGSL_RIGID_MATCH}
+      @compute @workgroup_size(1)
+      fn check() {
+        let n = vec3f(0, 0, 1);
+        let a = vec3f(0.5, 0, 0);
+        let b = vec3f(-0.5, 0, 0);
+        for (var k = 0u; k < K_MAX; k++) {
+          let wb = 4u + WITNESS_STRIDE * k;
+          pair_cache[wb] = vec4f(a, 0);
+          pair_cache[wb + 1u] = vec4f(b, 0);
+          pair_cache[wb + 3u].w = oct_pack_f32(n);
+        }
+        // Reject a point on a different face and two points that only
+        // match on one body. Slot 7 is close but less accurate than 3.
+        pair_cache[7].w = oct_pack_f32(normalize(vec3f(1, 0, 1)));
+        pair_cache[8].x += 0.2;
+        pair_cache[13].x += 0.2;
+        pair_cache[32].x += 0.05;
+        var mask = 0u;
+        for (var k = 0u; k < 6u; k++) {
+          out[k] = take_rigid_witness(4u, K_MAX, a, b, n, 0.01, &mask);
+        }
+        out[6] = mask;
+        var next_pair = 0u;
+        out[7] = take_rigid_witness(4u, 4u, a, b, n, 0.01, &next_pair);
+      }` });
+    const pipe = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'check' } });
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipe);
+    pass.setBindGroup(0, device.createBindGroup({
+      layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: output } }],
+    }));
+    pass.dispatchWorkgroups(1);
+    pass.end();
+    encoder.copyBufferToBuffer(output, 0, read, 0, size);
+    device.queue.submit([encoder.finish()]);
+    await read.mapAsync(GPUMapMode.READ);
+    assert.deepEqual([...new Uint32Array(read.getMappedRange())], [3, 4, 5, 6, 7, 8, 0xf8, 3]);
+    read.unmap();
+  } finally {
+    output.destroy();
+    read.destroy();
+  }
+});
 
 test('Deformable manifolds span subgroups and partial workgroups on both dispatch paths', async () => {
   const { device } = await initWebGPU();
@@ -160,6 +222,57 @@ test('Parallel elastic row insertion preserves both sides and the high-degree fa
   }
 });
 
+// Read the finished graph at an output frame. Check both directions
+// against the emitted rows, including repeated witnesses of one pair.
+async function checkRigidAdjacency(engine, graph, numRows) {
+  const hot = new Uint32Array(await engine._readBuffer(engine.bufContactsHot, numRows * 48));
+  const expected = Array.from({ length: engine.scenario.numDynamic }, () => []);
+  const endpoint = (i, side) => hot[12 * i + side] & 0x7fffff;
+  for (let i = 0; i < numRows; i++) {
+    if (!hot[12 * i] && !hot[12 * i + 1]) continue;
+    for (let side = 0; side < 2; side++) {
+      expected[endpoint(i, side)]?.push({ other: endpoint(i, 1 - side), tag: i | (side << 29) });
+    }
+  }
+  for (const [i, rows] of expected.entries()) {
+    rows.sort((a, b) => a.other - b.other);
+    const start = engine.csrBaseU32 + graph[128 + engine.bodyStride + i];
+    assert.equal(graph[128 + i], rows.length);
+    assert.deepEqual([...graph.subarray(start, start + rows.length)], rows.map(r => r.tag), 'body ' + i);
+  }
+}
+
+test('A panel on many supports receives every manifold in neighbour order', async () => {
+  const { device } = await initWebGPU();
+  const scene = new ScenarioData({
+    format: 'sdp-scenario-2', id: 'panel', dt: 1 / 240, duration: 0.125, output_hz: 240, gravity: [0, 0, -9.81],
+    shapes: { pad: { type: 'box', half: [0.027, 0.027, 0.025] } },
+    bodies: [
+      { name: 'panel', motion: 'dynamic', shape: { type: 'box', half: [0.38, 0.34, 0.04] }, pos: [0, 0, 0.04], mass: 1 },
+      ...Array.from({ length: 72 }, (_, i) => {
+        const k = (i * 37) % 72;
+        return { name: 'pad' + i, motion: 'static', shape: 'pad', pos: [
+          ((k % 9) - 4) * 0.08, (Math.floor(k / 9) - 3.5) * 0.08, -0.025,
+        ] };
+      }),
+    ],
+    checks: [],
+  });
+  const engine = await GpuSdfEngine.create(device, scene);
+  try {
+    assert.ok(engine.multiLaneRigid);
+    await engine.stepBatch(1);
+    const { counters, contacts } = await engine.readActiveContacts();
+    assert.equal(counters.overflow, 0);
+    assert.equal(new Set(contacts.map(c => c.b)).size, 72);
+    assert.ok(contacts.length > 72);
+    const graph = new Uint32Array(await engine._readBuffer(engine.bufSolverWs, engine.bufSolverWs.size));
+    await checkRigidAdjacency(engine, graph, counters.contacts);
+  } finally {
+    engine.destroy();
+  }
+});
+
 async function checkRigidWitnessCache(engine, numRows, contacts) {
   const { bufPairCache, bufPairWs, numCacheSlots, stampOffsetU32, cacheRows } = engine;
   const pairs = new Uint32Array(await engine._readBuffer(bufPairWs, 4 * (stampOffsetU32 + numCacheSlots)));
@@ -222,6 +335,111 @@ async function checkRigidWitnessCache(engine, numRows, contacts) {
   assert.ok(seen.size > engine.scenario.numDynamic);
   return [cache.slice(bank, bank + numRows * 16), cache.slice(dual, dual + numRows * 4)];
 }
+
+async function liveRigidPatches(engine) {
+  const { numCacheSlots, stampOffsetU32 } = engine;
+  const stamps = new Uint32Array(await engine._readBuffer(engine.bufPairWs, 4 * numCacheSlots, 4 * stampOffsetU32));
+  const headers = new Uint32Array(await engine._readBuffer(engine.bufPairCache, 64 * numCacheSlots));
+  const patches = [];
+  for (let i = 0; i < numCacheSlots; i++) {
+    if (stamps[i] !== engine.stepIndex * engine.substeps + 1) continue;
+    const [a, b, count, flags] = headers.subarray(16 * i, 16 * i + 4);
+    if (count) patches.push({ slot: i, a, b, count, first: flags & 0x3fffffff });
+  }
+  return patches;
+}
+
+test('An empty swept search retires its old patch before the geometry banks swap', async () => {
+  // A knot brushes the rim of a turning cup. Vary the offset across
+  // independent copies so some lose contact during the second sweep.
+  // A stale header would read the new occupant of the previous row.
+  const bodies = [{ name: 'floor', motion: 'static', pos: [0, 0, -3],
+    shape: { type: 'box', half: [0.1, 0.1, 0.02] } }];
+  const material = { motion: 'dynamic', density: 1200, mu: 0.5 };
+  for (let i = 0; i < 64; i++) {
+    const col = i % 8, row = Math.floor(i / 8);
+    const x = 0.2 * col, y = 0.2 * row;
+    bodies.push({ ...material, name: 'cup' + i, shape: 'cup', pos: [x, y, 0],
+      quat: [0.602727, -0.281611, 0.431961, 0.608954],
+      vel: [0.255928, -0.423255, -0.338912], omega: [-6.465454, -27.317493, -7.649176] });
+    bodies.push({ ...material, name: 'knot' + i, shape: 'knot',
+      pos: [x + 0.023724 + 0.014 * (col / 8 - 0.5), y + 0.015636, 0.034811 + 0.012 * (row / 8 - 0.5)],
+      quat: [0.497779, -0.651992, 0.026919, 0.571312],
+      vel: [0.114472, -0.117432, -1.556340], omega: [-23.925138, -20.316542, -3.548831] });
+  }
+  const scene = new ScenarioData(await resolveShapeAssets({
+    format: 'sdp-scenario-2', id: 'rim', dt: 1 / 600, duration: 1 / 300, output_hz: 300,
+    gravity: [0, 0, -9.81], bodies, checks: [],
+    shapes: {
+      cup: { type: 'grid', file: 'cup.sdfgrid' },
+      knot: { type: 'grid', file: 'trefoil_knot.sdfgrid' },
+    },
+  }, name => readFile(new URL('../examples/meshes/' + name, import.meta.url))));
+  const { device } = await initWebGPU();
+  const engine = await GpuSdfEngine.create(device, scene);
+  try {
+    assert.equal(engine.substeps, 1);
+    await engine.stepBatch(scene.stepsPerFrame);
+    const { counters } = await engine.readActiveContacts();
+    assert.ok(counters.swept > 0 && counters.contacts > 0);
+    const hot = new Uint32Array(await engine._readBuffer(engine.bufContactsHot, counters.contacts * 48));
+    const patches = await liveRigidPatches(engine);
+    assert.ok(patches.length > 0);
+    for (const { a, b, first, count } of patches) {
+      for (let i = first; i < first + count; i++) {
+        assert.ok(i < counters.contacts);
+        assert.equal(hot[12 * i] & 0x007fffff, a);
+        assert.equal(hot[12 * i + 1] & 0x007fffff, b);
+      }
+    }
+  } finally {
+    engine.destroy();
+  }
+});
+
+test('A crowded hash set keeps every supported pair warm across a cache resize', async () => {
+  // In a 512-set cache these 13 dynamic / fixed IDs all hash to set 29.
+  // Align the remaining supports one to one. Increasing x keeps the
+  // dynamic bodies in Morton order and fixed IDs follow them unchanged.
+  const crowded = [[1, 69], [9, 80], [11, 107], [22, 83], [27, 64], [31, 120], [33, 113],
+    [42, 79], [43, 87], [45, 93], [48, 67], [55, 102], [63, 73]];
+  const ids = Array.from({ length: 64 }, (_, i) => i);
+  const free = ids.filter(i => !crowded.some(([a]) => a === i));
+  const supports = new Map(crowded.map(([a, b]) => [b, a]));
+  const scene = new ScenarioData({
+    format: 'sdp-scenario-2', id: 'cache_collision', dt: 1 / 240, duration: 0.05, output_hz: 60,
+    gravity: [0, 0, -9.81],
+    shapes: { block: { type: 'box', half: [0.03, 0.03, 0.025], round: 0.001 } },
+    bodies: [
+      ...ids.map(i => ({ name: 'load' + i, motion: 'dynamic', shape: 'block', mass: 1, pos: [i / 8, 0, 0.025] })),
+      ...ids.map(i => ({ name: 'pad' + i, motion: 'static', shape: 'block',
+        pos: [(supports.get(64 + i) ?? free.shift()) / 8, 0, -0.025] })),
+    ],
+    checks: [],
+  });
+  const { device } = await initWebGPU();
+  const engine = await GpuSdfEngine.create(device, scene);
+  try {
+    assert.ok(engine.multiLaneRigid);
+    assert.equal(engine.numCacheSets, 512);
+    let previous;
+    for (let frame = 0; frame < 3; frame++) {
+      if (frame === 1) assert.ok(engine._growTo({ contacts: engine.maxContacts + 1024 }));
+      await engine.stepBatch(scene.stepsPerFrame);
+      const slots = new Map();
+      for (const { slot, a, b } of await liveRigidPatches(engine)) {
+        assert.equal(scene.bodies[a].pos0[0], scene.bodies[b].pos0[0]);
+        assert.ok(!slots.has(a));
+        slots.set(a, slot);
+      }
+      assert.equal(slots.size, 64);
+      if (previous) assert.deepEqual(slots, previous);
+      previous = slots;
+    }
+  } finally {
+    engine.destroy();
+  }
+});
 
 test('Simultaneous impacts against much lighter bodies share the load without a penalty spike', async () => {
   const { device } = await initWebGPU();
@@ -528,6 +746,7 @@ test('Rigid manifolds preserve each incident row and separate both dynamic endpo
       assert.ok(counters.contacts > count / 2);
       await checkRigidWitnessCache(engine, counters.contacts, contacts);
       const graph = new Uint32Array(await engine._readBuffer(engine.bufSolverWs, engine.bufSolverWs.size));
+      await checkRigidAdjacency(engine, graph, counters.contacts);
       const degree = new Uint32Array(scene.numBodies);
       const color = (i) => graph[128 + 3 * engine.bodyStride + i];
       // Every flagged body occurs exactly once in the packed suffix of its

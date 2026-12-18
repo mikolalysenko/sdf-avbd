@@ -1,5 +1,6 @@
 import { commonWgsl } from './wgsl_common.js';
 import { deformHelpersWgsl } from './wgsl_deform.js';
+import { WGSL_HINGE_GRAVITY } from './wgsl_hinge.js';
 import { WGSL_STRETCH_PREDICT } from './wgsl_stretch.js';
 import { WGSL_IDS, wgslBindings } from './wgsl_bindings.js';
 
@@ -80,7 +81,27 @@ fn eval_body_program(prog: BodyProgram, base_s: vec4<f32>, driven_mask: u32, t: 
   return PrescribedEval(c, q, v, w, s_out, sd_out);
 }
 
-// Cayley-Midpoint exact energy & spatial-momentum conserving free-top integrator (4 substeps)
+// Vilmart principal-axis splitting for the rigid Euler top. For the
+// middle moment B, split the kinetic energy into |L|^2/(2 B) and two
+// axis energies (1/I_i - 1/B) P_i^2/2. The spatial L rotation commutes
+// with the body rotations, so apply it just once for the whole step.
+struct TopDrift {
+  q: vec4f,
+  dw: vec3f,
+};
+
+// A body turn transports principal momentum by its inverse. Work with
+// increments of angular velocity: recovering it from a rotated world L
+// would magnify roundoff by I_max/I_min on every turn of a slender body.
+fn top_turn(state: TopDrift, start: vec3f, ratio: vec3f, axis: vec3f, dt_scaled: f32) -> TopDrift {
+  let w = start + state.dw;
+  let x = 0.5 * dt_scaled * dot(axis, w);
+  let dq = vec4f(cos(x), sin(x) * axis);
+  let t = 2.0 * cross(dq.yzw, ratio * w);
+  let dw = (cross(dq.yzw, t) - dq.x * t) / ratio;
+  return TopDrift(q_mul(state.q, dq), state.dw + dw);
+}
+
 fn integrate_rigid_free_top(
   q0: vec4<f32>,
   w0: vec3<f32>,
@@ -89,33 +110,84 @@ fn integrate_rigid_free_top(
   tau_ext: vec3<f32>,
   h: f32
 ) -> mat2x4<f32> {
-  // Returns col0 = q_pred, col1 = vec4(w_pred, 0.0)
-  var q_wp = q_norm(q_mul(q0, q_p));
-  let wp0 = q_rot_inv(q_wp, w0);
-  var Lw = q_rot(q_wp, I_p * wp0) + (0.5 * h) * tau_ext;
+  let impulse = (0.5 * h) * tau_ext;
+  let free = all(tau_ext == vec3f(0));
+  if (free && all(w0 == vec3f(0))) { return mat2x4f(q0, vec4f(0)); }
 
-  let dt_sub = 0.25 * h;
-  let inv_Ip = 1.0 / max(I_p, vec3<f32>(1e-30));
+  let moment = max(I_p, vec3f(1e-30));
+  let low = min(moment.x, min(moment.y, moment.z));
+  let high = max(moment.x, max(moment.y, moment.z));
+  if (low == high) {
+    let kick = impulse / low;
+    let q = q_norm(q_mul(q_from_rotvec(h * (w0 + kick)), q0));
+    return mat2x4f(q, vec4f(w0 + 2.0 * kick, 0));
+  }
+  let mid = max(min(moment.x, moment.y), min(max(moment.x, moment.y), moment.z));
+  let ratio = moment / mid;
+  let scale = (mid - moment) / mid;
+  let a = select(select(vec3f(0,0,1), vec3f(0,1,0), moment.y == low), vec3f(1,0,0), moment.x == low);
+  let c = select(select(vec3f(1,0,0), vec3f(0,1,0), moment.y == high), vec3f(0,0,1), moment.z == high);
 
-  for (var sub = 0u; sub < 4u; sub = sub + 1u) {
-    let Pi0 = q_rot_inv(q_wp, Lw);
-    var Pi_mid = Pi0;
-    for (var it = 0u; it < 5u; it = it + 1u) {
-      let Om = (0.5 * dt_sub) * (Pi_mid * inv_Ip);
-      let q_cay = q_norm(vec4<f32>(1.0, Om));
-      let Pi1 = q_rot_inv(q_cay, Pi0);
-      Pi_mid = 0.5 * (Pi0 + Pi1);
-    }
-    let Om_final = (0.5 * dt_sub) * (Pi_mid * inv_Ip);
-    let q_step = q_norm(vec4<f32>(1.0, Om_final));
-    q_wp = q_norm(q_mul(q_wp, q_step));
+  // Half-kick at either end of the free motion.
+  let q_start = q_norm(q_mul(q0, q_p));
+  let w = q_rot_inv(q_start, w0);
+  let kick0 = q_rot_inv(q_start, impulse) / moment;
+  let start = w + kick0;
+  var state = TopDrift(vec4f(1,0,0,0), vec3f(0));
+  // A symmetric top has just one nonzero residual axis. Its flow
+  // leaves that component of omega unchanged, so the later product
+  // scale * state.dw vanishes and no substeps are needed.
+  let symmetric = mid == low || mid == high;
+  if (symmetric) {
+    state.q = q_from_rotvec(h * scale * start);
+  }
+  let turn = h * length(start);
+  // Keep each split near a small rotation. Bound GPU work for very
+  // large turns. Each constituent flow still uses a finite rotation.
+  let count = u32(clamp(ceil(turn / 0.13), 1.0, 96.0));
+  let step = h / f32(count);
+  let da = step * dot(scale, a);
+  let dc = step * dot(scale, c);
+  for (var k = 0u; !symmetric && k < count; k++) {
+    // Fourth-order symmetric composition, with adjacent a turns fused.
+    const f = 1.3512071919596578;  // 1 / (2 - cbrt(2))
+    state = top_turn(state, start, ratio, a, (0.5 * f) * da);
+    state = top_turn(state, start, ratio, c, f * dc);
+    state = top_turn(state, start, ratio, a, (0.5 * (1.0 - f)) * da);
+    state = top_turn(state, start, ratio, c, (1.0 - 2.0 * f) * dc);
+    state = top_turn(state, start, ratio, a, (0.5 * (1.0 - f)) * da);
+    state = top_turn(state, start, ratio, c, f * dc);
+    state = top_turn(state, start, ratio, a, (0.5 * f) * da);
+    state.q = q_norm(state.q);
   }
 
-  Lw = Lw + (0.5 * h) * tau_ext;
-  let q_pred = q_norm(q_mul(q_wp, q_conj(q_p)));
-  let wp_end = q_rot_inv(q_wp, Lw) * inv_Ip;
-  let w_pred = q_rot(q_wp, wp_end);
-  return mat2x4<f32>(q_pred, vec4<f32>(w_pred, 0.0));
+  // Compose in the initial principal frame. Rotate only the increment
+  // back into body axes so a tiny turn survives the basis change.
+  let dq = q_norm(q_mul(q_from_rotvec(h * ratio * start), state.q));
+  let inc = vec4f(dq.x, q_rot(q_p, dq.yzw));
+  let q_pred = q_norm(q_mul(q0, inc));
+  let q_end = q_norm(q_mul(q_pred, q_p));
+  let kick1 = q_rot_inv(q_end, impulse) / moment;
+  let end = (start + state.dw) + kick1;
+
+  // In world coordinates omega = L/B + R (scale * omega_body).
+  // Difference the small second term and apply the exact change in L/B.
+  let t = 2.0 * cross(dq.yzw, scale * end);
+  let dw = scale * (kick0 + state.dw + kick1) + dq.x * t + cross(dq.yzw, t);
+  var w_pred = w0 + q_rot(q_start, dw) + h * (tau_ext / mid);
+
+  // Correct free energy drift in the stored frame. Rationalize
+  // sqrt(k0/k1) - 1 so a sub-ulp correction survives the division.
+  // A torque does work, so only correct an unforced step.
+  if (free) {
+    let u = q_rot_inv(q_end, w_pred);
+    let k0 = dot(w, ratio * w);
+    let k1 = dot(u, ratio * u);
+    if (k1 > 1e-20) {
+      w_pred += ((k0 - k1) / k1 / (1.0 + sqrt(k0 / k1))) * w_pred;
+    }
+  }
+  return mat2x4f(q_pred, vec4f(w_pred, 0));
 }
 `;
 
@@ -152,7 +224,7 @@ export const WGSL_RIGID_RECOVERY = /* wgsl */ `    // Exact world angular moment
 // The predictor module: inertial prediction, swept AABBs, velocity recovery and the pose snapshot/clamp kernels.
 export function buildPredictorWgsl(c) {
   return /* wgsl */ `
-${commonWgsl(c.smallRigid || c.diagonalContacts)}
+${commonWgsl(c.smallRigid || c.diagonalContacts, c.splitOrigins)}
 ${WGSL_IDS}
 ${c.shapeWgsl}
 ${c.mapWgsl}
@@ -187,6 +259,25 @@ ${deformHelpersWgsl(c.deformMaxB, c.deformMaxM, c.linearMode, false, c.freeStret
 ${c.freeStretch ? WGSL_STRETCH_PREDICT : ''}
 ${WGSL_PREDICTOR_HELPERS}
 
+// The two poses in a sweep share one home, including on rebase steps.
+fn sweep_center(p: BodyPose) -> vec3f {
+  return ${c.splitOrigins ? 'p.delta.xyz' : 'body_world_pos(p)'};
+}
+
+fn store_sweep(bi: u32, home: vec3f, lo: vec4f, hi: vec4f) {
+${c.splitOrigins ? `  // Keep the tight endpoints for pair tests. The expanded world
+  // box covers rounding in the spatial hash and in the renderer.
+  let base = 2u * params.counts0.x + 3u * bi;
+  world_aabbs[base] = vec4f(home, 0);
+  world_aabbs[base + 1u] = lo;
+  world_aabbs[base + 2u] = hi;
+  let pad = abs(home) * 2.384185791e-7;
+  world_aabbs[2u * bi] = vec4f((home + lo.xyz) - pad, 0);
+  world_aabbs[2u * bi + 1u] = vec4f((home + hi.xyz) + pad, 0);` :
+`  world_aabbs[2u * bi] = lo;
+  world_aabbs[2u * bi + 1u] = hi;`}
+}
+
 fn compute_deformed_world_aabb(
   c: vec3<f32>,
   q: vec4<f32>,
@@ -198,10 +289,11 @@ fn compute_deformed_world_aabb(
   margin: f32
 ) -> mat2x4<f32> {
   let R = q_to_mat(q);
+  let pad = vec3f(margin);
   if (m_modes == 0u) {
     let wc = c + R * bbox_c;
     let ar0 = abs(R[0]); let ar1 = abs(R[1]); let ar2 = abs(R[2]);
-    let wh = ar0 * bbox_h.x + ar1 * bbox_h.y + ar2 * bbox_h.z + vec3<f32>(margin);
+    let wh = ar0 * bbox_h.x + ar1 * bbox_h.y + ar2 * bbox_h.z + pad;
     return mat2x4<f32>(vec4<f32>(wc - wh, 0.0), vec4<f32>(wc + wh, 0.0));
   }
   let lo0 = bbox_c - bbox_h;
@@ -232,12 +324,12 @@ fn compute_deformed_world_aabb(
       whi = max(whi, wp);
     }
   }
-  var extra = margin;
+  var extra = pad;
   for (var k = 0u; k < m_modes; k = k + 1u) {
     let info = map_mode_info(mode_group, k);
     if (info.w >= 0.0) {
       let sk = select(select(select(s.x, s.y, k == 1u), s.z, k == 2u), s.w, k == 3u);
-      extra = extra + 1.25 * abs(sk);
+      extra = extra + vec3f(1.25 * abs(sk));
     }
   }
   return mat2x4<f32>(vec4<f32>(wlo - vec3<f32>(extra), 0.0), vec4<f32>(whi + vec3<f32>(extra), 0.0));
@@ -264,10 +356,17 @@ fn predict_step(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
   let t1 = t0 + h;
 
   let rebase_lim = max(st.bbox_h_feat.xyz * 2.0, vec3<f32>(0.05));
-  if (any(abs(pose0.delta.xyz) > rebase_lim)) {
+${c.splitOrigins ? `  // Shift the dynamic home without losing the residual of the sum.
+  // Prescribed displacements are measured from a fixed initial home.
+  if (motion_code == 0u && any(abs(pose0.delta.xyz) > rebase_lim)) {
+    let next = rounded_origin(pose0.home.xyz + pose0.delta.xyz);
+    let offset = home_difference(next, pose0.home.xyz);
+    pose0.home = vec4f(next, 0.);
+    pose0.delta = vec4f(pose0.delta.xyz - offset, pose0.delta.w);
+  }` : `  if (any(abs(pose0.delta.xyz) > rebase_lim)) {
     pose0.home = vec4<f32>(pose0.home.xyz + pose0.delta.xyz, 0.0);
     pose0.delta = vec4<f32>(0.0, 0.0, 0.0, pose0.delta.w);
-  }
+  }`}
   poses_prev[bi] = pose0;
 
   if (motion_code != 0u) {
@@ -275,7 +374,7 @@ fn predict_step(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
     var vel1 = BodyVel(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0));
     if (prog_idx_p1 > 0u) {
       let pe = eval_body_program(load_program(prog_idx_p1 - 1u), pose0.s, driven_mask, t1);
-      pose1.delta = vec4<f32>(pe.c - pose1.home.xyz, 0.0);
+      pose1.delta = vec4<f32>(${c.splitOrigins ? 'pe.c' : 'pe.c - pose1.home.xyz'}, 0.0);
       pose1.quat = pe.q;
       pose1.s = pe.s;
       vel1.v = vec4<f32>(pe.v, 0.0);
@@ -292,8 +391,8 @@ fn predict_step(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
     vels_pred[bi] = vel1;
     vels_curr[bi] = vel1;
 
-    let c0 = body_world_pos(pose0);
-    let c1 = body_world_pos(pose1);
+    let c0 = sweep_center(pose0);
+    let c1 = sweep_center(pose1);
 ${c.multiLaneRigid ? `    // Keep the support in the hash across a rebound gap. Another
     // impact can reverse the motion before the end of the step.
     let extra = min(0.20 * st.bbox_h_feat.w, 0.075 * st.bbox_c_r.w);
@@ -301,8 +400,7 @@ ${c.multiLaneRigid ? `    // Keep the support in the hash across a rebound gap. 
     '    let margin = 0.01 * st.bbox_h_feat.w + length(c1 - c0);'}
     let ab0 = compute_deformed_world_aabb(c0, pose0.quat, pose0.s, mode_group, m_modes, st.bbox_c_r.xyz, st.bbox_h_feat.xyz, margin);
     let ab1 = compute_deformed_world_aabb(c1, pose1.quat, pose1.s, mode_group, m_modes, st.bbox_c_r.xyz, st.bbox_h_feat.xyz, margin);
-    world_aabbs[bi * 2u + 0u] = min(ab0[0], ab1[0]);
-    world_aabbs[bi * 2u + 1u] = max(ab0[1], ab1[1]);
+    store_sweep(bi, pose0.home.xyz, min(ab0[0], ab1[0]), max(ab0[1], ab1[1]));
     return;
   }
 
@@ -334,9 +432,13 @@ ${c.multiLaneRigid ? `    // Keep the support in the hash across a rebound gap. 
     if (g2.w > 0.0 && bitcast<u32>(g0.w) == bi) {
       let m_g = st.com_mass.w;
       let r_g = q_rot(pose0.quat, g0.xyz);
-      let p_g = body_world_pos(pose0) + r_g;
+${c.splitOrigins ? `      // Subtract the two high parts before adding the local offsets.
+      // Forming either world position first would round off the drag.
+      let low = scene_tables[${c.grabOffsetVec4 + 3}u].xyz;
+      let error = home_difference(g1.xyz, pose0.home.xyz) + (low - pose0.delta.xyz) - r_g;` :
+      '      let error = g1.xyz - (body_world_pos(pose0) + r_g);'}
       let v_g = vel0.v.xyz + cross(vel0.w.xyz, r_g);
-      var v_t = (g1.w / (2.0 * g2.x)) * (g1.xyz - p_g);
+      var v_t = (g1.w / (2.0 * g2.x)) * error;
       let v_cap = g2.w * max(st.bbox_h_feat.w, 1e-4) * params.inv_dt;
       let v_t_len = length(v_t);
       if (v_t_len > v_cap) { v_t = v_t * (v_cap / v_t_len); }
@@ -408,7 +510,10 @@ ${c.multiLaneRigid ? `    // Keep the support in the hash across a rebound gap. 
     pose_p.delta = vec4<f32>(pose0.delta.xyz + d_origin, inv_m);
     pose_p.quat = q_pred;
     vel_p.v = vec4<f32>(v_com1 - cross(w_pred, rc1), w_grav);
-    vel_p.w = vec4<f32>(w_pred, 0.0);
+    vel_p.w = vec4<f32>(w_pred, 0.0);${c.smallRigid || c.worldHinges ? `
+    // Passive contact and hinge reductions need to know if external
+    // work was applied to this body on this step, including a grab.
+    vel_p.w.w = select(0., 1., any(f_ext != vec3f(0)) || any(tau_ext_origin != vec3f(0)));` : ''}
   } else {
     // At fixed density inertia scales as length^5 and its determinant
     // as length^15. A 10 mm sphere can fall below the map inverse's
@@ -631,7 +736,12 @@ ${c.multiLaneRigid ? `  // The rigid solver works in the predicted tangent frame
     scale = mix(slow, scale, smoothstep(0.012 * feature, 0.024 * feature, fall));
   }
   let supported = w_grav < 0.99 && fall > 1e-10;
-  let weight = select(0.0, 1.0 - smoothstep(1.5 * scale, 3.0 * scale, travel), supported);
+  // A resting pressure guess should not cancel an incoming roll.
+  // On gravity substeps the previous reaction is already current to
+  // a small fraction of a feature. Only cancel nearly static drift.
+  let resolved = params.counts1.w > 1u;
+  let weight = select(0., 1. - smoothstep(select(1.5, 0.015625, resolved) * scale,
+                                          select(3., 0.125, resolved) * scale, travel), supported);
   let dx0 = mix(-(1.0 - w_grav) * g_step, -d, weight);
   let bb = bi * 4u;
   body_step[bb] = vec4f(pose_p.home.xyz, length(r));
@@ -667,16 +777,16 @@ ${c.diagonalContacts && !c.coarseStretch ? `  // With a previous support reactio
 ` : ''}  poses_curr[bi] = initial;`}
   vels_pred[bi] = vel_p;
 
-  let c0 = body_world_pos(pose0);
-  let c1 = body_world_pos(pose_p);
+  let c0 = sweep_center(pose0);
+  let c1 = sweep_center(pose_p);
   let rot_sweep = ${c.multiLaneRigid ? 'rotation_chord_pad(pose0.quat, pose_p.quat, st.bbox_c_r)' : 'length(vel_p.w.xyz) * st.bbox_c_r.w * h'};
   let reach_margin = max(0.02 * st.bbox_h_feat.w, 0.001 * st.bbox_c_r.w) + rot_sweep${c.multiLaneRigid ? ' + push' : ''};
   let ab0 = compute_deformed_world_aabb(c0, pose0.quat, pose0.s, mode_group, m_modes, st.bbox_c_r.xyz, st.bbox_h_feat.xyz, reach_margin);
   let ab1 = compute_deformed_world_aabb(c1, pose_p.quat, pose_p.s, mode_group, m_modes, st.bbox_c_r.xyz, st.bbox_h_feat.xyz, reach_margin);
-  world_aabbs[bi * 2u + 0u] = min(ab0[0], ab1[0]);
-  world_aabbs[bi * 2u + 1u] = max(ab0[1], ab1[1]);
+  store_sweep(bi, pose0.home.xyz, min(ab0[0], ab1[0]), max(ab0[1], ab1[1]));
 }
 
+${c.worldHinges ? WGSL_HINGE_GRAVITY : ''}
 @compute @workgroup_size(64)
 fn recover_velocities(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
   let bi = flat_id(wg, lid);
@@ -692,15 +802,22 @@ fn recover_velocities(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
   let driven_mask = (meta_y >> 24u) & 0xffu;
   let mass = st.com_mass.w;
 
-  let pose_n = poses_curr[bi];
+  ${c.worldHinges ? 'var' : 'let'} pose_n = poses_curr[bi];
   let pose_p = poses_pred[bi];
   let vel_0 = vels_curr[bi];
   let vel_p = vels_pred[bi];
   let inv_dt = params.inv_dt;
 
+${c.worldHinges ? `  if (pose_n.s.w > 0.) {
+    let j = u32(pose_n.s.w) - 1u;
+    pose_n.s = vec4f(0);
+    poses_curr[bi].s = vec4f(0);
+    if (vel_p.w.w == 0. && gravity_swing(bi, ${c.jointOffsetVec4}u + 10u * j, st, vel_0)) { return; }
+  }` : ''}
   let dc = pose_n.delta.xyz - pose_p.delta.xyz;
-  let dtheta = ${c.freeStretch ? 'select(q_diff_world(pose_n.quat, pose_p.quat), vec3f(0), all(pose_n.quat == pose_p.quat))' :
-    'q_diff_world(pose_n.quat, pose_p.quat)'};
+  // Identical poses require no impulse. An FMA in q * conj(q) can
+  // otherwise introduce a spurious spin even in free flight.
+  let dtheta = select(q_diff_world(pose_n.quat, pose_p.quat), vec3f(0), all(pose_n.quat == pose_p.quat));
   let ds = pose_n.s - pose_p.s;
   let all_modes_driven = m_modes == 0u || (driven_mask & ((1u << m_modes) - 1u)) == ((1u << m_modes) - 1u);
 

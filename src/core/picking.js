@@ -16,7 +16,7 @@ function quatRotInv(q, v) {
 
 /**
  * World-space ray through a point of the viewport.
- * @param cam {eye, target, up?, fovY} as used by GpuSdfRenderer
+ * @param cam {eye, target, up?, fovY, cutaway?} as used by GpuSdfRenderer
  * @param ndcX, ndcY in [-1, 1], +x right, +y up
  * @param aspect viewport width / height
  */
@@ -38,7 +38,11 @@ export function cameraRay(cam, ndcX, ndcY, aspect) {
   const dy = ndcY * th;
   const d = [f[0] + dx * s[0] + dy * u[0], f[1] + dx * s[1] + dy * u[1], f[2] + dx * s[2] + dy * u[2]];
   const dl = Math.hypot(d[0], d[1], d[2]);
-  return { origin: [cam.eye[0], cam.eye[1], cam.eye[2]], dir: [d[0] / dl, d[1] / dl, d[2] / dl], forward: f };
+  const ray = { origin: [cam.eye[0], cam.eye[1], cam.eye[2]], dir: [d[0] / dl, d[1] / dl, d[2] / dl], forward: f };
+  // The unnormalized ray advances one unit of view depth per unit
+  // parameter. Keep the eye as the reference for dragging and shots.
+  if (cam.cutaway) ray.minDistance = fl * dl;
+  return ray;
 }
 
 /**
@@ -88,12 +92,13 @@ export function bodyPoseFromReadback(poses, i) {
  * First body surface a ray meets.
  * @param scn ScenarioData
  * @param poses Float32Array from GpuSdfEngine.readState()
- * @param ray {origin, dir} from cameraRay
+ * @param ray {origin, dir, minDistance?} from cameraRay
  * @param opts {time?: number, maxDistance?: number}
  * @returns null or {body (GPU index), name, dynamic, distance, point (world), anchor (body frame)}
  */
 export function pickBody(scn, poses, ray, opts = {}) {
   const time = opts.time ?? 0.0;
+  const minDistance = ray.minDistance ?? 0;
   const maxDistance = opts.maxDistance ?? Infinity;
   const { origin: o, dir: d } = ray;
   const cands = [];
@@ -116,8 +121,8 @@ export function pickBody(scn, poses, ray, opts = {}) {
     if (perp2 > r * r) continue;
     const half = Math.sqrt(r * r - perp2);
     const t1 = tc + half;
-    if (t1 <= 0) continue;
-    cands.push({ i, b, pose, t0: Math.max(tc - half, 0.0), t1: Math.min(t1, maxDistance), r });
+    if (t1 <= minDistance) continue;
+    cands.push({ i, b, pose, t0: Math.max(tc - half, minDistance), t1: Math.min(t1, maxDistance), r });
   }
   cands.sort((x, y) => x.t0 - y.t0);
 

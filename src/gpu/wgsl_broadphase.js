@@ -4,7 +4,7 @@
 //   or into the compact `giant_list` if max_extent > 64 * c_0.
 // - Emits canonical pairs (min(a,b), max(a,b)) with zero duplicates and GPU `no_collide` filtering.
 
-import { WGSL_COMMON } from './wgsl_common.js';
+import { sweepEndpointWgsl, WGSL_COMMON, WGSL_SPLIT_ORIGINS } from './wgsl_common.js';
 import { WGSL_IDS, wgslBindings } from './wgsl_bindings.js';
 
 export const COUNTER_BROAD_PAIRS = 0;
@@ -68,11 +68,11 @@ fn read_manifold(i: u32) -> Manifold {
 
 export function buildBroadphaseWgsl({
   bodyLayout, maxSwept = MAX_SWEPT_QUEUE, maxGiants = MAX_GIANTS_INITIAL, subgroups = false, polishWidth = 1, emitWidth = 1,
-  groupPairs = false,
+  groupPairs = false, splitOrigins = false,
 } = {}) {
   const grouped = subgroups && groupPairs;
   return /* wgsl */ `${subgroups ? 'enable subgroups;\ndiagnostic(off, subgroup_uniformity);\n' : ''}
-${WGSL_COMMON}
+${splitOrigins ? WGSL_SPLIT_ORIGINS : WGSL_COMMON}
 ${WGSL_IDS}
 
 // body_grid (vec4<u32>): [bi * 2] = (next_ptr, level, motion_code, 0), [bi * 2 + 1] = the cell (ix, iy, iz, 0) as
@@ -140,10 +140,16 @@ fn flush_pairs(bi: u32) {
   }
 }
 ` : ''}
+${splitOrigins ? sweepEndpointWgsl(true) : ''}
 fn emit_broad_pair(bi: u32, bj: u32) {
   let a = min(bi, bj);
   let b = max(bi, bj);
-  if (is_no_collide(a, b)) { return; }
+  if (is_no_collide(a, b)) { return; }${splitOrigins ? `
+  // The hash bounds include world-space rounding allowance. Retest
+  // both sweeps relative to the same home used by narrowphase.
+  let origin = world_aabbs[2u * params.counts0.x + 3u * a].xyz;
+  if (!aabb_overlaps(sweep_endpoint(a, 0u, origin), sweep_endpoint(a, 1u, origin),
+                     sweep_endpoint(b, 0u, origin), sweep_endpoint(b, 1u, origin))) { return; }` : ''}
 ${grouped ? `  if (collected < 4u) {
     neighbors[collected] = bj;
     collected++;

@@ -52,10 +52,13 @@ export function buildColoringWgsl(cfg) {
     groupColors = false,
   } = cfg;
   // For a one-subgroup graph the body neighbourhood fits in a register.
-  // Modal contacts retain their existing row order.
+  // Preordered lists use the same neighbour keys at every subgroup width.
   const maskBodies = subgroupScan ? 32 : fusedGraph && cfg.bodyCount <= 128 ? cfg.bodyCount : 0;
   const maskScan = maskBodies > 0 && lanes >= 32;
   const rankRows = subgroupScan && !hasModes && !orderedContacts;
+  // The multi-block scan can outgrow the nine-bit neighbour key. Use
+  // the full ID while sorting its short contact lists after scatter.
+  const wideContacts = !smallBook && !multiLaneRigid && !orderedContacts && cfg.hasJointRows === false;
   const maxColIdx = Math.max(1, activeColors - 1);
   const freeColorMask = ((1 << maxColIdx) - 1) >>> 0;
   const hotStride = multiLaneRigid ? RIGID_STRIDE : 5;
@@ -81,6 +84,8 @@ const COUPLING_OFF_V4: u32 = ${couplingOffsetVec4}u;
 const BODY_STRIDE: u32 = ${bodyStride}u;
 const CSR_BASE_U32: u32 = ${csrBaseU32}u;
 const HOT_STRIDE: u32 = ${hotStride}u;
+// Rigid headers carry a witness count above the contact index.
+const CONTACT_INDEX_MASK = (1u << ${multiLaneRigid ? 26 : 29}u) - 1u;
 const MAX_ADJ_ITEMS: u32 = ${maxAdjItems}u;
 const COLOR_LIST_U32: u32 = ${csrBaseU32 + colorListOffsetU32}u;
 const MAX_COL_IDX: u32 = ${maxColIdx}u;
@@ -190,6 +195,11 @@ fn ranked_item(bi: u32, tag: u32, scatter: bool) {
   if (dst < MAX_ADJ_ITEMS) { atomicStore(&solver_ws[CSR_BASE_U32 + dst], tag); }
 }
 ` : ''}
+${orderedContacts || wideContacts ? `fn contact_neighbour(tag: u32) -> u32 {
+  let pair = unpack_hot_ab_fl(contacts_hot[(tag & CONTACT_INDEX_MASK) * HOT_STRIDE]);
+  return select(pair.y, pair.x, (tag & 0x20000000u) != 0u);
+}
+` : ''}
 // One CSR item of dynamic body bi: counted into its degree (scatter = false) or stored at its next slot.
 fn add_item(bi: u32, tag: u32, scatter: bool) {
   if (!scatter) {
@@ -214,12 +224,15 @@ fn add_item(bi: u32, tag: u32, scatter: bool) {
   // Avoid quadratic work at high degree.
   let count = atomicLoad(&solver_ws[deg_idx(bi)]);
   if (count <= 64u) {
-    // Contact-only graph, at most 512 bodies and 8 witnesses per
-    // pair. Sort by neighbour, then by the pair's local row order.
-    let ci = tag & 0x1fffffffu;
-    let pair = contacts_hot[ci * HOT_STRIDE];
-    let other = select(pair.y, pair.x, (tag & 0x20000000u) != 0u);
-    var key = (other << 23u) | ((tag >> 7u) & 0x400000u) | ci;
+    // At most 512 bodies and 8 witnesses per pair. Sort by neighbour,
+    // then by the pair's local row order. On graphs with <= 128 bodies
+    // contact keys stay below the joint and coordinate coupling tags.
+    var key = tag;
+    if ((tag >> 30u) == 0u) {
+      let ci = tag & 0x1fffffffu;
+      let other = contact_neighbour(tag);
+      key = (other << 23u) | ((tag >> 7u) & 0x400000u) | ci;
+    }
     let start = CSR_BASE_U32 + atomicLoad(&solver_ws[off_idx(bi)]);
     for (var j = 0u; j < count; j++) {
       let old = atomicMin(&solver_ws[start + j], key);
@@ -268,7 +281,7 @@ fn item_other(bi: u32, item: u32, t: u32, use_flags: bool) -> u32 {
   let side = (item >> 29u) & 1u;
   var other = 0u;
   if (kind == 0u) {
-    let m = unpack_hot_ab_fl(contacts_hot[(item & 0x1fffffffu) * HOT_STRIDE + 0u]);
+    let m = unpack_hot_ab_fl(contacts_hot[(item & CONTACT_INDEX_MASK) * HOT_STRIDE + 0u]);
     other = select(m.y, m.x, side == 1u);
     if (use_flags) {
       let other_dyn = select((m.z & 128u) != 0u, (m.z & 64u) != 0u, side == 1u);
@@ -291,7 +304,8 @@ fn clear_adjacency(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
   let tid = flat_id(wg, lid);
   if (tid == 0u) {
     let nc = min(pair_ws_ro[${COUNTER_CONTACTS}u], params.caps0.z);
-    atomicStore(&solver_ws[0u], nc);${cfg.supportFlags ? `
+    atomicStore(&solver_ws[0u], nc);${cfg.mixedHinges ? `
+    atomicStore(&solver_ws[3u], 0u);` : ''}${cfg.supportFlags ? `
     atomicStore(&solver_ws[3u], select(0u, ROWS_PRESENT, nc != 0u));` : ''}${elasticContacts ? `
     atomicStore(&solver_ws[contact_parent(0u)], 0u);` : ''}
   }
@@ -332,15 +346,88 @@ fn clear_adjacency(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
 
 ${multiLaneRigid ? `${WGSL_MANIFOLDS}
 // One atomic reservation per side of a pair keeps all its witnesses
-// contiguous in the incident list. The solver still visits every row.
+// contiguous in the incident list. Greedy colouring needs only the
+// first row of each pair. Fill in the remaining rows before solving.
 ${WGSL_RIGID_CURSOR}
 fn scatter_range(body: u32, first: u32, n: u32, fixed: bool) {
   // No carry from the address into the count. A count wrapping at 32
   // cannot affect the isolated support check (degree <= 16).
   let inc = n | select(0u, n << CURSOR_BITS, fixed) | MANIFOLD_INC;
   let dst = atomicAdd(&solver_ws[cur_idx(body)], inc) & CURSOR_MASK;
-  for (var i = 0u; i < n; i++) {
-    atomicStore(&solver_ws[CSR_BASE_U32 + dst + i], first + i);
+  atomicStore(&solver_ws[CSR_BASE_U32 + dst], first | ((n - 1u) << 26u));
+}
+
+// Atomic reservations put neighbouring pairs in GPU arrival order.
+// Different orders change the rounding of the summed forces and can
+// change which of two supports lifts first. Put the manifolds in
+// neighbour order before assigning witnesses to reduction lanes.
+//
+// A 48-byte hot row in a <= 2 GiB buffer needs 26 address bits. Carry
+// count-1 (0..7) in bits 26..28 and leave the endpoint in bit 29.
+fn patch_length(header: u32) -> u32 {
+  return 1u + ((header >> 26u) & 7u);
+}
+
+fn patch_neighbour(header: u32) -> u32 {
+  let m = contacts_hot[(header & CONTACT_INDEX_MASK) * HOT_STRIDE];
+  return select(m.y, m.x, (header & 0x20000000u) != 0u) & 0x007fffffu;
+}
+
+fn expand_manifolds(bi: u32) {
+  let degree = atomicLoad(&solver_ws[deg_idx(bi)]);
+  if (degree <= 1u) { return; }
+  let start = CSR_BASE_U32 + atomicLoad(&solver_ws[off_idx(bi)]);
+  let end = start + degree;
+
+  // Compact forward so every header is read before we reuse its slot.
+  var top = start;
+  var previous = 0u;
+  var ordered = true;
+  for (var i = start; i < end;) {
+    let header = atomicLoad(&solver_ws[i]);
+    let other = patch_neighbour(header);
+    ordered = ordered && previous <= other;
+    previous = other;
+    if (top < i) { atomicStore(&solver_ws[top], header); }
+    top++;
+    i += patch_length(header);
+  }
+
+  if (!ordered) {
+    // One insertion pass for small neighbourhoods. Shellsort longer
+    // lists in place, with no degree limit or extra scratch buffer.
+    var gap = 1u;
+    while (3u * gap + 1u < (top - start) / 2u) { gap = 3u * gap + 1u; }
+    for (; gap > 0u; gap /= 3u) {
+      for (var i = start + gap; i < top; i++) {
+        let entry = atomicLoad(&solver_ws[i]);
+        let key = patch_neighbour(entry);
+        var j = i;
+        while (j >= start + gap) {
+          let before = atomicLoad(&solver_ws[j - gap]);
+          if (patch_neighbour(before) <= key) { break; }
+          atomicStore(&solver_ws[j], before);
+          j -= gap;
+        }
+        if (j != i) { atomicStore(&solver_ws[j], entry); }
+      }
+    }
+  } else if (top == end) {
+    return;
+  }
+
+  // Expand backwards. The unused prefix always has room for its
+  // remaining headers, even when every patch contains just one row.
+  var dst = end;
+  while (top > start) {
+    top--;
+    let header = atomicLoad(&solver_ws[top]);
+    let tag = header & (CONTACT_INDEX_MASK | (1u << 29u));
+    let count = patch_length(header);
+    dst -= count;
+    for (var i = 0u; i < count; i++) {
+      atomicStore(&solver_ws[dst + i], tag + i);
+    }
   }
 }` : ''}
 
@@ -364,7 +451,12 @@ ${multiLaneRigid ? `  let m = read_manifold(ci);
   if (ci >= nc) { return; }
   let m = unpack_hot_ab_fl(contacts_hot[ci * HOT_STRIDE + 0u]);
   let a = m.x;
-  let b = m.y;${cfg.supportFlags ? `
+  let b = m.y;${cfg.mixedHinges ? `
+  // Only a live contact between a free body and a bearing couples
+  // the full rigid and one-dimensional hinge blocks.
+  if ((m.z & 192u) == 192u && ((body_props(a).info.w ^ body_props(b).info.w) & 0x20000u) != 0u) {
+    atomicStore(&solver_ws[3u], 1u);
+  }` : ''}${cfg.supportFlags ? `
   // The pressure solve needs a path to a fixed body. Collect the
   // necessary contact directions here, with a wider cone than the
   // exact per-body tests. Rocking also needs a dynamic upper layer.
@@ -375,6 +467,7 @@ ${multiLaneRigid ? `  let m = read_manifold(ci);
     var flags = 0u;
     if (kind == 192u) {
       if (abs(cosine) > 0.98) { flags |= LEVEL_PAIR; }
+      if (abs(cosine) >= 0.4) { flags |= LOADED_PAIR; }
       if (h.w == 0.) { flags |= FREE_PAIR; }
     } else {
       let up = select(cosine, -cosine, kind == 128u);
@@ -494,7 +587,13 @@ fn prefix_scan_add(
   let nb = params.counts0.x;
   let blk_off = atomicLoad(&solver_ws[blk_idx(blk)]);
   let i0 = blk * 512u + tid * 2u;
-  let i1 = i0 + 1u;
+  let i1 = i0 + 1u;${orderedContacts && !smallBook ? `
+  // Like build_adjacency, initialise the short-list insertion keys
+  // after scanning. The packed neighbour keys fit one 512-body block.
+  let total = atomicLoad(&solver_ws[1u]);
+  for (var j = tid; j < total; j += 256u) {
+    atomicStore(&solver_ws[CSR_BASE_U32 + j], 0xffffffffu);
+  }` : ''}
   if (i0 < nb) {
     let o0 = atomicLoad(&solver_ws[off_idx(i0)]) + blk_off;
     atomicStore(&solver_ws[off_idx(i0)], o0);
@@ -566,7 +665,8 @@ ${orderedContacts ? `fn restore_contact_tags(bi: u32) {
   if (count <= 64u) {
     let first = CSR_BASE_U32 + atomicLoad(&solver_ws[off_idx(bi)]);
     for (var j = 0u; j < count; j++) {
-      let key = atomicLoad(&solver_ws[first + j]);
+      let key = atomicLoad(&solver_ws[first + j]);${cfg.hasJointRows ? `
+      if ((key >> 30u) != 0u) { continue; }` : ''}
       atomicStore(&solver_ws[first + j], ((key & 0x400000u) << 7u) | (key & 0x3fffffu));
     }
   }
@@ -607,7 +707,8 @@ ${multiLaneRigid || smallBook ? `  // Alternate input and output. The first roun
     var used = 0u;
     var drop = false;
     for (var k = start; k < end && !drop; k = k + 1u) {
-      let item = atomicLoad(&solver_ws[CSR_BASE_U32 + k]);
+      let item = atomicLoad(&solver_ws[CSR_BASE_U32 + k]);${multiLaneRigid ? `
+      k += patch_length(item) - 1u;` : ''}
       for (var t = 0u; t < item_terms(item) && !drop; t = t + 1u) {
         let other = item_other(bi, item, t, true);
         if (other == 0xffffffffu) { continue; }
@@ -639,7 +740,8 @@ ${multiLaneRigid || smallBook ? `  // Alternate input and output. The first roun
   // multi-lane rows hold contacts only, and their flags say which side is dynamic
   var used_mask = 0u;
   for (var k = start; k < end; k = k + 1u) {
-    let item = atomicLoad(&solver_ws[CSR_BASE_U32 + k]);
+    let item = atomicLoad(&solver_ws[CSR_BASE_U32 + k]);${multiLaneRigid ? `
+    k += patch_length(item) - 1u;` : ''}
     for (var t = 0u; t < item_terms(item); t = t + 1u) {
       let other = item_other(bi, item, t, ${multiLaneRigid});
       if (other == 0xffffffffu) { continue; }
@@ -676,18 +778,21 @@ fn color_round_commit(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
 @compute @workgroup_size(64)
 fn count_color_buckets(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
   let bi = flat_id(wg, lid);
-  if (!needs_local_sweep(bi)) { return; }
-  ${!multiLaneRigid && !hasModes ? `let e0 = atomicLoad(&solver_ws[off_idx(bi)]);
+  if (!needs_local_sweep(bi)) { return; }${multiLaneRigid ? `
+  expand_manifolds(bi);` : ''}
+  ${wideContacts || (!multiLaneRigid && !hasModes && !orderedContacts) ? `let e0 = atomicLoad(&solver_ws[off_idx(bi)]);
   let e1 = min(atomicLoad(&solver_ws[cur_idx(bi)]), MAX_ADJ_ITEMS);
   let deg = select(0u, e1 - e0, e1 > e0);
   if (deg > 1u && deg <= 64u${rankRows ? ' && !rank_rows()' : ''}) {
     for (var i = 1u; i < deg; i = i + 1u) {
-      let v = atomicLoad(&solver_ws[CSR_BASE_U32 + e0 + i]);
+      let v = atomicLoad(&solver_ws[CSR_BASE_U32 + e0 + i]);${wideContacts ? `
+      let other = contact_neighbour(v);` : ''}
       var j = i;
       loop {
         if (j == 0u) { break; }
         let vp = atomicLoad(&solver_ws[CSR_BASE_U32 + e0 + j - 1u]);
-        if (vp <= v) { break; }
+        ${wideContacts ? `let prev = contact_neighbour(vp);
+        if (prev < other || (prev == other && vp <= v)) { break; }` : 'if (vp <= v) { break; }'}
         atomicStore(&solver_ws[CSR_BASE_U32 + e0 + j], vp);
         j = j - 1u;
       }
@@ -983,7 +1088,7 @@ ${cfg.singleRigid != null ? `  // Static endpoints never conflict. Keep the norm
   // including the per-body sort on devices without subgroup ranks.
   if (tid == 0u) {
     let bi = ${cfg.singleRigid}u;
-    atomicStore(&solver_ws[col_idx(bi)], 0u);
+${orderedContacts ? '    restore_contact_tags(bi);\n' : ''}    atomicStore(&solver_ws[col_idx(bi)], 0u);
     count_color_buckets_at(bi);
     atomicStore(&solver_ws[COLOR_LIST_U32], bi);
   }

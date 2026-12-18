@@ -512,6 +512,45 @@ test('Rotation alone sweeps a bar into a pin between disjoint endpoint poses', a
   }
 });
 
+test('A spin-locked crossing uses entry time and post-impact velocity on a rough support', async () => {
+  const { device } = await initWebGPU();
+  const friction = [0.5, 0, 1 / 128];
+  const scene = new ScenarioData({
+    format: 'sdp-scenario-2', id: 'entry', dt: 0.004, duration: 0.004, output_hz: 250, gravity: [0, 0, 0],
+    shapes: { ball: { type: 'sphere', r: 0.009 } },
+    bodies: [
+      { name: 'sheet', shape: { type: 'box', half: [0.2, 0.2, 0.0015] }, pos: [0, 0, 0], mu: 0.5, motion: 'static' },
+      ...[0, 1, 2].map(i => ({ name: 'fall' + i, shape: 'ball', mass: 1, mu: friction[i],
+        pos: [0, (i - 1) * 0.08, 0.0165 + i * 0.017], vel: [2, 0, -15] })),
+      { generator: 'grid_3d', name_prefix: 'other', shape: 'ball', mass: 1, count: [16, 16, 4],
+        origin: [2, 2, 2], spacing: [0.08, 0.08, 0.08] },
+    ],
+    checks: [],
+  });
+  const engine = await GpuSdfEngine.create(device, scene);
+  try {
+    assert.ok(engine.multiLaneRigid);
+    assert.equal(engine.substeps, 1);
+    await engine.stepBatch(1);
+    const { poses, vels } = await engine.readState();
+    // Three different arrival times, with sticking, free and sliding
+    // tangential motion after the impact respectively.
+    for (const [i, mu] of friction.entries()) {
+      const j = scene.byName.get('fall' + i).gpuIndex;
+      const entry = (0.006 + i * 0.017) / 15;
+      const vx = Math.max(0, 2 - Math.sqrt(0.5 * mu) * 15);
+      const x = poses[16 * j] + poses[16 * j + 4];
+      const z = poses[16 * j + 2] + poses[16 * j + 6];
+      assert.ok(Math.abs(x - (2 * entry + vx * (scene.dt - entry))) < 1e-6);
+      assert.ok(Math.abs(z - 0.0105) < 1e-6);
+      assert.ok(Math.abs(vels[12 * j] - vx) < 1e-4);
+      assert.ok(Math.abs(vels[12 * j + 2]) < 1e-4);
+    }
+  } finally {
+    engine.destroy();
+  }
+});
+
 test('Rigid batches catch a thin sheet from either side and retain an oblique entry normal', async () => {
   const { device } = await initWebGPU();
   const scene = new ScenarioData({

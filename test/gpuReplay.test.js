@@ -5,6 +5,47 @@ import { initWebGPU } from '../src/gpu/device.js';
 import { GpuSdfEngine } from '../src/gpu/engine.js';
 import { WGSL_SEED_RANGE } from '../src/gpu/wgsl_narrowphase.js';
 
+test('Reset cancels pending batches and keeps the next run at its own time origin', async () => {
+  const { device, hasTimestampQuery } = await initWebGPU();
+  const scene = new ScenarioData({
+    format: 'sdp-scenario-2', id: 'reset', dt: 1 / 240, duration: 0.25, output_hz: 24, gravity: [0, 0, 0],
+    bodies: [{ name: 'bead', shape: { type: 'sphere', r: 0.01 }, mass: 1, pos: [0, 0, 0], vel: [1, 0, 0] }],
+    checks: [],
+  });
+  // Interactive playback uses queue completion times and may split one
+  // animation frame across several GPU submissions.
+  const engine = await GpuSdfEngine.create(device, scene, { hasTimestampQuery: false });
+  try {
+    const pending = engine.stepBatch(4 * scene.stepsPerFrame);
+    engine.reset();
+    await pending;
+    assert.equal(engine.simTime, 0);
+    assert.equal(engine.stepTimesMs.length, 0);
+    await engine.stepBatch(scene.stepsPerFrame);
+    assert.equal(engine.stepIndex, scene.stepsPerFrame);
+    assert.equal(engine.stepTimesMs.length, scene.stepsPerFrame);
+    const { poses } = await engine.readState();
+    assert.ok(Math.abs(poses[0] + poses[4] - 1 / 24) < 1e-6);
+  } finally {
+    engine.destroy();
+  }
+  if (hasTimestampQuery) {
+    const timed = await GpuSdfEngine.create(device, scene, { hasTimestampQuery });
+    try {
+      await timed.stepBatch(scene.stepsPerFrame);
+      const stats = timed.computeStats();
+      timed.reset();
+      await stats;
+      assert.equal(timed.stepTimesMs.length, 0);
+      await timed.stepBatch(scene.stepsPerFrame);
+      await timed.computeStats();
+      assert.equal(timed.stepTimesMs.length, scene.stepsPerFrame);
+    } finally {
+      timed.destroy();
+    }
+  }
+});
+
 test('GPU search ranges survive growth through the 23- and 24-bit boundaries', async () => {
   const { device } = await initWebGPU();
   const offsets = [0, 1, 2 ** 23 - 1, 2 ** 23, 2 ** 24 - 1, 2 ** 24, 2 ** 24 + 1, 2 ** 25 - 17];

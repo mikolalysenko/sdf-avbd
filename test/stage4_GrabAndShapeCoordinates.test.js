@@ -135,6 +135,35 @@ test('Stage 4: grab handle pulls a body to the target, holds its weight, and rel
   eng.destroy();
 });
 
+test('Launcher poses and grab targets retain millimeter offsets in a distant scene', async () => {
+  const { device } = await initWebGPU();
+  const raw = tableScene();
+  const origin = [100000, -100000, 100000];
+  raw.bodies = [{ ...raw.bodies[1], pos: origin }];
+  const engine = await GpuSdfEngine.create(device, new ScenarioData(raw), { ...ENGINE_OPTS, enableGrab: true });
+  const shifted = d => origin.map((v, k) => v + d[k]);
+  const error = (pos, target) => Math.hypot(...target.map((x, k) => pos[k] - x));
+  try {
+    // The f32 spacing at this distance is 7.8125 mm. The first move
+    // stays inside one cell and the second crosses a rounding boundary.
+    const launch = shifted([0.00125, -0.00075, 0.002625]);
+    engine.setBodyStates([{ body: 0, pos: launch }]);
+    const placed = bodyPoseFromReadback((await engine.readState()).poses, 0);
+    const target = shifted([-0.0031, 0.01115, 0.0024]);
+    engine.setGrab({ body: 0, anchor: [0, 0, 0], target });
+    await engine.stepBatch(360);
+    const held = bodyPoseFromReadback((await engine.readState()).poses, 0);
+    const a = error(placed.pos, launch), b = error(held.pos, target);
+    assert.ok(a < 1e-8 && b < 1e-5, `launcher error ${a} m, handle error ${b} m`);
+    engine.setGrab(null);
+    await engine.stepBatch(36);
+    const free = bodyPoseFromReadback((await engine.readState()).poses, 0);
+    assert.ok(free.pos[2] < held.pos[2] - 0.04, 'released the distant body');
+  } finally {
+    engine.destroy();
+  }
+});
+
 test('A rigid batch keeps the work of the grab while the departing contact is still in the graph', async () => {
   const { device } = await initWebGPU();
   const raw = tableScene();

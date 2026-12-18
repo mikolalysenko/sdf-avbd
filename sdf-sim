@@ -70,6 +70,7 @@ async function main() {
         `gpu="${stats.gpu_device}" step_p50=${stats.step_ms_nosleep_p50.toFixed(3)} ms (p95=${stats.step_ms_p95.toFixed(3)} ms)`
     );
   } finally {
+    writer.close();
     engine.destroy();
   }
 }

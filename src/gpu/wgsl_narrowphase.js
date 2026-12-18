@@ -8,7 +8,7 @@
 //   Pass 3c (`narrow_bnb_emit`): zero-SDF 1-thread-per-pair CARRY_DEEPER + manifold spread + warm handover + row emit.
 
 import { WGSL_FACE_PROBE, subgroupSearchWgsl } from './wgsl_subgroup_search.js';
-import { WGSL_COMMON, WGSL_FREE_PARAM_HELPERS } from './wgsl_common.js';
+import { pairPosesWgsl, sweepEndpointWgsl, WGSL_COMMON, WGSL_FREE_PARAM_HELPERS, WGSL_SPLIT_ORIGINS } from './wgsl_common.js';
 import {
   COUNTER_BROAD_PAIRS,
   COUNTER_POLISH_PAIRS,
@@ -56,6 +56,7 @@ function buildNarrowSharedHelpersWgsl(cfg) {
 
   return /* wgsl */ `
 const EMPTY_U32: u32 = 0xffffffffu;
+const COARSE_SEARCH = ${Boolean(cfg.largeScene)};
 const K_MAX: u32 = ${kMax}u;
 const CACHE_STRIDE: u32 = ${cacheStrideVec4}u;
 const POLISH_OFF: u32 = ${polishOffsetU32}u;
@@ -109,6 +110,17 @@ fn hash_pair_set(a: u32, b: u32) -> u32 {
   h = (h ^ (h >> 15u)) * 2246822519u;
   h = (h ^ (h >> 13u)) * 3266489917u;
   return (h ^ (h >> 16u)) & CACHE_SET_MASK;
+}
+
+// A rigid pair without a cache slot still collides, but it loses the
+// patch's material anchors and pressure on every step. Give crowded
+// sets three alternate homes. An odd step visits distinct sets in
+// the power-of-two table, with the same probe order on both passes.
+const CACHE_PROBES = ${cfg.multiLaneRigid ? 32 : 8}u;
+
+fn pair_slot(home: u32, jump: u32, probe: u32) -> u32 {
+  let set_index = (home + (probe >> 3u) * jump) & CACHE_SET_MASK;
+  return set_index * 8u + (probe & 7u);
 }
 
 fn build_tangent_basis(n: vec3<f32>) -> vec3<f32> {
@@ -310,17 +322,19 @@ fn emit_contact_row_at(
   // Split start-of-step overlap strictly out of dynamic Cn (g_ref < 0 => overlap, g_ref > 0 => SPEC corner-skim raise)!
   let g_ref = select(g_ref_in, 0.0, is_swept);
   let is_spawn_overlap = ${multiLaneRigid ? '(params.counts1.y == 0u) && !is_swept && (g_ref < -0.10 * s_pair_em) && (abs(lam_n_warm) < 1e-12)' : '(params.counts1.y == 0u || length(params.gravity.xyz) < 1e-4) && !is_swept && (g_ref < -0.02 * s_pair_em) && (abs(lam_n_warm) < 1e-12)'};
-  let has_init_pen = ${multiLaneRigid ? '!is_spawn_overlap && !is_swept && !any_deform_em && (g_ref < -0.002 * s_pair_em)' : 'false'};
+  let has_init_pen = ${multiLaneRigid ? 'params.counts1.w <= 1u && !is_spawn_overlap && !is_swept && !any_deform_em && (g_ref < -0.002 * s_pair_em)' : 'false'};
   let world_pinned_em = (((st_a.info.w | st_b.info.w) >> 17u) & 1u) != 0u;
   let has_motor_em = (((st_a.info.w | st_b.info.w) >> 18u) & 1u) != 0u;
   let big_deform_pile = any_deform_em && (params.counts0.y > 50u);
   let static_bound_em = ((pose_a.delta.w == 0.0) || (pose_b.delta.w == 0.0)) && (params.counts0.y > 32768u);
 ${multiLaneRigid ? `  // Use a stiff first iterate on shallow supports. A large free
   // residual needs room to redistribute load before the penalty ramp.
+  // Short gravity ticks already increase the base through inv_dt2.
   let large_gap = params.counts0.y <= 32768u && abs(gap_raw) > 0.20 * s_pair_em;
-  let k_norm_base = select(select(18.0, 8.0, large_gap), 64.0, static_bound_em);` :
+  let broad_base = select(select(18.0, 8.0, large_gap), 64.0, static_bound_em);
+  let k_norm_base = select(broad_base, 4., params.counts1.w > 1u);` :
   `  let k_norm_base = select(${cfg.smallRigid ? '14.0' : 'select(12.0, 16.0, world_pinned_em)'}, ${cfg.diagonalContacts ? '12.0' : 'select(0.5, 4.0, big_deform_pile)'}, any_deform_em);`}
-  let k_norm_max = select(${multiLaneRigid ? 'RIGID_MAX_PENALTY' : '1024.0'}, select(128.0, 512.0, big_deform_pile), any_deform_em);
+  let k_norm_max = select(${multiLaneRigid ? 'rigid_penalty_limit(params)' : '1024.0'}, select(128.0, 512.0, big_deform_pile), any_deform_em);
   let k_base_mul = select(select(k_norm_base, 76.0, has_init_pen), 0.25, is_spawn_overlap);
   let k_max_mul = select(k_norm_max, 4.0, is_spawn_overlap);
   let k_swept_mul = select(16.0, 20.0, is_spin_lock);
@@ -342,7 +356,15 @@ ${multiLaneRigid ? `  // Use a stiff first iterate on shallow supports. A large 
     k_min = min(k_min, k_max);
   }` : ''}
 
-  let alpha = params.broadphase0.z;
+${cfg.mixedHinges ? `  // A free endpoint reacts in six coordinates, a bearing in one.
+  // A stiff penalty accelerates the first colour before the other can
+  // respond. Limit the entire manifold to one effective mass per h²
+  // and let the additional dual updates carry the remaining impulse.
+  if (min(pose_a.delta.w, pose_b.delta.w) > 0.0 && ((st_a.info.w ^ st_b.info.w) & 0x20000u) != 0u) {
+    k_min = m_eff * params.inv_dt2 / max(1.0, manifold_cnt);
+    k_max = k_min;
+  }
+` : ''}  let alpha = params.broadphase0.z;
   let gamma = params.broadphase0.w;
   // Retain the support load on sticking patches. A sliding patch can
   // move to a different side of a crease and needs a shorter memory.
@@ -355,7 +377,9 @@ ${multiLaneRigid ? `  // Use a stiff first iterate on shallow supports. A large 
   let keep_stick_t = is_pers && was_sticking > 0.5 && !driven_pair;
   let soft_slide_t = has_motor_em || (!world_pinned_em && length(params.gravity.xyz) < 1e-4) || (any_deform_em && !big_deform_pile && !driven_pair);
   let t_decay = ${cfg.diagonalContacts ? 'select(0.25, 1.0, keep_stick_t)' :
-    multiLaneRigid ? 'select(0.0, 0.995, keep_stick_t)' : 'select(0.0, select(alpha * gamma, 0.995, keep_stick_t), n_decay > 0.0 && (keep_stick_t || !soft_slide_t))'};
+    // Between short gravity ticks, a sliding contact still carries
+    // friction. Fade it with the normal load and reproject onto the disk.
+    multiLaneRigid ? 'select(select(0., n_decay, params.counts1.w > 1u), 0.995, keep_stick_t)' : 'select(0.0, select(alpha * gamma, 0.995, keep_stick_t), n_decay > 0.0 && (keep_stick_t || !soft_slide_t))'};
   var lt = vec2<f32>(dot(t1, ft_world_warm), dot(t2, ft_world_warm)) * t_decay;
   let lt_len = length(lt);
   if (lt_len > max_ft && lt_len > 1e-20) {
@@ -384,7 +408,7 @@ ${multiLaneRigid ? `  let rel_pred_ab = body_rel_pos(pose_a, pose_b);
   // The large rigid solve holds the tangent plane fixed for a whole step.
   // Reserve up to three stencil radii against linearization error at impact.
   // This vanishes at rest. A swept row already uses the first impact plane.
-  let margin = rigid_margin(g_ref, g_free, s_pair_em, params.counts0.y > 32768u, false);
+  let margin = rigid_margin(g_ref, g_free, s_pair_em, params, false);
   let g_pred = g_free - select(margin, 0.0, is_swept);
   let d_st_pred = rel_pred_ab + q_rot(qa_eval, XA_stick) - q_rot(qb_eval, XB_stick);
   var ct_pred_n = vec2<f32>(dot(t1, d_st_pred), dot(t2, d_st_pred)) / (4.0 * max(s_pair_em, 1e-6));
@@ -829,7 +853,7 @@ ${useSecant ? '    let secant = gy - gs;' : ''}
       fb = fby;
       gs = gy;
     }
-    let conv_tol2 = select(4e-9, 2e-6, params.counts0.y > 256u && !swept_patch) * s_pair * s_pair;
+    let conv_tol2 = select(4e-9, 2e-6, COARSE_SEARCH && !swept_patch) * s_pair * s_pair;
     if (ok && dot(dy, dy) < conv_tol2) {
       break;
     }
@@ -854,12 +878,12 @@ ${cfg.smallRigid ? `    // A seed near intersecting creases may still report day
     }
   }
 
-  if (params.counts0.y > 256u && (fa.d_bar + fb.d_bar) > max_gap_keep + 0.08 * s_pair) {
+  if (COARSE_SEARCH && (fa.d_bar + fb.d_bar) > max_gap_keep + 0.08 * s_pair) {
     return PolishedContact(false, false, p, vec3<f32>(0.0, 0.0, 1.0), fa.d_bar + fb.d_bar, vec3<f32>(0.0), vec3<f32>(0.0));
   }
 
   // Guarded final medial balance step (never jump off an outer rib into a hollow pore!)
-  if (abs(fb.d_bar - fa.d_bar) > select(0.0, 0.20 * eps_s, params.counts0.y > 256u)) {
+  if (abs(fb.d_bar - fa.d_bar) > select(0.0, 0.20 * eps_s, COARSE_SEARCH)) {
     let nn_f = fa.g_tet - fb.g_tet;
     let l_f = length(nn_f);
     let dir_f = select(n0, nn_f / l_f, l_f > 1e-6);
@@ -942,7 +966,7 @@ ${cfg.smallRigid ? `  // The outer stencil can straddle the rim of a smooth patc
     }
   } else {
     n_vec = n_vec / n_len;
-    if (params.counts0.y <= 256u && ga_len > 1e-6 && gb_len > 1e-6 && max(var_a, var_b) < 0.10 && max(ta.d_bar, tb.d_bar) <= 0.05 * s_pair) {
+    if (!COARSE_SEARCH && ga_len > 1e-6 && gb_len > 1e-6 && max(var_a, var_b) < 0.10 && max(ta.d_bar, tb.d_bar) <= 0.05 * s_pair) {
       var dis = ga_u + gb_u;
       dis = dis - dot(dis, n_vec) * n_vec;
       let ld = length(dis);
@@ -993,10 +1017,16 @@ ${cfg.drivenBoundary || cfg.undampedElastic ? `    // Balance alone can leave a 
 ${cfg.undampedElastic ? `    let refine = !swept_impact &&
         ((is_free_deform(st_a) && st_a.lame_vol.x > 0. && all(st_a.sp_d == vec4f(0))) ||
          (is_free_deform(st_b) && st_b.lame_vol.x > 0. && all(st_b.sp_d == vec4f(0))));`
-      : `    let refine = ((st_a.info.y | st_b.info.y) & 0xff000000u) != 0u || ((st_a.info.w | st_b.info.w) & 0x1ffffu) != 0u;`}
-    for (var j = 0u; j < ${cfg.undampedElastic ? 3 : 1}u; j++) {
-      if (!refine || abs(gap) >= ${cfg.undampedElastic ? 0.25 : 0.10} * s_pair ||
-          dot(ga_u, gb_u) >= ${cfg.undampedElastic ? -0.8 : -0.9}) { break; }
+      : `    // A passive support can share a graph with a moving boundary.
+    // Locate the smooth minimum to the same accuracy.
+    let fixed = (st_a.info.y >> 8u) == (2u << 8u) || (st_b.info.y >> 8u) == (2u << 8u);
+    let refine = fixed || ((st_a.info.y | st_b.info.y) & 0xff000000u) != 0u ||
+                 ((st_a.info.w | st_b.info.w) & 0x1ffffu) != 0u;`}
+    // A moving surface may already have closed a substantial part of
+    // a feature in the predictor. Resolve the entire smooth basin
+    // before choosing pressure points, including on the first impact.
+    for (var j = 0u; j < 3u; j++) {
+      if (!refine || abs(gap) >= 0.25 * s_pair || dot(ga_u, gb_u) >= -0.8) { break; }
       let axis_n = normalize(gb_u - ga_u);
       let mismatch = ga_u + gb_u;
       let tangent = mismatch - axis_n * dot(mismatch, axis_n);
@@ -1335,7 +1365,7 @@ export function buildNarrowphasePass12Wgsl(shapeWgsl, mapWgsl, cfg) {
   const PL = cfg.polishLanes ?? 1;
   const width = cfg.polishWidth ?? 1;
   return /* wgsl */ `${PL > 1 ? 'enable subgroups;\ndiagnostic(off, subgroup_uniformity);\n' : ''}
-${WGSL_COMMON}
+${cfg.splitOrigins ? WGSL_SPLIT_ORIGINS : WGSL_COMMON}
 ${WGSL_IDS}
 ${shapeWgsl}
 ${mapWgsl}
@@ -1362,10 +1392,7 @@ fn narrow_cull_and_classify(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>
   let a = atomicLoad(&pair_ws[p_base + 0u]);
   let b = atomicLoad(&pair_ws[p_base + 1u]);
 
-  let pose_a = poses_curr[a];
-  let pose_b = poses_curr[b];
-  let prev_a = poses_prev[a];
-  let prev_b = poses_prev[b];
+${pairPosesWgsl(cfg)}
   let st_a = body_props(a);
   let st_b = body_props(b);
   void_unused(world_aabbs[0].x);
@@ -1478,40 +1505,37 @@ ${cfg.multiLaneRigid ? `      let d0 = body_rel_pos(prev_b, prev_a) + Rb0 * st_b
   }
 
   let set_idx = hash_pair_set(a, b);
+  let jump = (a * 0x9e3779b9u + b * 0x85ebca6bu) | 1u;
   let cur_stamp = params.counts1.y + 2u;
   var cache_slot = EMPTY_U32;
   var cache_hit = false;
 
-  for (var way = 0u; way < 8u; way = way + 1u) {
-    let slot = set_idx * 8u + way;
-    let hdr = bitcast<vec4<u32>>(pair_cache[slot * CACHE_STRIDE + 0u]);
+  // Stamps, unlike headers, are atomic. Only read immutable entries from
+  // the preceding step. Another invocation can already be writing a new
+  // header in any older slot. Keep the previous bank intact until all
+  // pairs have consumed their witnesses.
+  for (var probe = 0u; probe < CACHE_PROBES; probe++) {
+    let slot = pair_slot(set_idx, jump, probe);
+    let stamp = atomicLoad(&pair_ws[STAMP_OFF + slot]);
+    if (stamp + 1u != cur_stamp) { continue; }
+    let hdr = bitcast<vec4<u32>>(pair_cache[slot * CACHE_STRIDE]);
     if (hdr.x == a && hdr.y == b) {
-      let old_st = atomicLoad(&pair_ws[STAMP_OFF + slot]);
-      if (old_st + 1u == cur_stamp) {
-        cache_slot = slot;
-        atomicStore(&pair_ws[STAMP_OFF + slot], cur_stamp);
-        cache_hit = true;
-      } else if (old_st < cur_stamp) {
-        let res = atomicCompareExchangeWeak(&pair_ws[STAMP_OFF + slot], old_st, cur_stamp);
-        if (res.exchanged) {
-          cache_slot = slot;
-          pair_cache[slot * CACHE_STRIDE + 0u] = bitcast<vec4<f32>>(vec4<u32>(a, b, 0u, 0u));
-          pair_cache[slot * CACHE_STRIDE + 3u] = vec4<f32>(-1e30, 1e30, 0.0, 0.0);
-        }
-      }
+      cache_slot = slot;
+      atomicStore(&pair_ws[STAMP_OFF + slot], cur_stamp);
+      cache_hit = true;
       break;
     }
   }
 
-  if (!cache_hit && cache_slot == EMPTY_U32) {
-    for (var way = 0u; way < 8u; way = way + 1u) {
-      let slot = set_idx * 8u + way;
+  if (!cache_hit) {
+    for (var probe = 0u; probe < CACHE_PROBES; probe++) {
+      let slot = pair_slot(set_idx, jump, probe);
       let old_st = atomicLoad(&pair_ws[STAMP_OFF + slot]);
       if (old_st + 1u < cur_stamp) {
         let res = atomicCompareExchangeWeak(&pair_ws[STAMP_OFF + slot], old_st, cur_stamp);
         if (res.exchanged) {
           cache_slot = slot;
-          pair_cache[slot * CACHE_STRIDE + 0u] = bitcast<vec4<f32>>(vec4<u32>(a, b, 0u, 0u));
+          pair_cache[slot * CACHE_STRIDE] = bitcast<vec4<f32>>(vec4<u32>(a, b, 0u, 0u));
           pair_cache[slot * CACHE_STRIDE + 3u] = vec4<f32>(-1e30, 1e30, 0.0, 0.0);
           break;
         }
@@ -1561,7 +1585,7 @@ ${cfg.diagonalContacts ? `      // Two independent scalar coordinates fit in the
       let d_in_a = vec2<f32>(length(cur_rel_p - last_p.xyz), ang * (st_b.bbox_c_r.w + cert_reach_p1));
       let d_in_b = vec2<f32>(length(tA_cur - tA_old), ang * (st_a.bbox_c_r.w + cert_reach_p1));
       let delta = min(d_in_a.x + d_in_a.y, d_in_b.x + d_in_b.y) + ds;
-      let step_delta = ${cfg.multiLaneRigid ? '0.0' : `select(0.0, rel_step_disp, ${!cfg.hasModes ? 'params.counts0.y <= 256u' : 'params.counts0.y <= 16u'} && !motor_wheel_p1)`};
+      let step_delta = ${cfg.multiLaneRigid ? '0.0' : `select(0.0, rel_step_disp, ${!cfg.hasModes ? '!COARSE_SEARCH' : 'params.counts0.y <= 16u'} && !motor_wheel_p1)`};
 
       let LB = cert_v.x;
       let U_prev = cert_v.y;
@@ -1569,7 +1593,7 @@ ${cfg.diagonalContacts ? `      // Two independent scalar coordinates fit in the
       let L_skip = min(st_a.bbox_c_r.w, st_b.bbox_c_r.w);
       let band_c = max(0.015 * s_pair, 1.2 * clamp(0.008 * s_pair, 4e-7, 0.15 * s_pair));
       let world_pin_p1 = (((st_a.info.w | st_b.info.w) >> 17u) & 1u) != 0u && (m_a_c + m_b_c == 0u) && length(params.gravity.xyz) < 1e-4;
-      let deform_crowd_p1 = ${!cfg.hasModes ? 'params.counts0.y > 256u' : 'params.counts0.y > 24u'} || motor_wheel_p1;
+      let deform_crowd_p1 = ${!cfg.hasModes ? 'COARSE_SEARCH' : 'params.counts0.y > 24u'} || motor_wheel_p1;
       // Bound both translation and angular travel by 0.5% of the smaller
       // body's diameter. The Lipschitz certificate uses their sum above.
       let skip_thr = ${cfg.multiLaneRigid ? 'min(0.005 * (2.0 * L_skip), 0.12 * s_pair)' : 'select(select(min(0.005 * L_skip, 0.08 * s_pair), 0.005 * s_pair, world_pin_p1), min(0.010 * L_skip, 0.12 * s_pair), deform_crowd_p1)'};
@@ -1586,7 +1610,13 @@ ${cfg.diagonalContacts ? `      // Two independent scalar coordinates fit in the
         let stat_ok = ${cfg.multiLaneRigid ? 'min(max(d_in_a.x, d_in_a.y), max(d_in_b.x, d_in_b.y)) + ds' : 'max(delta, step_delta)'} < skip_thr;
         let static_p1 = (pose_a.delta.w == 0.0) || (pose_b.delta.w == 0.0);
         let need_full_support = ${cfg.multiLaneRigid ? '(params.counts0.y > 32768u) && static_p1 && (n_wit < 4u)' : 'false'};
-        if (!need_full_support && !stagger && (stat_ok || cert_act_ok)) {
+        // A frictionless row only constrains one component of the
+        // relative twist. A new ridge can carry a different moment
+        // before the cached normal sees any change in its own gap.
+        let free_slide = !static_p1 && (m_a_c + m_b_c == 0u) &&
+            min(st_a.eig_mu.w, st_b.eig_mu.w) <= 0. &&
+            max(delta, rel_step_disp) >= 0.005 * s_pair;
+        if (!need_full_support && !free_slide && !stagger && (stat_ok || cert_act_ok)) {
           can_skip_bnb = true;
         }
       }
@@ -1647,10 +1677,7 @@ fn narrow_polish_carried(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>${P
   let b = atomicLoad(&pair_ws[src + 1u]);
   let cache_slot = atomicLoad(&pair_ws[src + 2u]);
 
-  let pose_a = poses_curr[a];
-  let pose_b = poses_curr[b];
-  let prev_a = poses_prev[a];
-  let prev_b = poses_prev[b];
+${pairPosesWgsl(cfg)}
   let st_a = body_props(a);
   let st_b = body_props(b);
 
@@ -1917,9 +1944,9 @@ ${cfg.multiLaneRigid ? '  write_manifold(idx, base_c_p2, emitted_p2, pose_a.delt
 // ===========================================================================
 
 export function buildNarrowphaseSweptWgsl(shapeWgsl, mapWgsl, cfg) {
-  const bracket = cfg.smallRigid || cfg.hasModes;
+  const bracket = cfg.smallRigid || cfg.hasModes || cfg.multiLaneRigid;
   return /* wgsl */ `
-${WGSL_COMMON}
+${cfg.splitOrigins ? WGSL_SPLIT_ORIGINS : WGSL_COMMON}
 ${WGSL_IDS}
 ${shapeWgsl}
 ${mapWgsl}
@@ -1973,7 +2000,7 @@ fn narrow_swept_guard(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
   let tid = lid.x;
 
   if (tid == 0u) {
-    void_unused(world_aabbs[0].x + pair_cache[0].x);
+    void_unused(world_aabbs[0].x);
     let n_swept = min(atomicLoad(&pair_ws[${COUNTER_SWEPT_PAIRS}u]), MAX_SWEPT);
     if (sw_idx >= n_swept) {
       wg_sw_hdr = vec4<u32>(0u, 0u, 0u, 0u);
@@ -1994,10 +2021,7 @@ fn narrow_swept_guard(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
   let b = hdr.y;
   let q_idx = hdr.z;
 
-  let pose_a1 = poses_curr[a];
-  let pose_b1 = poses_curr[b];
-  let pose_a0 = poses_prev[a];
-  let pose_b0 = poses_prev[b];
+${pairPosesWgsl(cfg, true)}
   let st_a = body_props(a);
   let st_b = body_props(b);
 
@@ -2153,16 +2177,32 @@ ${bracket ? `      // A thin body can be completely submerged before reaching th
       let advance = -dot(swept_n_ba, disp_ab_w);
       let turn = st_a.bbox_c_r.w * length(q_diff_world(pose_a1.quat, pose_a0.quat))
                + st_b.bbox_c_r.w * length(q_diff_world(pose_b1.quat, pose_b0.quat));
-      let submerged = g_end < 0.0 && advance > 0.35 * s_pair && turn < 0.5 * advance;` :
+      // Batches can resolve whole layers by pressure projection at
+      // the endpoint. Keep the patch when the chord still fits
+      // within the column solver's travel bound.
+      let submerged = g_end < 0.0 && advance > ${cfg.multiLaneRigid ? '1.25' : '0.35'} * s_pair && turn < 0.5 * advance;` :
       '      let submerged = false;'}
       if ((fk < last && rot_entry) || (valid_entry_dir && (crossed_medial || exited_far || turned_inside || submerged))) {
 ${bracket ? `        // The spacing between samples may exceed the whole thickness.
         // Backtrack the probe to just outside the entry plane, within
         // the interval that bracketed the hit. B&B rechecks both SDFs.
         let approach = max(1e-12, -dot(swept_n_ba, closing));
-        let search_tau = clamp(tau_hit + (g_fk - 0.015 * s_pair) / approach, max(0., tau_hit - 1. / f32(last)), tau_hit);` :
+        let entry = clamp(tau_hit + (g_fk - 0.015 * s_pair) / approach, max(0., tau_hit - 1. / f32(last)), tau_hit);${cfg.multiLaneRigid ? `
+        // The linear backtrack underestimates a long rotational
+        // arc. Keep the quarter-interval lead for rotating impacts.
+        let search_tau = select(entry, max(0., (f32(fk) - 0.25) / f32(last)), rot_entry);` :
+        '        let search_tau = entry;'}` :
         '        let search_tau = max(0.0, (f32(fk) - 0.25) / f32(last));'}
         bnb_scratch[q_idx * 2u + 1u] = vec4<f32>(search_tau, 0.0, oct_pack_f32(swept_n_ba), 0.0);
+        // A swept search starts a new patch and cannot warm start
+        // from the old one. Retire its header even if the search
+        // ends before emission (empty overlap or zero seeds).
+        // Otherwise the live stamp can refer to an unrelated pair
+        // when the rigid geometry banks swap.
+        let slot = atomicLoad(&pair_ws[BNB_OFF + q_idx * 4u + 2u]);
+        if (slot != EMPTY_U32) {
+          pair_cache[slot * CACHE_STRIDE] = bitcast<vec4f>(vec4u(a, b, 0u, 0u));
+        }
         atomicOr(&pair_ws[BNB_OFF + q_idx * 4u + 3u], 4u);
       }
     }
@@ -2222,7 +2262,7 @@ export function buildNarrowphaseBnbSearchWgsl(shapeWgsl, mapWgsl, cfg) {
       let e = v_sel + ${wgRef}u * j_sel;`;
 
   const header = /* wgsl */ `${subgroup ? 'enable subgroups;\ndiagnostic(off, subgroup_uniformity);' : ''}
-${WGSL_COMMON}
+${cfg.splitOrigins ? WGSL_SPLIT_ORIGINS : WGSL_COMMON}
 ${WGSL_IDS}
 ${shapeWgsl}
 ${mapWgsl}
@@ -2235,6 +2275,7 @@ ${wgslBindings(
 
 ${buildNarrowSharedHelpersWgsl(cfg)}
 
+${sweepEndpointWgsl(cfg.splitOrigins)}
 const BB_CAP: u32 = ${bbCap}u;
 const BNB_SEED_OFF: u32 = ${bnbSeedOffsetVec4}u;
 const BNB_CTX_OFF: u32 = ${bnbCtxOffsetVec4}u;
@@ -2426,10 +2467,7 @@ fn narrow_bnb_setup(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
   let swept_triggered = (flags_in & 4u) != 0u;
   let entry_pose_mode = !swept_triggered && ((flags_in & 2u) != 0u);
 
-  let pose_a1 = poses_curr[a];
-  let pose_b1 = poses_curr[b];
-  let pose_a0 = poses_prev[a];
-  let pose_b0 = poses_prev[b];
+${pairPosesWgsl(cfg, true)}
   let st_a = body_props(a);
   let st_b = body_props(b);
   let bcr_a = st_a.bbox_c_r;
@@ -2450,7 +2488,7 @@ fn narrow_bnb_setup(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
   if (cache_slot != EMPTY_U32 && !swept_triggered) {
     n_pr = min(bitcast<vec4<u32>>(pair_cache[cache_slot * CACHE_STRIDE + 0u]).z, K_MAX);
   }
-  let mg_cert = select(0.03 * L_span, 0.06 * L_span, params.counts0.y <= 256u);
+  let mg_cert = select(0.03 * L_span, 0.06 * L_span, !COARSE_SEARCH);
   let reach = max(max(0.06 * s_pair, 1.05 * keep_band + grav_step_p3), 1e-4);
   let disp_ab_w = (pose_a1.delta.xyz - pose_a0.delta.xyz) - (pose_b1.delta.xyz - pose_b0.delta.xyz);
   // A bracketed entry only needs a local search. Padding by an
@@ -2483,7 +2521,7 @@ ${cfg.multiLaneRigid ? '  let patch_time = support_patch_time(st_a, st_b, pose_a
   let obb_ok_b = !param_b_s;
 
   let base_prune_p3 = select(reach, keep_band, entry_pose_mode);
-  let cert_pad_p3 = select(min(0.10 * s_pair, 1.6 * mg_cert), 0.015 * s_pair, params.counts0.y > 256u);
+  let cert_pad_p3 = select(min(0.10 * s_pair, 1.6 * mg_cert), 0.015 * s_pair, COARSE_SEARCH);
   let prune_band = select(base_prune_p3 + cert_pad_p3, swept_pad, swept_triggered);
   // Limit extra padding by the feature size. On high aspect ratio
   // bodies even a small fraction of the radius can cover many layers.
@@ -2569,10 +2607,10 @@ ${subgroup ? `    // Alternate comparable frames to sample narrow basins which
     ov_lo = select(lo_in_a, lo_in_b, use_b_f);
     ov_hi = select(hi_in_a, hi_in_b, use_b_f);
   } else {
-    var lo_a = world_aabbs[a * 2u + 0u].xyz;
-    var hi_a = world_aabbs[a * 2u + 1u].xyz;
-    var lo_b = world_aabbs[b * 2u + 0u].xyz;
-    var hi_b = world_aabbs[b * 2u + 1u].xyz;
+    var lo_a = sweep_endpoint(a, 0u, pair_origin);
+    var hi_a = sweep_endpoint(a, 1u, pair_origin);
+    var lo_b = sweep_endpoint(b, 0u, pair_origin);
+    var hi_b = sweep_endpoint(b, 1u, pair_origin);
     let pad_w = vec3<f32>(r_grow_p3);
     if (swept_triggered || !param_a_s) {
       let wca = pos_a_w + Ra_c * bcr_a.xyz;
@@ -2607,10 +2645,10 @@ ${subgroup ? `    // Alternate comparable frames to sample narrow basins which
     return;
   }
 
-  let band_bnb = select(max(0.10 * s_pair, 2.0 * eps_s), max(0.045 * s_pair, 2.0 * eps_s), params.counts0.y > 256u);
+  let band_bnb = select(max(0.10 * s_pair, 2.0 * eps_s), max(0.045 * s_pair, 2.0 * eps_s), COARSE_SEARCH);
   let max_ext0 = max(ext0.x, max(ext0.y, max(ext0.z, 1e-6)));
   let max_r_pair = max(bcr_a.w, bcr_b.w);
-  let deep_oct = max_ext0 > 2.4 * L_span || ((!obb_ok_a || !obb_ok_b) && max_r_pair > 3.5 * L_span) || swept_triggered || params.counts0.y <= 256u;
+  let deep_oct = max_ext0 > 2.4 * L_span || ((!obb_ok_a || !obb_ok_b) && max_r_pair > 3.5 * L_span) || swept_triggered || !COARSE_SEARCH;
   let small_ov = max_ext0 <= 0.25 * s_pair;
   let app_p3 = length(disp_ab_w);
 
@@ -2621,7 +2659,7 @@ ${subgroup ? `    // Alternate comparable frames to sample narrow basins which
   // On thin overlaps spend the root cells across the contact patch.
   // Subdividing the short axis first can fill the frontier with ties
   // on one side and leave the resultant outside the support polygon.
-  if (${cfg.smallRigid ? '' : 'deep_oct && world_pin_s && '}(((inf_a.y | inf_b.y) & 0xff00u) == 0u) && params.counts0.y <= 256u) {
+  if (${cfg.smallRigid ? '' : 'deep_oct && world_pin_s && '}(((inf_a.y | inf_b.y) & 0xff00u) == 0u) && !COARSE_SEARCH) {
     let limit = ${cfg.smallRigid ? '8.0' : '1.8'} * s_pair;
     if (ext0.z <= 0.16 * min(ext0.x, ext0.y) && ext0.z <= limit) { ndiv_v = vec3<u32>(8u, 8u, 1u); flat_ov_s = true; }
     else if (ext0.x <= 0.16 * min(ext0.y, ext0.z) && ext0.x <= limit) { ndiv_v = vec3<u32>(1u, 8u, 8u); flat_ov_s = true; }
@@ -2632,8 +2670,8 @@ ${cfg.worldHinges ? `  // Independent bearings can only respond to a contact alo
   // including near-parallel faces whose normals give no useful torque.
   ndiv_v = vec3<u32>(6u);
 ` : ''}  let top_iters_s = select(5u, 4u, !world_pin_s && length(params.gravity.xyz) < 1e-4);
-  let rigid_pair_s = (((inf_a.y | inf_b.y) & 0xff00u) == 0u) && !motor_s && !flat_ov_s && (max(lip_a, lip_b) > 1.25 || params.counts0.y <= 4u) && params.counts0.y <= 256u;
-  let deep_iters_s = select(select(select(3u, 2u, flat_ov_s), 4u, !flat_ov_s && !motor_s && params.counts0.y <= 256u && max_ext0 > 5.0 * s_pair), top_iters_s, (rigid_pair_s || world_pin_s) && max_ext0 > 5.0 * s_pair);
+  let rigid_pair_s = (((inf_a.y | inf_b.y) & 0xff00u) == 0u) && !motor_s && !flat_ov_s && (max(lip_a, lip_b) > 1.25 || params.counts0.y <= 4u) && !COARSE_SEARCH;
+  let deep_iters_s = select(select(select(3u, 2u, flat_ov_s), 4u, !flat_ov_s && !motor_s && !COARSE_SEARCH && max_ext0 > 5.0 * s_pair), top_iters_s, (rigid_pair_s || world_pin_s) && max_ext0 > 5.0 * s_pair);
   var n_iters_init = select(select(2u, 1u, small_ov), deep_iters_s, deep_oct)${refineParametric};
 ${cfg.smallRigid ? `  if (flat_ov_s) { n_iters_init = select(1u, 0u, L_span > 4.0 * s_pair); }
   // Padding for speculative contacts can make a touching face look
@@ -2654,12 +2692,23 @@ ${cfg.smallRigid ? `  if (flat_ov_s) { n_iters_init = select(1u, 0u, L_span > 4.
   if (any(shallow)) {
     ndiv_v = select(vec3u(16u), vec3u(1u), shallow);
     n_iters_init = 0u;
+  } else if (min(pose_a1.delta.w, pose_b1.delta.w) > 0. && all(span > vec3f(0.2 * s_pair))) {
+    // Two moving bodies can overlap in all three directions while
+    // touching on opposite walls of a recess. Cover its interior
+    // before pruning, then resolve each wall to the full depth.
+    ndiv_v = vec3u(6u);
+    n_iters_init = top_iters_s;
   }` : ''}
 ${subgroup ? `  let wide = max_ext0 > 6.0 * s_pair;
   // Refine the surviving cells twice. With just one subdivision a
   // thin feature can lie between seeds while the pair's other contact
   // patches keep polishing successfully.
-  n_iters_init = 2u;
+  // A frictionless contact needs the other normal directions to
+  // arrest rotation. On a wide overlap resolve two extra levels
+  // before selecting witnesses from competing local minima.
+  let free_patch = wide && min(st_a.eig_mu.w, st_b.eig_mu.w) == 0. &&
+      min(pose_a1.delta.w, pose_b1.delta.w) > 0. && !swept_triggered;
+  n_iters_init = select(2u, 4u, free_patch);
   let pk_u = min(select(select(6u, 4u, params.counts0.y > 32768u), 12u, wide), 16u - n_pr);`
     : `  let pk_u = select(min(6u, 16u - n_pr), min(${cfg.worldHinges ? 12 : 8}u, 16u - n_pr), deep_oct);`}
   let ndiv_packed = ndiv_v.x | (ndiv_v.y << 5u) | (ndiv_v.z << 10u);
@@ -2780,10 +2829,7 @@ ${!hasModes ? `  if (n_bnb_tot == 0xffffffffu) {
   let flags_in = hdr_u.w >> 1u;
   let swept_triggered = (flags_in & 4u) != 0u;
   var entry_pose_mode = !swept_triggered && ((flags_in & 2u) != 0u);
-  let pose_a1 = poses_curr[a];
-  let pose_b1 = poses_curr[b];
-  let pose_a0 = poses_prev[a];
-  let pose_b0 = poses_prev[b];
+${pairPosesWgsl(cfg, true)}
   let st_a = body_props(a);
   let st_b = body_props(b);
 
@@ -2839,7 +2885,7 @@ ${cfg.diagonalContacts ? `  let axis = normalize(params.gravity.xyz);
   let bx = abs(transpose(Rb_c) * axis);
   let aligned = !swept_triggered && max(ax.x, max(ax.y, ax.z)) > 0.999999 && max(bx.x, max(bx.y, bx.z)) > 0.999999;` :
     '  let aligned = false;'}
-  let mg_cert = select(0.03 * L_span, 0.06 * L_span, !aligned && params.counts0.y <= 256u);
+  let mg_cert = select(0.03 * L_span, 0.06 * L_span, !aligned && !COARSE_SEARCH);
   var prune_band = select(reach, swept_pad, swept_triggered);
   if (entry_pose_mode) {
     prune_band = keep_band;
@@ -2849,8 +2895,8 @@ ${cfg.diagonalContacts ? `  let axis = normalize(params.gravity.xyz);
 
   var orig_bnb = vec3<f32>(0.0);
   var R_bnb = mat3x3<f32>(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(0.0, 0.0, 1.0));
-  var ov_lo = max(world_aabbs[a * 2u + 0u].xyz, world_aabbs[b * 2u + 0u].xyz);
-  var ov_hi = min(world_aabbs[a * 2u + 1u].xyz, world_aabbs[b * 2u + 1u].xyz);
+  var ov_lo = max(sweep_endpoint(a, 0u, pair_origin), sweep_endpoint(b, 0u, pair_origin));
+  var ov_hi = min(sweep_endpoint(a, 1u, pair_origin), sweep_endpoint(b, 1u, pair_origin));
   var ov_empty = any(ov_hi < ov_lo);
 
   // A pure diagonal stretch maps an entire bounding box to another
@@ -2899,10 +2945,10 @@ ${cfg.diagonalContacts ? `  let axis = normalize(params.gravity.xyz);
     ov_lo = select(lo_in_a, lo_in_b, use_b_f);
     ov_hi = select(hi_in_a, hi_in_b, use_b_f);
   } else {
-    var lo_a = world_aabbs[a * 2u + 0u].xyz;
-    var hi_a = world_aabbs[a * 2u + 1u].xyz;
-    var lo_b = world_aabbs[b * 2u + 0u].xyz;
-    var hi_b = world_aabbs[b * 2u + 1u].xyz;
+    var lo_a = sweep_endpoint(a, 0u, pair_origin);
+    var hi_a = sweep_endpoint(a, 1u, pair_origin);
+    var lo_b = sweep_endpoint(b, 0u, pair_origin);
+    var hi_b = sweep_endpoint(b, 1u, pair_origin);
     let pad_w = dir_pad_p3;
     let diagonal_a = ${cfg.diagonalContacts ? 'true' : 'm_a == 0u || (st_a.info.w & (1u << 29u)) != 0u'};
     let diagonal_b = ${cfg.diagonalContacts ? 'true' : 'm_b == 0u || (st_b.info.w & (1u << 29u)) != 0u'};
@@ -2930,7 +2976,7 @@ ${cfg.diagonalContacts ? `  let axis = normalize(params.gravity.xyz);
   let max_ext0 = max(ext0.x, max(ext0.y, max(ext0.z, 1e-6)));
   let min_ext0 = min(ext0.x, min(ext0.y, ext0.z));
   let max_r_pair = max(st_a.bbox_c_r.w, st_b.bbox_c_r.w);
-  let deep_oct = max_ext0 > 2.4 * L_span || max_r_pair > 3.5 * L_span || swept_triggered || params.counts0.y <= 256u;
+  let deep_oct = max_ext0 > 2.4 * L_span || max_r_pair > 3.5 * L_span || swept_triggered || !COARSE_SEARCH;
   let small_ov = max_ext0 <= 0.25 * s_pair;
   var n_div = vec3u(4);
 ${cfg.diagonalContacts ? `  // Cover the two long axes of a shallow intersection. Repeated
@@ -3184,7 +3230,7 @@ ${!hasModes ? `      let prune_band = wg_ctx[3u].w;
         let lb_it = dec_f32(atomicLoad(&wg_deepU));
         let prune_it = !swept_triggered && (lb_it >= prune_band);
         let air_stop_cert = lb_it > max(0.05 * s_pair, 1.2 * keep_band);
-        let air_stop_heur = (params.counts0.y > 256u) && (u_it > 0.40 * s_pair) && (u_it > 0.90 * app_p3);
+        let air_stop_heur = (COARSE_SEARCH) && (u_it > 0.40 * s_pair) && (u_it > 0.90 * app_p3);
         let air_stop_it = (it == 1u) && (it < n_bnb_iters) && !swept_triggered && !deep_oct && (air_stop_cert || air_stop_heur);
         ctrl_it = select(select(0u, 2u, air_stop_it), 1u, prune_it);
         if (prune_it) {
@@ -3196,7 +3242,7 @@ ${!hasModes ? `      let prune_band = wg_ctx[3u].w;
         atomicStore(&wg_deepU, enc_f32(1e30));
       }
       let n_cur_t0 = min(atomicLoad(&wg_na), cap_lvl);
-      let large_cap_ok = params.counts0.y > 256u && !swept_triggered && !deep_oct;
+      let large_cap_ok = COARSE_SEARCH && !swept_triggered && !deep_oct;
       let air_cap_ok = large_cap_ok && (it <= 1u && (u_it - two_rad) > 0.02 * s_pair);
       let leaf_cap = select(cap_lvl, 160u, it >= 1u);
       let cur_cap = select(cap_lvl, select(min(cap_lvl, leaf_cap), min(cap_lvl, 64u), air_cap_ok), large_cap_ok);
@@ -3230,7 +3276,7 @@ ${!hasModes ? `      let prune_band = wg_ctx[3u].w;
         atomicStore(&wg_ccnt, 0u);
       }
       if (workgroupUniformLoad(&wg_u_val) == 1u) {
-        let max_bi = select(5u, 3u, params.counts0.y > 256u);
+        let max_bi = select(5u, 3u, COARSE_SEARCH);
         for (var r_bi = 0u; r_bi < max_bi; r_bi = r_bi + 1u) {
           let mid_v = wg_wmid;
           var c_bel = 0u;
@@ -3363,7 +3409,7 @@ ${!hasModes ? `    let pose_a_r = BodyPose(wg_ctx[20u], wg_ctx[21u], wg_ctx[22u]
     let u_fin_t0 = dec_f32(atomicLoad(&wg_bestU));
     let s_pair_f0 = ${!hasModes ? 'wg_ctx[0u].w' : 's_pair'};
     let keep_b_f0 = ${!hasModes ? 'wg_ctx[6u].w' : 'keep_band'};
-    let pk_goal = select(goal_tot, min(goal_tot, 2u), params.counts0.y > 256u && !swept_triggered && u_fin_t0 > max(0.38 * s_pair_f0, 0.85 * keep_b_f0));
+    let pk_goal = select(goal_tot, min(goal_tot, 2u), COARSE_SEARCH && !swept_triggered && u_fin_t0 > max(0.38 * s_pair_f0, 0.85 * keep_b_f0));
     wg_ctrl4 = vec4<u32>(n_leaves_raw, select(0u, pk_goal, n_leaves_raw > 0u), bitcast<u32>(u_fin_t0), 0u);
     atomicStore(&wg_pick, 0xffffffffu);
     atomicStore(&wg_deepU, enc_f32(1e30));
@@ -3380,14 +3426,14 @@ ${!hasModes ? `    let pose_a_r = BodyPose(wg_ctx[20u], wg_ctx[21u], wg_ctx[22u]
     let spair_leaf_v = ${!hasModes ? 'wg_ctx[0u].w' : 's_pair'};
     let rad_leaf = 0.5 * length(ext_leaf_v / vec3<f32>(n_div));
     let world_pin_lv = ${!hasModes ? `(${cfg.multiLaneRigid ? 'u32(wg_ctx[16u].w)' : 'bitcast<u32>(wg_ctx[16u].w)'} & 8u) != 0u` : '(((st_a.info.w | st_b.info.w) >> 17u) & 1u) != 0u'};
-    let sep_scale_leaf = select(select(lspan_leaf_v, max(spair_leaf_v, min(lspan_leaf_v, 0.5 * length(ext_leaf_v))), world_pin_lv), lspan_leaf_v, params.counts0.y > 256u);
+    let sep_scale_leaf = select(select(lspan_leaf_v, max(spair_leaf_v, min(lspan_leaf_v, 0.5 * length(ext_leaf_v))), world_pin_lv), lspan_leaf_v, COARSE_SEARCH);
     let minsep = ${cfg.worldHinges ? '0.03' : '0.0625'} * sep_scale_leaf;
     {
       let prune_b_f = ${!hasModes ? 'wg_ctx[3u].w' : 'prune_band'};
       let band_b_f = ${!hasModes ? 'wg_ctx[4u].w' : 'band_bnb'};
       let s_pair_f = ${!hasModes ? 'wg_ctx[0u].w' : 's_pair'};
       let motor_lv = ${!hasModes ? `(${cfg.multiLaneRigid ? 'u32(wg_ctx[16u].w)' : 'bitcast<u32>(wg_ctx[16u].w)'} & 16u) != 0u` : '((st_a.info.w & 0x60000u) == 0x40000u) || ((st_b.info.w & 0x60000u) == 0x40000u)'};
-      let tight_leaf_b = ${!hasModes ? 'params.counts0.y > 256u' : 'params.counts0.y > 24u'} || motor_lv;
+      let tight_leaf_b = ${!hasModes ? 'COARSE_SEARCH' : 'params.counts0.y > 24u'} || motor_lv;
       let rad_mul_p = select(2.0, 0.85, tight_leaf_b);
       let rad_mul_u = select(2.0, 1.15, tight_leaf_b);
       let thr_fin = select(min(prune_b_f + rad_mul_p * rad_leaf, U_fin + band_b_f + rad_mul_u * rad_leaf), prune_b_f + rad_mul_p * rad_leaf, swept_triggered);
@@ -3625,7 +3671,7 @@ export function buildNarrowphaseBnbPolishWgsl(shapeWgsl, mapWgsl, cfg) {
   const touchIters = cfg.drivenBoundary ? 3 : cfg.worldHinges ? 4 : cfg.dampedElastic ? 6 : 10;
 
   return /* wgsl */ `
-${WGSL_COMMON}
+${cfg.splitOrigins ? WGSL_SPLIT_ORIGINS : WGSL_COMMON}
 ${WGSL_IDS}
 ${shapeWgsl}
 ${mapWgsl}
@@ -3694,10 +3740,7 @@ fn narrow_bnb_polish(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
   let swept_n_ba = oct_unpack_f32(m1.z);
   let prev_pair_n_p3 = m1.w;
 
-  let pose_a1 = poses_curr[a];
-  let pose_b1 = poses_curr[b];
-  let pose_a0 = poses_prev[a];
-  let pose_b0 = poses_prev[b];
+${pairPosesWgsl(cfg, true)}
   let st_a = body_props(a);
   let st_b = body_props(b);
 
@@ -3717,7 +3760,7 @@ fn narrow_bnb_polish(wg: Wg, @builtin(local_invocation_id) lid: vec3<u32>) {
   let m_b = (st_b.info.y >> 8u) & 0xffu;
   let param_p3 = (((st_a.info.w >> 16u) & 1u) != 0u) || (((st_b.info.w >> 16u) & 1u) != 0u);
   let driven_p3 = (((st_a.info.y | st_b.info.y) >> 24u) & 0xffu) != 0u || ((st_a.info.w | st_b.info.w) & 0xffffu) != 0u;
-  let large_scn_p3 = params.counts0.y > 256u;
+  let large_scn_p3 = COARSE_SEARCH;
   let carried_mode_p3 = select(1u, 0u, large_scn_p3 || (m_a + m_b) > 0u || param_p3 || driven_p3);
 
   let is_air_seed = !swept_triggered && (m1.z > select(max(0.12 * s_pair, 1.5 * keep_band), 0.30 * s_pair, large_scn_p3));
@@ -3732,11 +3775,17 @@ ${cfg.multiLaneRigid ? `  // A moving pair can roll off a crease between full se
   let car_iters = select(1u, 4u, mobile_seed);`
   : '  let car_iters = select(select(3u, 2u, is_air_seed), 1u, large_scn_p3);'}
   let swept_patch = ${cfg.multiLaneRigid ? 'swept_triggered && (is_thin_geom(st_a) || is_thin_geom(st_b))' : 'false'};
-  let pol_iters = select(select(car_iters, bnb_iters, from_bnb), 10u, swept_patch);
+  // Two independent driven modes can move a support patch tangentially
+  // even while its body origin is stationary. Balance along the old
+  // normal alone would let the witness trail the moving low point.
+  // Give it the same tangent search and stencil as a fresh seed.
+  let moving_material = ${cfg.hasModes ? `((pose_a1.delta.w > 0. && countOneBits(st_a.info.y >> 24u) >= 2u) ||
+                           (pose_b1.delta.w > 0. && countOneBits(st_b.info.y >> 24u) >= 2u))` : 'false'};
+  let pol_iters = select(select(car_iters, bnb_iters, from_bnb), 10u, moving_material || swept_patch);
 ${cfg.hasFreeParam ? `  // A carried witness of a body with free shape coordinates follows the surface with the curvature-filtered Newton step
   // (mode 1). In mode 0 it never moves sideways and the search may not seed a new point next to it, so a sliding rounded
   // feature leaves its witness behind and sinks into the other body by lag^2 / (2 r).
-` : ''}  let p_mode = select(${cfg.hasFreeParam ? 'select(carried_mode_p3, 1u, !large_scn_p3 && !driven_p3 && (((st_a.info.w | st_b.info.w) >> 19u) & 0xfu) != 0u)' : 'carried_mode_p3'}, 2u, from_bnb${cfg.multiLaneRigid ? ' || mobile_seed' : ''});
+` : ''}  let p_mode = select(${cfg.hasFreeParam ? 'select(carried_mode_p3, 1u, !large_scn_p3 && !driven_p3 && (((st_a.info.w | st_b.info.w) >> 19u) & 0xfu) != 0u)' : 'carried_mode_p3'}, 2u, moving_material || from_bnb${cfg.multiLaneRigid ? ' || mobile_seed' : ''});
   let step_disp_p3 = select(
     0.0,
     length((pose_a1.delta.xyz - pose_a0.delta.xyz) - (pose_b1.delta.xyz - pose_b0.delta.xyz))
@@ -3884,6 +3933,32 @@ ${cfg.multiLaneRigid ? `    // All points at first impact can be almost tangent.
 // PASS 3c: Zero-SDF Manifold Selection, Handover & Emit
 // ===========================================================================
 
+// In a rigid batch one lane visits the new patch in selection order.
+// Splitting a witness must never copy its full force to multiple rows.
+// Measure distance in both material frames and reject a change of face.
+export const WGSL_RIGID_MATCH = /* wgsl */ `
+fn take_rigid_witness(start: u32, count: u32, xa: vec3f, xb: vec3f, n: vec3f,
+                      radius2: f32, claimed: ptr<function, u32>) -> u32 {
+  var best = K_MAX;
+  var best_d2 = radius2;
+  for (var w = 0u; w < count; w++) {
+    if ((*claimed & (1u << w)) != 0u) { continue; }
+    let wb = start + w * WITNESS_STRIDE;
+    let old_n = oct_unpack_f32(pair_cache[wb + WITNESS_STRIDE - 1u].w);
+    if (dot(old_n, n) <= 0.8) { continue; }
+    let da = xa - pair_cache[wb].xyz;
+    let db = xb - pair_cache[wb + 1u].xyz;
+    let d2 = max(dot(da, da), dot(db, db));
+    if (d2 < best_d2) {
+      best_d2 = d2;
+      best = w;
+    }
+  }
+  if (best < K_MAX) { *claimed |= 1u << best; }
+  return best;
+}
+`;
+
 export function buildNarrowphaseBnbEmitWgsl(mapWgsl, cfg) {
   const { bnbSeedOffsetVec4 } = cfg;
   const EL = cfg.emitLanes ?? 1;
@@ -3894,7 +3969,7 @@ export function buildNarrowphaseBnbEmitWgsl(mapWgsl, cfg) {
   }` : '');
 
   return /* wgsl */ `${EL > 1 ? 'enable subgroups;\ndiagnostic(off, subgroup_uniformity);\n' : ''}
-${WGSL_COMMON}
+${cfg.splitOrigins ? WGSL_SPLIT_ORIGINS : WGSL_COMMON}
 ${WGSL_IDS}
 ${mapWgsl}
 
@@ -3905,7 +3980,7 @@ ${buildNarrowSharedHelpersWgsl(cfg)}
 ${buildNarrowEmitHelpersWgsl(cfg)}
 
 const BNB_SEED_OFF: u32 = ${bnbSeedOffsetVec4}u;
-
+${cfg.multiLaneRigid ? WGSL_RIGID_MATCH : ''}
 fn get_sel4(pk: u32, m: u32) -> u32 { return (pk >> (m * 4u)) & 0xfu; }
 fn set_sel4(pk: u32, m: u32, val: u32) -> u32 {
   let sh = m * 4u;
@@ -3961,10 +4036,7 @@ ${cfg.multiLaneRigid ? `  let manifold = atomicLoad(&pair_ws[${COUNTER_POLISH_PA
   let search_tau = m1.x;
   let lb_cert = m1.y;
 
-  let pose_a1 = poses_curr[a];
-  let pose_b1 = poses_curr[b];
-  let pose_a0 = poses_prev[a];
-  let pose_b0 = poses_prev[b];
+${pairPosesWgsl(cfg, true)}
   let st_a = body_props(a);
   let st_b = body_props(b);
 
@@ -4117,7 +4189,11 @@ ${cfg.spreadContacts ? `    // Several near-minimizers on one ridge give almost 
     let min_sep = select(min(0.25 * L_span, 0.8 * s_pair), 0.065 * L_span, dense);` :
     `    let min_sep = ${cfg.worldHinges ? '0.2 * s_pair'
       : `select(${cfg.multiLaneRigid ? '0.065' : '0.025'}, select(0.085, 0.055, fast_app_p3), params.counts0.y > 32768u) * support_span`};`}
-    let min_sep2 = min_sep * min_sep;
+${cfg.multiLaneRigid && !cfg.spreadContacts ? `    // On slow internal patches reserve a lever arm across the ridge.
+    // Keep the close witnesses at walls and for incipient impacts.
+    let spread = params.counts1.w == 1u && !static_pair_p3 && keep_band <= 0.35 * s_pair && !swept_triggered;
+    let spacing = select(min_sep, max(min_sep, min(0.25 * support_span, 0.8 * s_pair)), spread);
+    let min_sep2 = spacing * spacing;` : '    let min_sep2 = min_sep * min_sep;'}
     let ha_m = st_a.bbox_h_feat.xyz;
     let hb_m = st_b.bbox_h_feat.xyz;
     let min_am = min(ha_m.x, min(ha_m.y, ha_m.z));
@@ -4185,8 +4261,8 @@ ${cfg.multiLaneRigid ? `    // Keep more independent supports on the ground, at 
     let wide_patch = static_pair_p3 || fast_app_p3 || support_patch;
     let air_near_cap = select(select(3u, 4u, wide_patch), 5u, catch_up);
     let air_far_cap = select(select(1u, 4u, wide_patch), 5u, catch_up);` :
-    `let air_near_cap = select(min(max_sel, select(3u, 4u, fast_app_p3)), max_sel, params.counts0.y <= 256u);
-    let air_far_cap = select(min(max_sel, select(1u, 4u, fast_app_p3)), max_sel, params.counts0.y <= 256u);`}
+    `let air_near_cap = select(min(max_sel, select(3u, 4u, fast_app_p3)), max_sel, !COARSE_SEARCH);
+    let air_far_cap = select(min(max_sel, select(1u, 4u, fast_app_p3)), max_sel, !COARSE_SEARCH);`}
     for (var k = sel_cnt; k < max_sel; k = k + 1u) {
       var best_i = 64u;
       var best_score = -1e9;
@@ -4269,7 +4345,14 @@ ${cfg.multiLaneRigid ? `    // Keep more independent supports on the ground, at 
           }
         }
         if (!is_dup && g < sh_g - noise_tol) {
-          sel_packed = set_sel4(sel_packed, sh_m, i);
+${cfg.smallRigid ? `          // A point on another side of a recess can be the only row
+          // resisting a twist between bodies. Preserve that
+          // direction when the gap improvement is below the stencil
+          // radius. The deepest row is already in the first slot.
+          let selected = get_sel4(sel_packed, sh_m);
+          let prior_n = bnb_scratch[sb_base + selected * 4u + 1u].xyz;
+          if (sh_g - g < eps_s && dot(prior_n, ni) < 0.) { continue; }
+` : ''}          sel_packed = set_sel4(sel_packed, sh_m, i);
         }
       }
     }
@@ -4311,7 +4394,8 @@ ${cfg.multiLaneRigid ? `    // Keep more independent supports on the ground, at 
   }` : ''}
 ${cfg.multiLaneRigid ? `  if (lane == 0u && sel_cnt > 0u) {
     write_manifold(manifold, base_c_p3, sel_cnt, pose_a1.delta.w, pose_b1.delta.w);
-  }` : ''}
+  }
+  var claimed = 0u;` : ''}
   for (var m = lane; m < sel_cnt; m = m + pl) {
     let ci = get_sel4(sel_packed, m);
     let c_off = sb_base + ci * 4u;
@@ -4381,7 +4465,8 @@ ${cfg.multiLaneRigid ? `      // The impulse acts at entry. Carry its arm with t
         flags = 1u | TURNING_PLANE;
       }
     }
-    var best_old = 8u;
+${cfg.multiLaneRigid ? `    let best_old = take_rigid_witness(old_start, old_cnt, XA, XB, n_ba, match_r2, &claimed);` :
+  `    var best_old = K_MAX;
     var best_d2 = match_r2;
     for (var w = 0u; w < old_cnt; w = w + 1u) {
       let wb_old = old_start + w * WITNESS_STRIDE;
@@ -4390,12 +4475,12 @@ ${cfg.multiLaneRigid ? `      // The impulse acts at entry. Carry its arm with t
       let da = XA - pair_cache[wb_old + 0u].xyz;
       let db = XB - pair_cache[wb_old + 1u].xyz;
       let free_match = ((st_a.info.w & 0x60000u) == 0x40000u) || ((st_b.info.w & 0x60000u) == 0x40000u) || (params.counts0.y > 50u && (m_a + m_b) > 0u);
-      let d2 = ${cfg.multiLaneRigid ? 'min(dot(da, da), dot(db, db))' : 'select(0.5 * (dot(da, da) + dot(db, db)), min(dot(da, da), dot(db, db)), free_match)'};
+      let d2 = select(0.5 * (dot(da, da) + dot(db, db)), min(dot(da, da), dot(db, db)), free_match);
       if (d2 < best_d2) {
         best_d2 = d2;
         best_old = w;
       }
-    }
+    }`}
 
     let ya_0 = q_rot(ref_pa.quat, map_phi(mode_a, XA, ref_pa.s));
     let yb_0 = q_rot(ref_pb.quat, map_phi(mode_b, XB, ref_pb.s));
@@ -4430,7 +4515,7 @@ ${cfg.multiLaneRigid ? `    let p_mid_ref = 0.5 * ((body_world_pos(ref_pa) + ya_
     var pen_k_w = 0.0;
     let g_ref_seed = select(select(min(g_start, 0.0), spec_raise_p3, spec_raise_p3 > 0.0), 0.0, swept_triggered);
 
-    if (best_old < 8u && !swept_triggered) {
+    if (best_old < K_MAX && !swept_triggered) {
       let wb_old = old_start + best_old * WITNESS_STRIDE;
       let anchor_a = pair_cache[wb_old + WITNESS_STRIDE - 2u];
       let anchor_b = pair_cache[wb_old + WITNESS_STRIDE - 1u];

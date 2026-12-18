@@ -41,6 +41,107 @@ test('Offset columns carry the load across distinct ridges of a contact patch', 
   }
 });
 
+test('Gravity releases unsupported blocks but keeps nearby staggered pairs on their ledges', async () => {
+  const fixture = new URL('../scenarios/13_gyroid_blocks_16k.json', import.meta.url);
+  const { format, shapes, gravity, bodies: [floor, ...rest] } = JSON.parse(readFileSync(fixture, 'utf8'));
+  const { mass, mu, shape } = rest.find(b => b.generator);
+  const bodies = [{ ...floor, shape: { ...floor.shape, half: [10, 15, 0.1] } }];
+  const pairs = [];
+  // The first four offsets are well inside the contact patch. All the
+  // others put the upper COM outside the lower body's entire SDF bound.
+  for (let i = 0; i < 32; i++) {
+    const a = i * Math.PI / 16;
+    const quat = [Math.cos(a / 2), 0, 0, Math.sin(a / 2)];
+    // Check both shallow and deep compression around the original
+    // just-touching pairs. At zero initial velocity, rejecting all
+    // uphill projection used to leave the overhang suspended.
+    const overlaps = [0.00045, 0, 0.0015];
+    for (let j = 0; j < 16 * overlaps.length; j++) {
+      const x = (i - 15.5) * 0.58, y = (j - 23.5) * 0.58;
+      const column = j % 16, overlap = overlaps[Math.floor(j / 16)];
+      const offset = column < 4 ? 0.005 * column : 0.048 + (column - 4) * 0.00195;
+      const base = { shape, mu, mass, quat, motion: 'dynamic' };
+      const name = `pair_${i}_${j}`;
+      bodies.push({ ...base, name: name + '_base', pos: [x, y, 0.04] },
+        { ...base, name, pos: [x + offset * Math.cos(a), y + offset * Math.sin(a), 0.12 - overlap] });
+      pairs.push({ name, offset, overlap });
+    }
+  }
+  const scn = new ScenarioData({
+    format, shapes, bodies, gravity, id: 'ledges', dt: 1 / 120, output_hz: 10, duration: 1.5, checks: [],
+  });
+  const { device } = await initWebGPU();
+  const engine = await GpuSdfEngine.create(device, scn);
+  try {
+    await engine.stepBatch(scn.totalSteps);
+    const { poses } = await engine.readState();
+    const height = name => {
+      const p = 16 * scn.byName.get(name).gpuIndex;
+      return poses[p + 2] + poses[p + 6];
+    };
+    for (const { name, offset, overlap } of pairs) {
+      const z = height(name), base = height(name + '_base');
+      assert.ok(base > 0.035 && base < 0.06, `${name} base height ${base}`);
+      assert.ok(offset < 0.04 ? z > 0.114 && z < 0.126 : z > 0.035 && z < 0.08,
+        `${name}, offset ${offset}, overlap ${overlap}, height ${z}`);
+    }
+  } finally {
+    engine.destroy();
+  }
+});
+
+test('A slow fixed support releases compression without recurring downward velocity', async () => {
+  const src = new URL('../scenarios/14_gyroid_stack_100k.json', import.meta.url);
+  const { format, gravity, shapes, bodies: [floor, ball, grid] } = JSON.parse(readFileSync(src, 'utf8'));
+  const { device } = await initWebGPU();
+  const extent = q => {
+    const up = quatToMat(q).slice(6);
+    return Math.max(0.34, 0.09 + 0.42 * Math.max(...up.map(Math.abs)));
+  };
+  // The central sphere and up to three capsule tips trade the load.
+  // Leave room to roll on one point without a collision with a neighbour.
+  for (const [height, hz, fine] of [[0, 120, true], [100000, 120, true], [0, 60, true], [100000, 180, false]]) {
+    const at = (x, y, z) => [height + x, y - height, z + height];
+    const bodies = [{ ...floor, shape: { ...floor.shape, half: [25, 25, 0.25] }, pos: at(0, 0, -0.25) }];
+    for (let j = 0; j < 64; j++) {
+      const col = j % 8, row = Math.floor(j / 8);
+      const a = 1 + 0.1 * Math.sin(1.2 * j), b = 1 + 0.1 * Math.cos(2.3 * j), c = 1 + 0.12 * Math.sin(1.8 * j);
+      const len = Math.hypot(a, b, c), w = Math.sqrt((1 + c / len) / 2);
+      const tilt = [w, b / (2 * len * w), -a / (2 * len * w), 0];
+      const yaw = 0.718 * j;
+      const quat = quatMul([Math.cos(yaw), 0, 0, Math.sin(yaw)], tilt);
+      const gap = [-0.003, -0.001, 0, 0.0001, 0.0005, 0.002, 0.008, 0.015][col];
+      bodies.push({
+        ...ball, name: 'spoke' + j, pos: at(5 * col - 18, 5 * row - 18, extent(quat) + gap), quat,
+        vel: [0, 0, -0.01 * row], omega: [0.07 * Math.sin(j), 0.06 * Math.cos(j), 0],
+      });
+    }
+    // A distant ridged brick changes the integration schedule at lower rates.
+    if (fine) bodies.push({ ...grid, count: [1, 1, 1], origin: at(22, 22, 0.0403) });
+    const scene = new ScenarioData({
+      format, id: 'slow_support', shapes, bodies, dt: 1 / hz, gravity, duration: 4, output_hz: 20, checks: [],
+    });
+    const engine = await GpuSdfEngine.create(device, scene);
+    try {
+      await engine.stepBatch(scene.totalSteps);
+      const { poses, vels } = await engine.readState();
+      for (let j = 0; j < 64; j++) {
+        const name = 'spoke' + j;
+        const id = scene.byName.get(name).gpuIndex, p = 16 * id;
+        const bottom = extent(poses.subarray(p + 8, p + 12));
+        const gap = (poses[p + 2] - height) + poses[p + 6] - bottom;
+        const vz = vels[12 * id + 2];
+        // A single point can still roll horizontally. A persistent
+        // downward velocity at constant height is spurious.
+        assert.ok(Math.abs(gap) < 0.0005, `${name} at ${height} m and ${hz} Hz has a gap of ${gap} m`);
+        assert.ok(Math.abs(vz) < 0.001, `${name} at ${height} m and ${hz} Hz has vertical speed ${vz} m/s`);
+      }
+    } finally {
+      engine.destroy();
+    }
+  }
+});
+
 test('An impact reaches the upper layers of a falling column before they pass through the base', async () => {
   const { device } = await initWebGPU();
   const fixture = new URL('../scenarios/13_gyroid_blocks_16k.json', import.meta.url);

@@ -85,6 +85,9 @@ fn project_fixed_impact(bi: u32, home: vec3f, com: vec3f, dx: vec3f, theta: vec3
   var anchor = vec3f(0);
   var face = vec3f(0);
   var nearest = 1e30;
+  var release = 0.;
+  let fall = length(params.gravity.xyz) * params.dt * params.dt;
+  let up = -params.gravity.xyz / max(length(params.gravity.xyz), 1e-9);
   var deepest = -0.015 * feature;
   var adjust = vec3f(0);
   for (var i = start; i < end; i++) {
@@ -104,8 +107,21 @@ fn project_fixed_impact(bi: u32, home: vec3f, com: vec3f, dx: vec3f, theta: vec3
     let displacement = dx + select(q_rot(turn, arm) - arm, vec3f(0), (flags & 8u) != 0u);
     let size = min(feature, body_step[4u*other + 2u].w);
     // Unpack the physical gap. Swept rows already refer to the entry plane.
-    let margin = rigid_margin(reference, predicted, size, params.counts0.y > 32768u, true);
+    let margin = rigid_margin(reference, predicted, size, params, true);
     let gap = predicted + max(0., reference) + dot(normal, displacement) + select(margin, 0., (flags & 1u) != 0u);
+    // Recover only compression present before the step. Positive
+    // references are speculative and swept rows use an entry plane.
+    if (params.counts1.w > 1u && (flags & 1u) == 0u && reference < -0.04 * size) {
+      let compression = -reference - 0.04 * size;
+      let lift = 0.25 * compression;
+      release = max(release, lift * max(0., dot(up, normal)));
+      // A slow impact can leave the same overlap on successive steps.
+      // Correct the deepest loaded row by at most one free-fall step.
+      if (!project && gap < min(-0.04 * size, deepest)) {
+        deepest = gap;
+        adjust = normal * min(-gap - 0.04 * size, min(lift, fall));
+      }
+    }
     if (gap < nearest) {
       nearest = gap;
       wall = other;
@@ -124,6 +140,11 @@ fn project_fixed_impact(bi: u32, home: vec3f, com: vec3f, dx: vec3f, theta: vec3
     let rel = offset + com + dx - q_rot(q, body_props(bi).com_mass.xyz);
     adjust = check_turned_support(bi, wall, rel, q, offset + anchor, face, feature, adjust);
   }
+  // The support tag has served its purpose on the last post sweep.
+  // Reserve its negative range for the positional correction only.
+  if (release > 0.) {
+    poses_pred[bi].s.w = -min(release, fall);
+  }
   return dx + adjust;
 }
 
@@ -140,6 +161,35 @@ const PATH_SUPPORT = 0x40000000u;
 ${pressureWgsl(true)}
 ${WGSL_SUPPORT_AXIS}
 ${WGSL_PIVOT}
+
+// Transport the packed witnesses to the proposed level pose.
+// A low point away from the pressure patch must not pass through
+// the plane. balance_pivot already checked the common fixed wall.
+fn clear_landing(c: PlaneContact, face: vec3f, depth: f32) -> bool {
+  let bb = 4u * c.id;
+  let pred = poses_pred[c.id];
+  let start = sm_off(c.id);
+  let size = min(body_step[bb + 2u].w, body_step[4u * c.wall + 2u].w);
+  let old = poses_prev[c.id];
+  let travel = body_step[bb + 1u].xyz - old.delta.xyz - q_rot(old.quat, body_props(c.id).com_mass.xyz);
+  for (var k = start; k < start + sm_deg(c.id); k++) {
+    let h = ${RIGID_STRIDE}u * support_row(k, 1u);
+    let row = contacts_hot[h];
+    let geom = contacts_hot[h + 1u];
+    let n = rigid_normal(geom.z);
+    if (dot(n, c.up) < 0.98) { return false; }
+    let arm = rigid_point(row.y, geom.x, contacts_hot[h + 2u].z) - body_step[bb + 1u].xyz;
+    let g = bitcast<f32>(geom.y);
+    let reference = bitcast<f32>(geom.w);
+    let gap = g + rigid_margin(reference, g, size, params, true) + max(0., reference);
+    let lever = dot(face, q_rot_inv(pred.quat, arm));
+    // Compare the witness height at prediction with its level
+    // height. Allow for the packed lever and curved witness error.
+    let height = c.height + dot(c.up, travel + arm);
+    if (gap + (depth - lever - height) < -0.002 * size) { return false; }
+  }
+  return true;
+}
 ${WGSL_RIGID_CURSOR}
 
 // Identify a path with one support and at most one load at each
@@ -179,7 +229,7 @@ fn link_support(i: u32) {
     let size = min(body_step[4u*a + 2u].w, body_step[4u*b + 2u].w);
     if (g_ref > 0.0005 * size) { return; }
     let gp = bitcast<f32>(geom.y);
-    let gap = gp + rigid_margin(g_ref, gp, size, n > 32768u, true) - dot(axis, free_travel(a) - free_travel(b));
+    let gap = gp + rigid_margin(g_ref, gp, size, params, true) - dot(axis, free_travel(a) - free_travel(b));
     // Leave any overlap requiring a position correction to the sweeps.
     // Speculative points on the rim may be clear of the support plane.
     if (gap < -0.001 * size) { return; }
@@ -427,10 +477,8 @@ fn balance_pivot(i: u32, count: u32, size: f32, try_column: bool) -> bool {
 }
 
 // A reaction through the COM can carry a rolling body without exerting
-// torque. Verify both fields along the free tangent path at the start,
-// midpoint and end. Solving in that frame avoids using a midstep contact
-// point with an end-of-step lever arm. Any remaining load or slip goes
-// through the ordinary coupled sweeps.
+// torque. Friction can still transfer momentum into spin. Verify both
+// fields along the resulting path before accepting the impulse.
 fn balance_point(bi: u32, count: u32, size: f32) -> bool {
   let g = params.gravity.xyz * params.dt;
   let fall = length(g);
@@ -454,25 +502,16 @@ fn balance_point(bi: u32, count: u32, size: f32) -> bool {
   let wall = row.y & 0x007fffffu;
   let p = poses_prev[wall];
   let fixed = body_props(wall);
-  let field = fixed.info.x;
   let pair_size = min(st.bbox_h_feat.w, fixed.bbox_h_feat.w);
   // Project the existing contact onto the load axis, then take one
   // Newton step along that axis against the fixed field.
   let com = body_rel_pos(old, p) + c0;
   let point = rigid_point(row.y, contacts_hot[h + 1u].x, contacts_hot[h + 2u].z);
   let offset = dot(up, old.delta.xyz + c0 - point);
-  let f = eval_shape_grad(field, q_rot_inv(p.quat, com - up * offset), vec4f(0), params.time);
-  let slope = dot(f.yzw, q_rot_inv(p.quat, up));
-  if (slope < 1e-6) { return false; }
-  let depth = offset + f.x / slope;
+  let depth = point_depth(wall, com, up, offset);
   let tol = 2e-5 * size;
-  if (depth <= tol || depth > 2. * st.bbox_c_r.w) { return false; }
   let arm = -depth * up;
-  // A rough patch can transmit torque under twist even when its
-  // centre has zero slip.
-  let rough = unpack2x16float(row.w).x > 0.;
-  let slip = max(length(tangent + cross(v.w.xyz, arm)), abs(dot(v.w.xyz, up)) * depth);
-  if (rough && slip > 0.0002 * max(fall, length(tangent))) { return false; }
+  let mu = unpack2x16float(row.w).x;
   let midpoint = old.delta.xyz + c0 + arm + 0.5 * travel;
   // Require one nearby supporting row. Test every physical gap with
   // the proposed normal correction, removing impact padding first.
@@ -487,7 +526,7 @@ fn balance_point(bi: u32, count: u32, size: f32) -> bool {
     let a = dot(n, up);
     let gp = bitcast<f32>(geom.y);
     let reference = bitcast<f32>(geom.w);
-    let margin = rigid_margin(reference, gp, pair_size, params.counts0.y > 32768u, true);
+    let margin = rigid_margin(reference, gp, pair_size, params, true);
     let gap = gp + margin + a * incoming * params.dt;
     if (a < 0.5 || gap < -tol) { return false; }
     let pt = rigid_point(head.y, geom.x, contacts_hot[k + 2u].z);
@@ -498,27 +537,63 @@ fn balance_point(bi: u32, count: u32, size: f32) -> bool {
     }
   }
   if (closest > 0.05 * size + 0.6 * length(travel)) { return false; }
-  for (var j = 0u; j < 3u; j++) {
-    let t = 0.5 * f32(j);
-    let q = q_norm(mix(old.quat, pred.quat, t));
-    if (!on_surface(st.info.x, q, q_rot(q, st.com_mass.xyz) + arm, -up, tol) ||
-        !on_surface(field, p.quat, com + arm + t * travel, up, tol)) { return false; }
-  }
+  let solved = point_motion(bi, wall, up, com, depth, tangent, incoming, tol, mu);
+  if (!solved.valid) { return false; }
 
-  // Only the normal speed changes. The predictor already supplied
-  // the torque-free rotation and the corresponding angular velocity.
-  let delta = old.delta.xyz + (c0 - c1) + travel;
-  poses_curr[bi] = pred;
-  poses_curr[bi].delta = vec4f(delta, pred.delta.w);
-  poses_pred[bi].home.w = -1.;
-  poses_pred[bi].s = vec4f(v.v.xyz + incoming * up, 0.);
-  body_step[4u*bi + 2u] = vec4f(delta - pred.delta.xyz, st.bbox_h_feat.w);
-  body_step[4u*bi + 3u] = vec4f(0, 0, 0, BALANCED_KEY);
+  let next = q_rot(solved.q, st.com_mass.xyz);
+  let delta = old.delta.xyz + (c0 - next) + solved.shift;
+  poses_curr[bi] = BodyPose(old.home, vec4f(delta, pred.delta.w), solved.q, vec4f(solved.w, 0));
+  poses_pred[bi].home.w = -2.;
+  poses_pred[bi].s = vec4f(solved.v - cross(solved.w, next), 0.);
+  let shift = solved.shift + (old.delta.xyz + c0 - body_step[4u*bi + 1u].xyz);
+  body_step[4u*bi + 2u] = vec4f(shift, st.bbox_h_feat.w);
+  body_step[4u*bi + 3u] = vec4f(q_diff_world(solved.q, pred.quat), BALANCED_KEY);
   let load = -st.com_mass.w * incoming * params.inv_dt;
+  let n = rigid_normal(contacts_hot[anchor + 1u].z);
+  let t1 = rigid_tangent(n, contacts_hot[anchor].y);
+  let t2 = cross(n, t1);
+  let drag = (tangent - solved.v) / max(mu * incoming, 1e-20);
+  let ft = pack2x16snorm(vec2f(dot(drag, t1), dot(drag, t2)));
   for (var j = 0u; j < count; j++) {
     let k = ${RIGID_STRIDE}u * support_row(start + j, 1u);
-    contacts_hot[k + 2u] = vec4u(bitcast<u32>(select(0., load, k == anchor)), 0u, contacts_hot[k + 2u].zw);
+    let dual = select(vec2u(0), vec2u(bitcast<u32>(load), ft), k == anchor);
+    contacts_hot[k + 2u] = vec4u(dual, contacts_hot[k + 2u].zw);
   }
+  return true;
+}
+
+// A swept row locked against rotation has a single translational
+// impulse. Resolve it at entry and integrate the remaining fraction
+// with the outgoing velocity. Differencing the whole displacement
+// here would carry the pre-impact velocity into the next step.
+fn arrest_crossing(bi: u32) -> bool {
+  let start = sm_off(bi);
+  if (start >= MAX_ADJ_ITEMS) { return false; }
+  let h = ${RIGID_STRIDE}u * support_row(start, 1u);
+  let row = contacts_hot[h];
+  if (((row.x >> 24u) & 9u) != 9u || (row.y & 0x007fffffu) < params.counts0.y) { return false; }
+  let geom = contacts_hot[h + 1u];
+  let n = rigid_normal(geom.z);
+  let d = free_travel(bi);
+  let approach = -dot(n, d);
+  let gap = bitcast<f32>(geom.y);
+  if (gap > 0. || gap < -approach || approach < 1e-8) { return false; }
+  let tangent = d + approach * n;
+  let disk = unpack2x16float(row.w).x * approach;
+  let impulse = -tangent * min(1., disk / max(1e-20, length(tangent)));
+  let slide = tangent + impulse;
+  let travel = mix(d, slide, -gap / approach);
+  let p = poses_prev[bi];
+  poses_curr[bi] = p;
+  poses_curr[bi].delta = vec4f(p.delta.xyz + travel, p.delta.w);
+  poses_pred[bi].home.w = -1.;
+  poses_pred[bi].s = vec4f(slide * params.inv_dt, 0.);
+  body_step[4u*bi + 2u] = vec4f(travel - d, body_step[4u*bi + 2u].w);
+  body_step[4u*bi + 3u] = vec4f(0, 0, 0, BALANCED_KEY);
+  let load = -body_props(bi).com_mass.w * approach * params.inv_dt2;
+  let t = rigid_tangent(n, row.y);
+  let ft = -vec2f(dot(impulse, t), dot(impulse, cross(n, t))) / max(1e-20, disk);
+  contacts_hot[h + 2u] = vec4u(bitcast<u32>(load), pack2x16snorm(ft), contacts_hot[h + 2u].zw);
   return true;
 }
 
@@ -551,8 +626,15 @@ fn init_avbd_link(wg: Wg, @builtin(local_invocation_id) lid: vec3u) {
   }
   let patch_size = min(st.bbox_c_r.w, st.bbox_h_feat.w);
   let turn = body_step[bb].w;
+  if (turn < 1e-6 && count == 1u && fixed_rows == 1u && arrest_crossing(bi)) { return; }
   if (count > 0u && count <= 16u && fixed_rows == count && near_plane(travel, turn, patch_size, st.bbox_c_r.w) &&
       balance_pivot(bi, count, patch_size, true)) { return; }
+  // Test a sliding point before linking columns. A body with
+  // zero initial spin may develop a moment from friction alone.
+  if (turn <= 1. && travel <= 0.8 * patch_size && count > 0u && count <= 8u && count == fixed_rows &&
+      (turn >= 1e-6 || length(cross(vels_pred[bi].v.xyz, params.gravity.xyz)) >
+        1e-5 * params.dt * dot(params.gravity.xyz, params.gravity.xyz)) &&
+      balance_point(bi, count, patch_size)) { return; }
   // Each link admits one load and one support. Allow extra fixed
   // manifolds for the clearance test. The temporary f32 row mask is
   // exact through 24 bits. Swept and turning rows stay in the solver.
@@ -561,8 +643,6 @@ fn init_avbd_link(wg: Wg, @builtin(local_invocation_id) lid: vec3u) {
     link_support(bi);
     if (solver_ws[path_index(bi)] != PATH_SLOW) { return; }
   }
-  if (turn >= 1e-6 && turn <= 1. && travel <= 0.8 * patch_size &&
-      count > 0u && count <= 8u && count == fixed_rows && balance_point(bi, count, patch_size)) { return; }
   if (travel <= 0.4 * size) { return; }
   if (sm_deg(bi) == 0u) { return; }
   if (travel < 1.5 * body_step[bb].w * body_props(bi).bbox_c_r.w) { return; }

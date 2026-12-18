@@ -46,8 +46,9 @@ function linkingNumber(a, b) {
   return Number(inDisk(phase - offset)) - Number(inDisk(phase + offset));
 }
 
-async function checkSwingingChain(device, options) {
+async function checkSwingingChain(device, options, kick = 1) {
   const raw = JSON.parse(fs.readFileSync('examples/linked_rings_chain.json', 'utf8'));
+  raw.forces[0].force = raw.forces[0].force.map(x => x * kick);
   const scene = new ScenarioData(raw);
   const bodies = raw.bodies.map(({ name }) => scene.byName.get(name));
   const radii = raw.bodies.map(({ shape }) => raw.shapes[shape].R ?? raw.shapes[shape].vars.major);
@@ -62,8 +63,27 @@ async function checkSwingingChain(device, options) {
       const scale = body.map.diag(poses.subarray(i + 12, i + 16));
       const radius = radii[j];
       const rx = radius * scale[0], ry = radius * scale[1];
-      return { center, rotation, rx, ry, u: matVec(rotation, [rx, 0, 0]), v: matVec(rotation, [0, ry, 0]) };
+      return { center, rotation, rx, ry, minScale: Math.min(...scale),
+        u: matVec(rotation, [rx, 0, 0]), v: matVec(rotation, [0, ry, 0]) };
     });
+    // Linked centrelines alone can miss a ring buried in the next one.
+    // At each sample of the stretched centreline, its tube contains
+    // a ball scaled by the smallest principal stretch. The neighbours
+    // have circular cross sections and no shape coordinates.
+    const link = rings[2];
+    for (const j of [1, 3]) {
+      const other = rings[j];
+      const d = matTVec(other.rotation, link.center.map((x, k) => x - other.center[k]));
+      const u = matTVec(other.rotation, link.u), v = matTVec(other.rotation, link.v);
+      let clearance = Infinity;
+      for (let a = 0; a < 128; a++) {
+        const angle = a * Math.PI / 64;
+        const c = Math.cos(angle), s = Math.sin(angle);
+        const [x, y, z] = d.map((x, k) => x + c * u[k] + s * v[k]);
+        clearance = Math.min(clearance, Math.hypot(Math.hypot(x, y) - other.rx, z) - raw.shapes.ring.r * (1 + link.minScale));
+      }
+      assert.ok(clearance >= -0.0006, `frame ${frame}, ${bodies[j].name} clearance ${clearance}`);
+    }
     for (let i = 0; i < rings.length; ++i) {
       for (let j = i + 1; j < rings.length; ++j) {
         const pair = `${bodies[i].name} and ${bodies[j].name}`;
@@ -93,6 +113,7 @@ async function checkSwingingChain(device, options) {
 test('swinging chain retains exactly its six interlocks at every output frame', async () => {
   const { device } = await initWebGPU();
   await checkSwingingChain(device, {});
+  await checkSwingingChain(device, {}, 0.99);
   await checkSwingingChain(device, { fuseMax: 0, smallBook: false });
 });
 

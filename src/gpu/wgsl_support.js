@@ -70,6 +70,51 @@ fn support_pressure(start: u32, mask: u32, home: vec3f, com: vec3f, basis: mat3x
 
 export const WGSL_PRESSURE = pressureWgsl();
 
+export const WGSL_STATIC_POINT = /* wgsl */ `
+// A fixed patch can coexist with other, prescribed boundaries. For a
+// single row, a force through the centre of mass balances gravity
+// without a torque. Verify the point, gap and free motion every step.
+fn balance_static_point(i: u32) {
+  let count = sm_deg(i);
+  if (count != 1u) { return; }
+  let first = sm_off(i);
+  if (first >= MAX_ADJ_ITEMS) { return; }
+  let st = body_props(i);
+  if ((st.info.y >> 8u) != 0u || (st.info.w & 0x1ffffu) != 0u) { return; }
+  let item = solver_ws[CSR_BASE_U32 + first];
+  if ((item >> 30u) != 0u) { return; }
+  let ci = item & 0x1fffffffu;
+  let h = 5u * ci;
+  let row = bitcast<vec4u>(contacts_hot[h]);
+  if ((row.w & 9u) != 0u) { return; }
+  let side = row.y == i;
+  let j = select(row.y, row.x, side);
+  let fixed = body_props(j);
+  if ((fixed.info.y >> 8u) != (2u << 8u) || (fixed.info.w & 0x1ffffu) != 0u) { return; }
+  let g = params.gravity.xyz;
+  let p = poses_prev[i];
+  let pred = poses_pred[i];
+  let dist = pred.delta.xyz - p.delta.xyz;
+  let fall = g * params.dt * params.dt;
+  let radius = st.bbox_c_r.w;
+  let tol = 2e-6 * radius;
+  if (length(fall) == 0. || length(dist - fall) > min(tol, 1e-4 * length(fall)) || any(p.quat != pred.quat)) { return; }
+  let n = contacts_hot[h + 2u].xyz;
+  let axis = select(n, -n, side);
+  if (length(axis + normalize(g)) > 2e-5) { return; }
+  let arm = q_rot(p.quat, contacts_cold[4u * ci + u32(side)].xyz - st.com_mass.xyz);
+  if (dot(axis, arm) >= 0. || length(cross(arm, axis)) > tol) { return; }
+  let w = poses_prev[j];
+  let b = contacts_cold[4u * ci + u32(!side)].xyz;
+  let gap = dot(axis, body_rel_pos(p, w) + q_rot(p.quat, st.com_mass.xyz) + arm - q_rot(w.quat, b));
+  if (abs(gap) > tol) { return; }
+  poses_curr[i] = p;
+  contacts_hot[h] = bitcast<vec4f>(vec4u(row.xyz, row.w | CLOSED_SUPPORT));
+  contacts_hot[h + 3u].w = gap;
+  contacts_hot[h + 4u] = vec4f(-length(g) * st.com_mass.w, 0, 0, contacts_hot[h + 4u].w);
+}
+`;
+
 // Solver workspace word 3 records necessary conditions for support.
 export const WGSL_SUPPORT_FLAGS = /* wgsl */ `
 const ROWS_PRESENT = 1u;
@@ -78,6 +123,7 @@ const GRAVITY_NORMAL = 4u;
 const LEVEL_BASE = 8u;
 const LEVEL_PAIR = 16u;
 const FREE_PAIR = 32u;
+const LOADED_PAIR = 64u;
 `;
 
 // Normal load estimate for the fused contact solver. Each lane owns

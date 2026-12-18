@@ -1,0 +1,44 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "slip_to_roll",
+  "title": "From sliding to rolling with four starting spins",
+  "demo": { "show_spin": true },
+  "notes": "Each ball starts at 0.7 m/s. Friction removes slip until v = rω. Conservation of angular momentum about the contact gives v = (5v₀ + 2rω₀) / 7. Integrating the constant acceleration during slip gives the final position.",
+  "dt": 0.004166666666666667,
+  "duration": 1.5,
+  "output_hz": 60,
+  "gravity": [
+    0,
+    0,
+    -9.81
+  ],
+  "shapes": {
+    "ball": {
+      "type": "sphere",
+      "r": 0.05
+    }
+  },
+  "bodies": [
+    {"name": "floor", "motion": "static", "shape": {"type": "box", "half": [1,0.51,0.025], "round": 0.004}, "pos": [0.06,0,-0.025], "mu": 0.08},
+    {"name": "backspin", "motion": "dynamic", "shape": "ball", "pos": [-0.6,-0.3,0.05], "vel": [0.7,0,0], "omega": [0,-14,0], "mass": 0.22, "mu": 0.08},
+    {"name": "no_spin", "motion": "dynamic", "shape": "ball", "pos": [-0.6,-0.1,0.05], "vel": [0.7,0,0], "omega": [0,0,0], "mass": 0.22, "mu": 0.08},
+    {"name": "rolling", "motion": "dynamic", "shape": "ball", "pos": [-0.6,0.1,0.05], "vel": [0.7,0,0], "omega": [0,14,0], "mass": 0.22, "mu": 0.08},
+    {"name": "overspin", "motion": "dynamic", "shape": "ball", "pos": [-0.6,0.3,0.05], "vel": [0.7,0,0], "omega": [0,28,0], "mass": 0.22, "mu": 0.08}
+  ],
+  "checks": [
+    {"type": "value", "label": "backspin final speed", "body": "backspin", "observable": "vcom.x", "at": 1.5, "target": 0.3, "tol": 0.002},
+    {"type": "value", "label": "backspin final spin", "body": "backspin", "observable": "omega.y", "at": 1.5, "target": 6, "tol": 0.05},
+    {"type": "value", "label": "backspin position after sliding and rolling", "body": "backspin", "observable": "pos.x", "at": 1.5, "target": -0.0480632, "tol": 0.0005},
+    {"type": "value", "label": "no spin final speed", "body": "no_spin", "observable": "vcom.x", "at": 1.5, "target": 0.5, "tol": 0.002},
+    {"type": "value", "label": "no spin final spin", "body": "no_spin", "observable": "omega.y", "at": 1.5, "target": 10, "tol": 0.05},
+    {"type": "value", "label": "no spin position after sliding and rolling", "body": "no_spin", "observable": "pos.x", "at": 1.5, "target": 0.1754842, "tol": 0.0005},
+    {"type": "value", "label": "rolling final speed", "body": "rolling", "observable": "vcom.x", "at": 1.5, "target": 0.7, "tol": 0.002},
+    {"type": "value", "label": "rolling final spin", "body": "rolling", "observable": "omega.y", "at": 1.5, "target": 14, "tol": 0.05},
+    {"type": "value", "label": "rolling position after sliding and rolling", "body": "rolling", "observable": "pos.x", "at": 1.5, "target": 0.45, "tol": 0.0005},
+    {"type": "value", "label": "overspin final speed", "body": "overspin", "observable": "vcom.x", "at": 1.5, "target": 0.9, "tol": 0.002},
+    {"type": "value", "label": "overspin final spin", "body": "overspin", "observable": "omega.y", "at": 1.5, "target": 18, "tol": 0.05},
+    {"type": "value", "label": "overspin position after sliding and rolling", "body": "overspin", "observable": "pos.x", "at": 1.5, "target": 0.7245158, "tol": 0.0005},
+    {"type": "energy", "label": "mechanical energy never rises above its initial value", "bodies": ["backspin", "no_spin", "rolling", "overspin"], "max_rise": 0.00001},
+    {"type": "penetration", "label": "floor overlap stays below 0.2 mm", "bodies": ["floor", "backspin", "no_spin", "rolling", "overspin"], "frames": "every:5", "max": 0.0002}
+  ]
+}

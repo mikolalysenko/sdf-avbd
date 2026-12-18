@@ -843,8 +843,8 @@ def ring_fence(name, R, wall=0.02, height=0.03):
 
 
 def loco_pen(sid="loco_pen", duration=12.0, mu=0.8):
-    """every creature in one round pen with a few loose toys: the scene to play in. The creatures start on a ring,
-    all heading counter-clockwise; the fence turns the ones that reach it."""
+    """Every creature in one round pen with loose toys. The walkers and crawlers start
+    counter-clockwise around the hopper. The fence turns the ones that reach it."""
     shapes = {"hexapod": hexapod_shape(), "quadruped": quadruped_shape(), "worm": worm_shape(),
               "caterpillar": caterpillar_shape(), "millipede": millipede_shape(), "snake": snake_shape(),
               "hopper": hopper_shape()}
@@ -852,7 +852,9 @@ def loco_pen(sid="loco_pen", duration=12.0, mu=0.8):
     at = lambda i: (ring * math.cos(2 * PI * i / 6), ring * math.sin(2 * PI * i / 6))
     head = lambda i: 2 * PI * i / 6 + 0.5 * PI
     bodies = round_pen(R=0.75, mu=mu) + [
-        hexapod_body("hexapod", at(0), steer=-0.25, yaw=head(0), mu=mu),
+        # Leave room to land on all six feet when the sidewinder and
+        # hopper pass through the start area while the walker is held.
+        hexapod_body("hexapod", (ring + 0.08, 0.0), steer=-0.25, yaw=head(0), mu=mu),
         quadruped_body("trotter", at(1), steer=-0.2, yaw=head(1), mu=mu),
         worm_body("worm", at(2), yaw=head(2), mu=mu),
         caterpillar_body("caterpillar", at(3), yaw=head(3), mu=mu),

@@ -145,10 +145,14 @@ def tentacle_stir(sid="tentacle_stir", duration=12.0, mu=0.7, A=0.06, f=0.6, see
     hoops = [0, 8, 2, 6]
     for i, j in enumerate(hoops):
         x, y = now[j]
+        # Keep the original scaled norm. math.hypot rounds the last bit
+        # differently between Python releases for the two diagonal hoops.
+        lo, hi = sorted((abs(x), abs(y)))
+        radius = hi * math.sqrt(1.0 + (lo / hi) ** 2) if hi else 0.0
         # a level hoop over a floor that rises outward: it starts clear of the floor under its outer edge (level with
         # the floor under its centre, it started 7 mm inside the dish) and settles onto the slope
         bodies.append({"name": f"hoop_{i + 1}", "motion": "dynamic", "shape": {"type": "torus", "R": 0.05, "r": 0.009},
-                       "pos": [x, y, c * (math.hypot(x, y) + 0.059) ** 2 + 0.01], "density": 400.0, "mu": 0.5})
+                       "pos": [x, y, c * (radius + 0.059) ** 2 + 0.01], "density": 400.0, "mu": 0.5})
     rng = random.Random(seed)
     names, placed = [], []
     tries = 0

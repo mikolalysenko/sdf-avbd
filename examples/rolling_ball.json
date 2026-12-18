@@ -2,6 +2,7 @@
  "format": "sdp-scenario-2",
  "id": "rolling_ball",
  "title": "A ball rolling without slipping on a flat floor must keep its speed",
+ "demo": { "show_spin": true },
  "source": "written for the 2026-12-01 review (no counterpart in the other repositories)",
  "notes": "Minimal test for rolling resistance. The ball starts at 1 m/s with spin v/r, so its contact point is at rest and Coulomb friction does no work: speed and spin must stay constant for any friction coefficient. Oracle: vcom.x = 1.000 at every time. On the 2026-12-01 18:49 engine the ball is down to 0.27 m/s after 2 s (0.85 m/s at mu 0.1; stopped after 1.4 s at mu 1.0), because the solver adds a rolling-resistance couple to every frictional rigid contact.",
  "dt": 0.004166666666666667,

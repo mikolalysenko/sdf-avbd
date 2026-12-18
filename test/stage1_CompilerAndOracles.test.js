@@ -76,7 +76,7 @@ test('WGSL SDF value and forward-AD gradient match CPU reference across all 14 s
   try {
     const scnFiles = fs
       .readdirSync('scenarios')
-      .filter((f) => f.endsWith('.json'))
+      .filter((f) => !f.startsWith('._') && f.endsWith('.json'))
       .sort();
     assert.equal(scnFiles.length, 14);
 

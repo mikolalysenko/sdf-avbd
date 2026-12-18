@@ -2,6 +2,7 @@
 // Every step runs on the GPU. The CPU uploads per-step uniforms, reads poses only at output frames and polls a
 // 96-byte counter block every ~12 steps to grow capacities.
 
+import { matTVec, matVec, needsSplitOrigin, quatToMat } from '../core/math.js';
 import { packBodyStatics } from './body_static.js';
 import { RIGID_STRIDE, rigidNormal, rigidPoint } from './rigid_row.js';
 import { dispatch2DDims, laneWidth } from './device.js';
@@ -33,6 +34,7 @@ const BIND = {
   s: { type: 'storage' },
 };
 const take = (a, n) => Array.from({ length: n }, (_, i) => a[i]);
+const positionResidual = (p) => [0, 1, 2].map(k => p[k] - Math.fround(p[k]));
 
 // Most dynamic bodies the single-workgroup solve takes. With subgroup lanes the per-colour dispatches, several
 // invocations per body, win above ~128 bodies (chainmail 575: 4.2 -> 2.8 ms, 2304: 9.2 -> 2.9 ms GPU; level at 64);
@@ -72,6 +74,26 @@ function hasFreeStretch(b) {
   return mode.type === 'exp_diag' && mode.g.some(x => x !== 0);
 }
 
+// Gravity alone can move a small feature clear of its old contact
+// patch between two searches. Above 5% of a feature, resolve the
+// gravity kick within a stencil radius (about 0.8% of a feature)
+// so contacts on adjacent ridges can unload independently. Rotation
+// and incoming speeds have separate bounds in integrationTicks.
+// Below 2% the gravity kick fits inside the normal clearance band.
+// Return zero there. The integrator still takes at least one step.
+function gravityTicks(scn) {
+  if (!scn.rigidBatch) return 0;
+  let size = Infinity;
+  for (const b of scn.dynamicInScenarioOrder) {
+    if (hasFineDetail(b)) size = Math.min(size, b.minFeature);
+  }
+  const g = Math.hypot(...scn.gravity);
+  const fall = g * scn.dt * scn.dt / Math.max(size, 1e-15);
+  if (fall < 0.02) return 0;
+  if (fall <= 0.05) return 1;
+  return Math.min(16, Math.ceil(12 * Math.sqrt(fall)));
+}
+
 // Choose the integration resolution once from the initial conditions.
 // The swept search handles individual fast crossings. When much of a
 // rigid batch moves together, secondary collisions can reverse several
@@ -84,23 +106,42 @@ function integrationTicks(scn) {
     if (scn.numBodies < 2 || !scn.deformArchetypes.length) return 1;
     // A closing point of an undamped mode can rebound and start
     // rolling within a long step. Resolve its incoming motion within
-    // half the narrowest extent and the gravity step within 2.5%.
+    // half the narrowest extent. A stretch can move opposite faces
+    // at once. Limit the gravity kick to 0.5% of a feature so the
+    // next search still resolves both contacts within its stencil.
     let rate = 0;
     const g = Math.hypot(...scn.gravity);
     for (const b of scn.dynamicInScenarioOrder) {
       if (!hasFreeStretch(b)) continue;
       const h = Math.max(1e-15, Math.min(b.minFeature, ...b.bboxHalf));
       const speed = Math.hypot(...b.vel0) + b.boundingRadius * Math.hypot(...b.omega0);
-      rate = Math.max(rate, 2 * speed / h, Math.sqrt(40 * g / h));
+      const thickness = Math.max(1e-15, Math.min(b.minFeature, 2 * h));
+      rate = Math.max(rate, 2 * speed / h, Math.sqrt(200 * g / thickness));
     }
     return Math.min(16, Math.max(1, Math.ceil(scn.dt * rate)));
   }
   let sum = 0;
   let peak = 0;
+  let minLevel = Infinity, maxLevel = -Infinity, thinSize = Infinity, thinRadius = 0;
   const lo = Array(6).fill(Infinity);
   const hi = Array(6).fill(-Infinity);
   for (const b of scn.dynamicInScenarioOrder) {
     const r = b.boundingRadius;
+    // A broad thin layer can land on a stack that has already stopped
+    // since the last swept query. Its radius says little about how
+    // soon a second surface can be crossed. Bound the gravity-driven
+    // approach over the occupied height, capped at one layer diameter
+    // so separated levels cannot set an arbitrarily high rate.
+    const [x, y, z] = b.bboxHalf;
+    const h = Math.min(x, y, z);
+    if (h < 0.08 * (x + y + z - h - Math.max(x, y, z))) {
+      const [gx, gy, gz] = scn.gravity;
+      const level = gx * b.pos0[0] + gy * b.pos0[1] + gz * b.pos0[2];
+      minLevel = Math.min(minLevel, level);
+      maxLevel = Math.max(maxLevel, level);
+      thinSize = Math.min(thinSize, 2 * h);
+      thinRadius = Math.max(thinRadius, r);
+    }
     const detailed = hasFineDetail(b);
     const linear = Math.hypot(...b.vel0);
     const angular = detailed ? r * Math.hypot(...b.omega0) : 0;
@@ -131,8 +172,100 @@ function integrationTicks(scn) {
   // existing full-radius peak and RMS tests.
   const spread = j => Math.hypot(hi[j] - lo[j], hi[j + 1] - lo[j + 1], hi[j + 2] - lo[j + 2]);
   const relative = hi[0] >= lo[0] ? spread(0) + 0.5 * spread(3) : 0;
+  if (maxLevel > minLevel) {
+    const head = Math.min(maxLevel - minLevel, 2 * Math.hypot(...scn.gravity) * thinRadius);
+    peak = Math.max(peak, 2 * head / Math.max(1e-30, thinSize * thinSize));
+  }
   const rate = Math.max(relative, Math.sqrt(Math.max(peak, sum / scn.numDynamic)));
   return Math.min(16, Math.max(1, Math.ceil(scn.dt * rate)));
+}
+
+// A supported column may reverse several contacts after the swept
+// query for its first impact. Estimate the speed from the incoming
+// normal and rotational motion and the gravitational head. Resolve
+// a typical impact to one sixth of the RMS radius and a gravity
+// displacement from rest to 2% of the smallest support length.
+function supportTicks(scn) {
+  const g = Math.hypot(...scn.gravity);
+  const down = scn.gravity.map(x => x / g);
+  const project = x => x[0] * down[0] + x[1] * down[1] + x[2] * down[2];
+  const bodies = scn.dynamicInScenarioOrder;
+  const n = bodies.length;
+  const origin = bodies[0].pos0;
+  const centers = [];
+  let axial = true;
+  let radius = Infinity, size2 = 0, speed2 = 0;
+  let minMass = Infinity;
+  let mean = [0, 0, 0];
+  for (const b of bodies) {
+    const rot = quatToMat(b.quat0);
+    const arm = matVec(rot, b.comRef);
+    const x = b.pos0.map((a, j) => (a - origin[j]) + arm[j]);
+    centers.push(x);
+    const r = b.boundingRadius;
+    const spin = r * Math.hypot(...b.omega0);
+    const [u, v, w] = b.omega0;
+    const normal = project(b.vel0);
+    const speed = normal + project([v * arm[2] - w * arm[1], w * arm[0] - u * arm[2], u * arm[1] - v * arm[0]]);
+    const local = matTVec(rot, down);
+    const tilted = Math.max(...local.map(Math.abs)) < 1 - 1e-6;
+    if (tilted || spin > 0 ||
+        Math.hypot(...b.vel0.map((a, j) => a - down[j] * normal)) > 1e-6 * Math.abs(normal)) axial = false;
+    // A tilted support can lose a whole face while its centre has
+    // travelled a small fraction of a radius. Resolve free fall in
+    // the local normal direction of each bounding slab as well.
+    if (tilted) {
+      for (let j = 0; j < 3; j++) {
+        if (local[j]) radius = Math.min(radius, b.bboxHalf[j] / Math.abs(local[j]));
+      }
+    }
+    radius = Math.min(radius, r);
+    minMass = Math.min(minMass, b.mass);
+    size2 += r * r;
+    speed2 += speed * speed + spin * spin;
+    mean = mean.map((a, j) => a + x[j] / n);
+  }
+  // Estimate the height of a column of supports. An empty interval
+  // between occupied levels contributes at most one RMS diameter.
+  // The speed term and swept search still include falling bodies.
+  const levels = centers.map(project).sort((a, b) => a - b);
+  const diameter = 2 * Math.sqrt(size2 / n);
+  let head = 0;
+  for (let i = 1; i < n; i++) head += Math.min(levels[i] - levels[i - 1], diameter);
+  const bulk = Math.sqrt((speed2 + 2 * n * g * head) / Math.max(size2, 1e-30));
+  let rate = Math.max(6 * bulk, Math.sqrt(g / (0.02 * Math.max(radius, 1e-15))));
+  if (axial) {
+    // Straight landings are already resolved by the swept and
+    // pressure solves. A staggered load can still exert a tipping
+    // moment. Estimate how far the upper levels lean sideways
+    // from the covariance of height and transverse position.
+    let moment = [0, 0, 0];
+    let variance = 0, width = size2;
+    for (const center of centers) {
+      const x = center.map((a, j) => a - mean[j]);
+      const z = project(x);
+      variance += z * z;
+      for (let j = 0; j < 3; ++j) {
+        const lateral = x[j] - down[j] * z;
+        moment[j] += z * lateral;
+        width += lateral * lateral;
+      }
+    }
+    const lean = Math.hypot(...moment) / Math.sqrt(Math.max(width * variance, 1e-60));
+    rate *= Math.min(1, 6 * lean) * Math.min(1, g * scn.dt / Math.max(Math.sqrt(speed2 / n), 1e-15));
+  }
+  // A heavy body near the lowest level can swing from lighter
+  // neighbours even when the initial head is zero. Resolve the
+  // tangential displacement from friction under excess weight
+  // (mu g h² (M/m - 1)) to 5% of a feature. Higher loads already
+  // have the fall estimate and axial pressure projection.
+  for (let i = 0; i < n; i++) {
+    const b = bodies[i];
+    if (levels[n - 1] - project(centers[i]) > b.boundingRadius) continue;
+    const excess = b.mass / minMass - 1;
+    rate = Math.max(rate, Math.sqrt(20 * b.mu * g * excess / Math.max(b.minFeature, 1e-15)));
+  }
+  return Math.max(1, Math.min(32, Math.ceil(scn.dt * rate)));
 }
 
 // Dual, polish and post sweep counts of a scene (fixed per scene).
@@ -146,12 +279,20 @@ function solverSchedule(scn, rigidBearings, multiLaneRigid, contactsOnly) {
     // sweeps for coupled impacts, then project residual overlap once.
     return { numDualIters: 4, numPolishIters: 6, numPostIters: 1 };
   }
+  // Prescribed modes have no material equations left to solve. Use a
+  // consistent contact budget independent of the number of other bodies.
+  // Keep the primal and dual updates together on moving supports, then
+  // remove residual overlap in the two position-only passes.
+  if (hasDeform && contactsOnly && !gravZero && scn.dynamicInScenarioOrder.some(b => b.drivenMask) &&
+      scn.dynamicInScenarioOrder.every(b => b.drivenMask === (1 << b.m) - 1)) {
+    return { numDualIters: 4, numPolishIters: 0, numPostIters: 2 };
+  }
   const articulatedZeroG = hasJointsOrCouplings && gravZero && scn.numDynamic <= 256;
   const bigDeformPile = hasDeform && !hasJointsOrCouplings && scn.numDynamic > 48;
   const n = scn.numDynamic;
   const hasJC = hasJointsOrCouplings;
   const numDualIters = zeroG ? 12 : multiLaneRigid ? 4 : articulatedZeroG ? 16 : n <= 2 ? (hasJC ? 12 : 10) : bigDeformPile ? 7
-    : hasDeform ? (n <= 16 ? 7 : 6) : n <= 256 ? 12 : n <= 20000 ? 7 : 6;
+    : hasDeform ? (n <= 16 ? 7 : 6) : n <= 256 || (contactsOnly && scn.forces.length) ? 12 : n <= 20000 ? 7 : 6;
   const numPolishIters = zeroG ? 20 : multiLaneRigid ? 0 : articulatedZeroG ? 22 : n <= 2 ? (hasJC ? 22 : 28) : bigDeformPile ? 1
     : (!hasDeform && n <= 256) ? 3 : (n > 8000 || (hasDeform && n > 24 && n <= 48)) ? 0 : 1;
   // The rigid impact solve closes deep fixed rows directly after its
@@ -184,7 +325,8 @@ export class GpuSdfEngine {
     // Interactive grab handle (demo): a spring-damper from a body-local anchor to a world target, applied in the
     // predictor. Off by default, and then no grab WGSL is emitted.
     this.enableGrab = Boolean(options.enableGrab ?? false);
-    this.substeps = integrationTicks(scn);
+    this.gravityTicks = gravityTicks(scn);
+    this.substeps = Math.max(integrationTicks(scn), this.gravityTicks);
     this._tick = 0;
     this._tickTimesMs = [];
     this.lastActivePairs = 0;
@@ -195,7 +337,7 @@ export class GpuSdfEngine {
     this._lastPoll = null;
     this._lastPollStep = 0;
     this._pendingGrow = null;
-    this._pollEpoch = 0; // reset() bumps it: a poll still in flight from before the reset is then ignored
+    this._runEpoch = 0; // A reset invalidates any unfinished submissions, counter polls and timings.
     this._destroyed = false;
     // Capacities that grow with demand (see _capacityWants): swept-guard queue, giant-body list, B&B activation and
     // seed records. The world's extent is unbounded: the broadphase hashes integer cells, and bodies too big for its
@@ -214,6 +356,7 @@ export class GpuSdfEngine {
     // subgroup invocations the general solver gives one body (wgsl_avbd.js primal_body_fn). Free-parameter scenes keep
     // their idle unilateral couplings in row order with one invocation per body.
     this.lanes = options.lanes ?? laneWidth(device);
+    this.splitOrigins = scn.bodies.some(needsSplitOrigin);
     this.multiLaneRigid = scn.rigidBatch;
     this.solverLanes = this.multiLaneRigid || scn.hasFreeParam ? 1 : this.lanes;
     // One free exponential stretch has a complete scalar solve in the
@@ -232,13 +375,19 @@ export class GpuSdfEngine {
     this.drivenBoundary = !scn.joints.length && !scn.coordCouplings.length &&
       scn.bodies.every(b => b.motion !== 'dynamic' || (!b.m && !b.parametric)) &&
       scn.bodies.some(b => b.motion !== 'dynamic' && (b.parametric || b.drivenMask || b.program || b.motion === 'kinematic'));
+    // The workgroup limit determines how we dispatch this solver.
+    // Keep its contact law across the fused and separate passes.
     this.smallRigid = !this.multiLaneRigid && !this.drivenBoundary &&
-      scn.numDynamic <= FUSE_MAX_DYNAMIC && Math.hypot(...scn.gravity) >= 1e-4 &&
+      Math.hypot(...scn.gravity) >= 1e-4 &&
       !scn.joints.length && !scn.coordCouplings.length && scn.bodies.every(b => !b.m && !b.parametric);
     // Both rigid solvers can retain the pre-projection pose in the
     // unused mode coordinates. Recover velocity and charge work in
     // one traversal after projection.
     this.rigidRecovery = this.multiLaneRigid || this.smallRigid;
+    if (this.smallRigid && scn.numBodies <= 64 && scn.numDynamic > 1 &&
+        scn.bodies.some(b => b.motion === 'static')) {
+      this.substeps = supportTicks(scn);
+    }
     // A passive rigid stack may share the scene with independent
     // mechanisms. Eligibility of each component is decided from its
     // current GPU rows. Reserve room for the tree and support scratch.
@@ -359,10 +508,11 @@ export class GpuSdfEngine {
     // A single world hinge leaves one unconstrained coordinate. In this
     // topology AVBD can eliminate the five bilateral rows exactly, including
     // in the contact projection. Springs still act on the free coordinate.
-    this.worldHinges = rigidBearings > 0 && rigidBearings === scn.numDynamic &&
-      scn.joints.length === rigidBearings && !scn.coordCouplings.length &&
+    // Unjointed neighbours use their full six-coordinate primal blocks.
+    this.worldHinges = rigidBearings > 0 && scn.joints.length === rigidBearings && !scn.coordCouplings.length &&
       scn.joints.every(j => j.type === 'hinge' && Math.min(j.aGpuIdx, j.bGpuIdx) < 0 && !j.hasMotor && !j.hasLimits) &&
       scn.bodies.every(b => !b.m && !b.parametric);
+    this.mixedHinges = this.worldHinges && rigidBearings < scn.numDynamic;
     if (this.worldHinges) this.solverLanes = this.lanes >= 8 ? 8 : 1;
     this.schedule = this.worldHinges
       ? { numDualIters: 3, numPolishIters: 0, numPostIters: 1 }
@@ -371,10 +521,16 @@ export class GpuSdfEngine {
     // distinct ridges. Allow the normal loads on those ridges to
     // equilibrate. With two or more integration ticks, four sweeps
     // per tick already give each impact at least eight iterations
-    // per step and refresh the geometry between them.
-    this.spreadContacts = this.multiLaneRigid && scn.numDynamic <= 32768 &&
+    // per step and refresh the geometry between them. With a fine
+    // gravity step keep the deepest witnesses for the next projection.
+    this.spreadContacts = this.gravityTicks <= 1 && this.multiLaneRigid && scn.numDynamic <= 32768 &&
       Math.hypot(...scn.gravity) >= 1e-4 && scn.dynamicInScenarioOrder.some(hasFineDetail);
-    if (this.spreadContacts && this.substeps === 1) this.schedule.numDualIters = 7;
+    // With overlap recovery in dynamic_gap the slow pressure patches
+    // converge in fewer sweeps. A fine gravity step instead needs the
+    // extra sweep to establish support before projection.
+    if (this.spreadContacts && this.substeps === 1) {
+      this.schedule.numDualIters = this.gravityTicks ? 6 : 7;
+    }
     // A single linear relation between a body's two modes can be
     // eliminated locally with the coordinate stops. There is no graph
     // edge to colour or multiplier to iterate for such a relation.
@@ -397,7 +553,10 @@ export class GpuSdfEngine {
     if (dampedModes && this.localLinks) {
       this.schedule = { numDualIters: 3, numPolishIters: 0, numPostIters: 1 };
     } else if (dampedModes) {
-      this.schedule = { numDualIters: 4, numPolishIters: 0, numPostIters: 2 };
+      // A large pile without the local diagonal solve below must
+      // equilibrate its elastic modes and contact pressures together.
+      const pile = scn.numDynamic > FUSE_MAX_DYNAMIC && !scn.joints.length && !scn.coordCouplings.length;
+      this.schedule = { numDualIters: pile ? 8 : 4, numPolishIters: 0, numPostIters: 2 };
     }
     // In a damped diagonal stretch the material frame and its velocity
     // are explicit. Transport the old contacts from the start pose and
@@ -420,12 +579,19 @@ export class GpuSdfEngine {
     // when there are other bodies that need them.
     if (this.treeStorage.ballChains && !scn.coordCouplings.length && scn.joints.every(j => j.inTree) &&
         (this.treeInfo.totalTreeNodes === scn.numDynamic || (!scn.hasFreeParam && Math.hypot(...scn.gravity) > 0))) {
-      this.schedule.numDualIters = 4;
+      // A chain projection cannot equilibrate a stack of unjointed
+      // bodies. Outside the small pressure solve let those contacts
+      // transmit their load with the full rigid iteration budget.
+      const freeContacts = !this.mixedSupport && this.treeInfo.totalTreeNodes < scn.numDynamic;
+      this.schedule.numDualIters = freeContacts ? Math.max(12, this.schedule.numDualIters) : 4;
       this.schedule.numPolishIters = 0;
     }
-    this.axisOnly = this.treeStorage.axisTrees && this.treeInfo.totalTreeNodes === scn.numDynamic &&
-      !scn.coordCouplings.length && scn.joints.every(j => j.inTree);
-    if (this.axisOnly || (this.drivenBoundary && scn.numDynamic <= FUSE_MAX_DYNAMIC && Math.hypot(...scn.gravity) > 0)) {
+    const axial = this.treeStorage.axisTrees && !scn.coordCouplings.length && scn.joints.every(j => j.inTree);
+    // Only a pure tree can gather every body at once. Keep the contact
+    // refresh schedule when free rigid bodies share the coloured solve.
+    this.axisOnly = axial && this.treeInfo.totalTreeNodes === scn.numDynamic;
+    if (this.axisOnly || (axial && !scn.deformArchetypes.length && !scn.hasFreeParam) ||
+        (this.drivenBoundary && scn.numDynamic <= FUSE_MAX_DYNAMIC && Math.hypot(...scn.gravity) > 0)) {
       // The tree projection eliminates hard axial rows. Prescribed
       // boundary motion is already known. Refresh the live surface
       // between the two contact solves in either case.
@@ -448,10 +614,15 @@ export class GpuSdfEngine {
     // dynamic body is a hard anchor. Rigid recovery still needs its
     // velocity update. Passive trees can have a free translation.
     this.needsIslands = this.rigidRecovery;
+    this.freePairs = scn.numDynamic >= 2 && !scn.joints.length && !scn.coordCouplings.length &&
+      !scn.deformArchetypes.length && !scn.forces.length &&
+      scn.bodies.every(b => !b.m && !b.parametric) && Math.hypot(...scn.gravity) === 0;
     this._progList = []; // bodies with a program, kinematic motion or driven coordinates
     scn.bodies.forEach((b, gi) => {
-      // moving local origin starts at pos0, so delta starts at 0 with the full f32 mantissa
-      poses.set([...take(b.pos0, 3), 0, 0, 0, 0, b.invMass, ...take(b.quat0, 4), ...take(b.s0, 4)], gi * 16);
+      // Retain the residual of the initial f64 -> f32 conversion. For
+      // prescribed motion the program is also relative to this fixed home.
+      const delta = this.splitOrigins ? positionResidual(b.pos0) : [0, 0, 0];
+      poses.set([...take(b.pos0, 3), 0, ...delta, b.invMass, ...take(b.quat0, 4), ...take(b.s0, 4)], gi * 16);
       if (b.motion !== 'dynamic') {
         const st0 = scn.prescribedBodyState(b, 0.0);
         vels.set([...take(st0.v, 3), 0, ...take(st0.w, 3), 0, ...take(st0.sdot, 4)], gi * 12);
@@ -461,7 +632,7 @@ export class GpuSdfEngine {
       let prog = 0;
       if (b.program || b.kinematic || b.drivenMask !== 0) {
         prog = this._progList.length + 1;
-        this._progList.push(packBodyProgram(b));
+        this._progList.push(packBodyProgram(b, this.splitOrigins ? delta : b.pos0));
       }
       const flags =
         (b.parametric ? 1 : 0) | (pinned.has(gi) ? 2 : 0) | (motor.has(gi) ? 4 : 0) |
@@ -497,7 +668,9 @@ export class GpuSdfEngine {
     const packed = packBodyStatics(stat);
     this.bodyLayout = packed.layout;
     this.bufBodyStatic = this._storage('body_static', packed.data);
-    this.bufWorldAabbs = this._storage('world_aabbs', N * 32); // [lo.xyz, pad, hi.xyz, pad] per body
+    // The hash reads two vec4s per body. A split world
+    // also keeps the origin and two local endpoints after that array.
+    this.bufWorldAabbs = this._storage('world_aabbs', N * (this.splitOrigins ? 80 : 32));
 
     // SimParams: a ring of 256-byte slots with dynamic offsets, so batched steps never overwrite a slot in flight
     this.uniformStride = Math.max(256, dev.limits.minUniformBufferOffsetAlignment ?? 256);
@@ -540,7 +713,7 @@ export class GpuSdfEngine {
 
     // scene_tables: programs (10 vec4 each), force offsets and records (4), deformable archetypes, joints (10),
     // coordinate couplings (4 per row, or 1 per body for local links),
-    // articulated tree headers and nodes, and the grab handle (3), in that order
+    // articulated tree headers and nodes, and the grab handle (3 plus an optional target residual), in that order
     const linearMode = singleLinearMode(scn.deformArchetypes);
     const deform = packDeformArchetypes(scn.deformArchetypes, linearMode);
     // widest deformable basis and mode count: the shaders' kinematics helpers are written out to these
@@ -578,7 +751,8 @@ export class GpuSdfEngine {
       (!this.localLinks && scn.coordCouplings.length > 0) ||
       scn.joints.some((j) => !j.inTree || j.hasLimits || j.hasMotor || j.type === 'cable'));
 
-    const tab = new ArrayBuffer(Math.max(4, grabOff + (this.enableGrab ? 3 : 0)) * 16);
+    this.grabVec4s = this.enableGrab ? (this.splitOrigins ? 4 : 3) : 0;
+    const tab = new ArrayBuffer(Math.max(4, grabOff + this.grabVec4s) * 16);
     const F = new Float32Array(tab);
     const U = new Uint32Array(tab);
     this._progList.forEach((p, i) => F.set(p, i * 40));
@@ -634,8 +808,10 @@ export class GpuSdfEngine {
       bodyLayout: this.bodyLayout,
       shapeWgsl: this.shapeWgsl, mapWgsl: this.mapWgsl, forceOffsetVec4: forceOff, deformOffsetVec4: deformOff, ...this.deformMax,
       forceIndexVec4: forceIndexSize ? forceIndexOff : null,
+      worldHinges: this.worldHinges, jointOffsetVec4: jointOff,
       enableGrab: this.enableGrab, grabOffsetVec4: grabOff, hasFreeParam: scn.hasFreeParam,
       hasDeform: scn.deformArchetypes.length > 0, multiLaneRigid: this.multiLaneRigid,
+      splitOrigins: this.splitOrigins,
       smallRigid: this.smallRigid, diagonalContacts: this.diagonalContacts, coarseStretch: this.coarseStretch,
     });
     const bgl = this._layout('predictor_bgl', 'Usssssrrs' + (this.multiLaneRigid ? 's' : ''), true);
@@ -651,7 +827,7 @@ export class GpuSdfEngine {
 
   _initInitialAabbs() {
     const scn = this.scenario;
-    const aabb = new Float32Array(Math.max(1, scn.numBodies) * 8);
+    const aabb = new Float32Array(Math.max(1, scn.numBodies) * (this.splitOrigins ? 20 : 8));
     scn.bodies.forEach((b, gi) => {
       const [qw, qx, qy, qz] = b.quat0;
       const R = [
@@ -668,6 +844,15 @@ export class GpuSdfEngine {
         const h = Math.abs(r[0]) * bh[0] + Math.abs(r[1]) * bh[1] + Math.abs(r[2]) * bh[2] + pad;
         aabb[gi * 8 + k] = c - h;
         aabb[gi * 8 + 4 + k] = c + h;
+        // Match store_sweep before the first predictor and on reset.
+        // The renderer uses these tight endpoints in its camera frame.
+        if (this.splitOrigins) {
+          const base = 8 * scn.numBodies + 12 * gi + k;
+          const home = Math.fround(b.pos0[k]);
+          aabb[base] = home;
+          aabb[base + 4] = (c - home) - h;
+          aabb[base + 8] = (c - home) + h;
+        }
       }
     });
     this.device.queue.writeBuffer(this.bufWorldAabbs, 0, aabb);
@@ -787,10 +972,13 @@ export class GpuSdfEngine {
     const paired = this.multiLaneRigid && scn.numDynamic > 1024;
     const polishCap = Math.min(this.kMax, this.lanes, paired ? 2 : this.lanes);
     const polishLanes = prevPow2(Math.min(polishCap, this.options?.polishLanes ?? polishCap));
-    const emitLanes = prevPow2(Math.min(16, this.lanes, this.options?.emitLanes ?? this.lanes));
+    // Rigid batches match up to eight old loads in selection order. One
+    // lane owns the whole mask, even on a short final search queue.
+    const emitLanes = this.multiLaneRigid ? 1 : prevPow2(Math.min(16, this.lanes, this.options?.emitLanes ?? this.lanes));
     this.polishWidth = spread || paired ? polishLanes : 1;
     this.emitWidth = spread ? Math.min(this.kMax, emitLanes) : 1;
     const broadCode = buildBroadphaseWgsl({
+      splitOrigins: this.splitOrigins,
       bodyLayout: this.bodyLayout,
       polishWidth: this.polishWidth, emitWidth: this.emitWidth,
       maxSwept: this.maxSwept, maxGiants: this.maxGiants, subgroups: this.lanes > 1,
@@ -802,16 +990,24 @@ export class GpuSdfEngine {
       'prepare_narrow_pass23_indirect', 'prepare_narrow_bnb_seeds_indirect', 'prepare_contact_indirect',
     ]);
 
+    // Narrow contacts can be the only way a joint transmits a moment.
+    // Keep the full search and polish tolerances for mechanisms even
+    // when the population also includes a large collection of free bodies.
+    // An applied load can move a witness through a crease in an
+    // otherwise resting assembly. Keep the full refinement budget
+    // under load, independent of the number of inactive neighbours.
+    const largeScene = scn.numDynamic > 256 && !scn.joints.length && !scn.forces.length;
     const cfg = {
-      bodyLayout: this.bodyLayout,
+      splitOrigins: this.splitOrigins, bodyLayout: this.bodyLayout,
       kMax: this.kMax, cacheStrideVec4: this.cacheStrideVec4, cacheRows: this.cacheRows, polishOffsetU32: this.polishOffsetU32,
       laneWidth: this.lanes, polishLanes, emitLanes, polishWidth: this.polishWidth, emitWidth: this.emitWidth,
       bnbOffsetU32: this.bnbOffsetU32, stampOffsetU32: this.stampOffsetU32, sweptOffsetU32: this.sweptOffsetU32,
       maxSwept: this.maxSwept, numCacheSets: this.numCacheSets, bnbSeedOffsetVec4: this.bnbSeedOffsetVec4,
-      bnbCtxOffsetVec4: this.bnbCtxOffsetVec4, maxBnbAct: this.maxBnbAct, bbCap: scn.numDynamic > 256 ? 224 : 512,
-      hasModes: scn.bodies.some((b) => b.m > 0), largeScene: scn.numDynamic > 256, multiLaneRigid: this.multiLaneRigid,
+      bnbCtxOffsetVec4: this.bnbCtxOffsetVec4, maxBnbAct: this.maxBnbAct, bbCap: largeScene ? 224 : 512,
+      hasModes: scn.bodies.some((b) => b.m > 0), largeScene, multiLaneRigid: this.multiLaneRigid,
       hasDiagonalScale: scn.bodies.some(b => b.map.expIdx.length > 0),
-      worldHinges: this.worldHinges, dampedElastic: this.dampedElastic, spreadContacts: this.spreadContacts,
+      worldHinges: this.worldHinges, mixedHinges: this.mixedHinges,
+      dampedElastic: this.dampedElastic, spreadContacts: this.spreadContacts,
       undampedElastic: scn.bodies.some(b => b.deformArchId >= 0 && b.lameG > 0 && !b.drivenMask &&
         b.coordSprings.every(s => !s.d)),
       diagonalContacts: this.diagonalContacts, freeSliding: this.freeSliding,
@@ -940,6 +1136,10 @@ export class GpuSdfEngine {
     slot(97, 512);
     slot(98, 1024);
     slot(99, 0, 512, 256);
+    // Mixed bearings can reuse the 4096 colour slots for a second
+    // round. The compact rigid solver never includes a joint.
+    slot(100, 4096);
+    slot(101, 4096 | 512);
     const uniform = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST;
     this.bufPassParams = this._buf('solver_pass_params', passBuf.byteLength, uniform, passBuf);
   }
@@ -1007,15 +1207,24 @@ export class GpuSdfEngine {
     // Both graph paths clear the header before counting contact rows.
     // Use the same support classification and solve on either path.
     this.supportFlags = this.smallRigid && scn.numBodies <= 64;
+    const modalRows = scn.bodies.some(b => b.m > 0);
     const colourCfg = {
       supportFlags: this.supportFlags,
       bodyLayout: this.bodyLayout,
       jointOffsetVec4: this.jointOffsetVec4, couplingOffsetVec4: this.couplingOffsetVec4, bodyStride: this.bodyStride,
       csrBaseU32: this.csrBaseU32, maxAdjItems: this.maxAdjItems, colorListOffsetU32: this.colorListOffsetU32,
-      activeColors: this.activeColors, multiLaneRigid: ml, hasModes: scn.bodies.some((b) => b.m > 0),
+      activeColors: this.activeColors, multiLaneRigid: ml, hasModes: modalRows,
       lanes: this.solverLanes, elasticContacts, ballChains: this.treeStorage.ballChains, smallRigid: this.smallRigid,
-      orderedContacts: this.smallBook && this.diagonalContacts, seedLayers,
-      groupColors: this.rigidSubgroups && scn.numDynamic > 1024,
+      // Keep short modal lists in neighbour order. Even small roundoff
+      // in pressure sums can change the next impact on a moving surface.
+      // A key holds nine ID bits. Reserve the high two for the row kind
+      // on graphs that also carry joints or coordinate couplings.
+      hasJointRows: hasJC,
+      orderedContacts: hasJC ? modalRows && scn.numBodies <= 128 :
+        scn.numBodies <= 512 && (modalRows ||
+          ((this.smallRigid || (!ml && this.contactsOnly && scn.forces.length > 0)) && scn.numBodies > 2)),
+      seedLayers,
+      mixedHinges: this.mixedHinges, groupColors: this.rigidSubgroups && scn.numDynamic > 1024,
     };
     if (!this.fusedGraph) {
       const colorMod = this._module('coloring_module', buildColoringWgsl(colourCfg));
@@ -1087,30 +1296,42 @@ export class GpuSdfEngine {
       (this.options.fuseWriteback ?? true));
     // The small rigid solve has no joint or deformation tables. Reuse
     // that binding for the incoming velocity at a fixed support.
-    this.planarSupport = Boolean(this.smallRigid && this.fuseSmall && scn.numBodies <= 64 &&
-      scn.bodies.some(b => b.motion === 'static'));
+    this.fixedMotion = this.smallRigid && scn.bodies.some(b => b.motion === 'static');
+    this.planarSupport = Boolean(this.fixedMotion && this.fuseSmall && scn.numBodies <= 64);
     const avbd = this._layout('avbd_bgl', 'Ussrrrsss' + (this.fusedWriteback ? 's' : ''), true);
     const solveMap = this.singleDampedMap ? scn.mapRegistry.emitWgsl({ selectPhi: true }) : this.mapWgsl;
+    // The primal and both dual passes use the same dynamic gap.
+    // Omit the extra gravity calculation when we already refresh
+    // the patch repeatedly within a step.
+    const shortTicks = this.gravityTicks > 1;
     const phases = this.rigidPhases ? Object.values(this.rigidPhases) : [{ entry: 'primal_body_sweep' }];
     this._pipes(this._module('avbd_module', buildAvbdWgsl(this.shapeWgsl, solveMap, {
-      bodyLayout: this.bodyLayout,
+      shortTicks, bodyLayout: this.bodyLayout,
       deformOffsetVec4: this.deformOffsetVec4, jointOffsetVec4: this.jointOffsetVec4, ...this.deformMax,
       couplingOffsetVec4: this.couplingOffsetVec4, localLinks: this.localLinks,
       bodyStride: this.bodyStride, csrBaseU32: this.csrBaseU32,
       maxAdjItems: this.maxAdjItems, colorListOffsetU32: this.colorListOffsetU32,
       jointDualOffsetU32: this.jointDualOffsetU32, couplingDualOffsetU32: this.couplingDualOffsetU32,
+      splitOrigins: this.splitOrigins,
       activeColors: this.activeColors, mlGrid: ML_GRID, phases, hasDeform: scn.deformArchetypes.length > 0, hasJoints: hasJC,
       multiLaneRigid: ml, worldHinges: this.worldHinges, ballChains: this.treeStorage.ballChains, dampedElastic: this.dampedElastic,
+      mixedHinges: this.mixedHinges,
       diagonalContacts: this.diagonalContacts, singleDampedMap: this.singleDampedMap, coarseStretch: this.coarseStretch,
       drivenBoundary: this.drivenBoundary, smallRigid: this.smallRigid, mixedSupport: this.mixedSupport,
+      // For a detailed stationary field, a set of different normals
+      // can constrain a single sliding direction. The packed solver
+      // recovers material points only for the loaded body on the GPU.
+      packedMotion: ml && scn.bodies.some(b =>
+        b.motion === 'static' && (hasFineDetail(b) || b.lipschitz > 1)),
       hasBase: scn.numDynamic > 1 && scn.bodies.some(b => b.motion === 'static' && b.mu > 0),
       contactsOnly: this.contactsOnly, predictsFree: this.predictsFree,
       frictionless: scn.bodies.some(b => b.motion === 'dynamic' && b.mu === 0),
       freeSliding: this.freeSliding,
       fusedWriteback: this.fusedWriteback, kMax: this.kMax, cacheStrideVec4: this.cacheStrideVec4,
       staticWalls: this.planarSupport ? scn.bodies.filter(b => b.motion === 'static').map(b => b.gpuIndex) : [],
-      exclusions: scn.noCollidePairs,
-      supportFlags: this.supportFlags, planarSupport: this.planarSupport, enableCurvedRefresh: !ml, hasFreeParam: scn.hasFreeParam, fuse: this.fuseSmall,
+      exclusions: scn.noCollidePairs, layerProjection: this.planarSupport && scn.numDynamic > 1,
+      supportFlags: this.supportFlags, fixedMotion: this.fixedMotion,
+      planarSupport: this.planarSupport, enableCurvedRefresh: !ml, hasFreeParam: scn.hasFreeParam, fuse: this.fuseSmall,
       lanes: this.rigidSubgroups ? this.lanes : this.solverLanes,
       axisTrees: this.treeStorage.axisTrees, axisOnly: this.axisOnly,
       treeWgsl: this.fuseSmall && nTrees > 0 ? buildTreeSolveWgsl({ ...treeCfg, tl: 64, lanes: this.solverLanes }) :
@@ -1127,7 +1348,7 @@ export class GpuSdfEngine {
     if (!this.fusedWriteback) {
       const wb = this._layout('writeback_bgl', this.finalDual ? 'Urrsrsr' : 'Urrrrsr');
       this._pipes(this._module('writeback_cache_module', buildWritebackCacheWgsl(this.mapWgsl, {
-        bodyLayout: this.bodyLayout,
+        shortTicks, bodyLayout: this.bodyLayout,
         kMax: this.kMax, cacheStrideVec4: this.cacheStrideVec4, cacheRows: this.cacheRows, multiLaneRigid: ml, finalDual: this.finalDual,
         dampedElastic: this.dampedElastic,
       })), [wb], ['writeback_pair_cache']);
@@ -1170,9 +1391,9 @@ export class GpuSdfEngine {
       const energyLayout = this.singleRigid != null ? 'Ursrsrrr' : this.rigidRecovery ? 'Ursrsrsr' : 'Urrrsrs';
       this.bglIslandE = this._layout('island_energy_bgl', energyLayout);
       const energyMod = this._module('island_energy_module', buildIslandEnergyWgsl({
-        ...islandCfg, small: this.smallBook, singleRigid: this.singleRigid,
+        ...islandCfg, small: this.smallBook, singleRigid: this.singleRigid, freePairs: this.freePairs,
       }));
-      this._pipes(energyMod, [this.bglIslandE], this.smallBook ? ['energy_small'] : ['energy_max', 'energy_sum', 'energy_apply']);
+      this._pipes(energyMod, [this.bglIslandE], this.smallBook ? ['energy_small'] : ['energy_max', 'energy_sum', 'energy_apply', ...(this.freePairs ? ['energy_pairs'] : [])]);
     }
 
     this.bgColor = this._group('coloring_bg', color, [
@@ -1193,7 +1414,7 @@ export class GpuSdfEngine {
     }
     this.bgAvbd = this._group('avbd_bg', avbd, [
       this.bufSimParams, this.bufPosesCurr, this.bufPosesPred, this.bufPosesPrev, this.bufBodyStatic,
-      ml || this.planarSupport ? this.bufVelsPred : this.bufSceneTables, this.bufContactsHot, ml ? this.bufBodyStep : this.bufContactsCold,
+      ml || this.fixedMotion ? this.bufVelsPred : this.bufSceneTables, this.bufContactsHot, ml ? this.bufBodyStep : this.bufContactsCold,
       this.bufSolverWs, ...(this.fusedWriteback ? [this.bufPairCache] : []),
     ], true);
     if (tree) {
@@ -1215,7 +1436,7 @@ export class GpuSdfEngine {
     new Uint32Array(s, o + 32, 8).set([
       scn.numBodies, scn.numDynamic, scn.forces.length, scn.joints.length,
       this.localLinks ? 0 : scn.coordCouplings.length, stepIdx,
-      this.maxBnbSeeds, 0,
+      this.maxBnbSeeds, this.gravityTicks,
     ]);
     new Float32Array(s, o + 64, 4).set([this.fineCellSize, 1.0 / this.fineCellSize, 0.95, 0.99]);
     new Uint32Array(s, o + 80, 4).set([this.hashMask, this.maxPairs, this.maxContacts, this.numCacheSlots - 1]);
@@ -1363,6 +1584,7 @@ export class GpuSdfEngine {
   /** Advance on the GPU. An output slot receives one snapshot per output interval in this batch. */
   async stepBatch(numSteps = 1, outputSlot = null) {
     const dev = this.device;
+    const epoch = this._runEpoch;
     const scn = this.scenario;
     if (outputSlot !== null && (numSteps % scn.stepsPerFrame || numSteps > this.framesPerRead * scn.stepsPerFrame)) {
       throw new RangeError('Output batch must contain whole frames that fit one staging slot');
@@ -1413,6 +1635,7 @@ export class GpuSdfEngine {
       // slots so long trajectories include the late, contact-heavy steps too.
       if (this.hasTimestampQuery && this._recordedTimestampSteps === this.maxTimestampSteps) {
         await this._collectTimestamps();
+        if (epoch !== this._runEpoch || this._destroyed) return;
       }
       const available = this.hasTimestampQuery ? this.maxTimestampSteps - this._recordedTimestampSteps : Infinity;
       const batch = Math.min(available, Math.floor(remaining / Math.ceil(remaining / this.maxBatchedSteps)));
@@ -1515,15 +1738,17 @@ export class GpuSdfEngine {
           run('solve_small_iterations', this.bgAvbd, 99, ONE);
         } else {
           // The first endpoint to move in each rigid sweep applies the previous sweep's dual.
-          for (let it = 0; it < sch.numDualIters; it++) {
-            const base = refine ? (it === 0 ? 200 : it + 1 < sch.numDualIters ? 232 : 168)
+          const rounds = this.mixedHinges ? 2 * sch.numDualIters : sch.numDualIters;
+          for (let it = 0; it < rounds; it++) {
+            const extra = it >= sch.numDualIters;
+            const base = extra ? 104 : refine ? (it === 0 ? 200 : it + 1 < sch.numDualIters ? 232 : 168)
               : fuseDual && it > 0 ? 104 : 0;
             sweep(base);
             if (refine && it === 0) run('compact_refinements', this.bgColor, 0, B);
             if (nTrees > 0) run('solve_articulated_trees', this.bgTree, 0, [nTrees]);
             if (!fuseDual) {
-              const refresh = !ml && (it & 1) === (sch.refreshAt ?? 1) && it + 1 < sch.numDualIters;
-              run('dual_update_contacts', this.bgAvbd, refresh ? 97 : 96, CON);
+              const refresh = !ml && (it & 1) === (sch.refreshAt ?? 1) && it + 1 < rounds;
+              run('dual_update_contacts', this.bgAvbd, (extra ? 100 : 96) + Number(refresh), CON);
             }
             if (this.hasDualJointUpdates && P.init_or_update_joints_dual) {
               run('init_or_update_joints_dual', this.bgAvbd, 96, J);
@@ -1572,7 +1797,10 @@ export class GpuSdfEngine {
         // 6. Recover rigid velocities and bound island kinetic energy.
         if (this.needsIslands) {
           if (this.smallBook) run('energy_small', this.bgIslandE, null, ONE);
-          else for (const ep of ['energy_max', 'energy_sum', 'energy_apply']) run(ep, this.bgIslandE, null, B);
+          else {
+            for (const ep of ['energy_max', 'energy_sum', 'energy_apply']) run(ep, this.bgIslandE, null, B);
+            if (this.freePairs) run('energy_pairs', this.bgIslandE, null, B);
+          }
         }
 
         // 7. The general path snapshots the dynamic poses after recovery
@@ -1615,12 +1843,11 @@ export class GpuSdfEngine {
         }
       }
       dev.queue.submit([encoder.finish()]);
-      const epoch = this._pollEpoch;
       const prev = this._lastPoll?.cnts;
       const counters = rb?.mapAsync(GPUMapMode.READ).then(() => {
         const cnts = new Uint32Array(rb.getMappedRange().slice(0));
         rb.unmap();
-        if (epoch !== this._pollEpoch || this._destroyed) return null;
+        if (epoch !== this._runEpoch || this._destroyed) return null;
         if (!this._lastPoll || this._lastPoll.step < pollStep) {
           this.lastActivePairs = cnts[COUNTER_POLISH_PAIRS] + cnts[COUNTER_BNB_PAIRS];
           this.lastActiveContacts = cnts[COUNTER_CONTACTS];
@@ -1628,19 +1855,26 @@ export class GpuSdfEngine {
         }
         return cnts;
       }).finally(() => { this._ringBusy[slot] = false; });
+      // The queue already orders the reset writes after the submitted
+      // work. Do not record its latency, advance the clock, or enqueue
+      // the remainder of this batch on top of the reset poses.
+      let perStepMs;
       if (!this.hasTimestampQuery) {
         await dev.queue.onSubmittedWorkDone();
-        const perStepMs = (performance.now() - tHost0) / batch;
-        for (let s = 0; s < batch; s++) this._tickTimesMs.push(perStepMs);
+        perStepMs = (performance.now() - tHost0) / batch;
       } else if (remaining > batch && !counters) {
         await dev.queue.onSubmittedWorkDone();
       }
 
-      if (counters && this.canOverflow) {
+      const cnts = counters && this.canOverflow ? await counters : null;
+      if (counters && !this.canOverflow) counters.catch(() => {});
+      if (epoch !== this._runEpoch || this._destroyed) return;
+      if (!this.hasTimestampQuery) {
+        for (let s = 0; s < batch; s++) this._tickTimesMs.push(perStepMs);
+      }
+      if (cnts) {
         // One asynchronous poll per interval. Never release an output batch
         // with a partial solve, even when demand has fallen again by its end.
-        const cnts = await counters;
-        if (!cnts) return;
         if (cnts[FAULT_STEP]) {
           const start = cnts[FAULT_STEP] - 1;
           const missed = pollStep - start;
@@ -1660,9 +1894,6 @@ export class GpuSdfEngine {
           continue;
         }
         this._pendingGrow = this._capacityWants(cnts, 0.5, prev);
-      } else if (counters) {
-        // Every queue fits the complete graph. HUD counts can arrive late.
-        counters.catch(() => {});
       }
       this._tick += batch;
       remaining -= batch;
@@ -1812,7 +2043,8 @@ export class GpuSdfEngine {
       const qt = st.quat ?? [1, 0, 0, 0];
       const qn = Math.hypot(qt[0], qt[1], qt[2], qt[3]) || 1;
       const quat = take(qt, 4).map((x) => x / qn);
-      const pose = new Float32Array([...take(st.pos, 3), 0, 0, 0, 0, b.invMass, ...quat, ...take(b.s0, 4)]);
+      const delta = this.splitOrigins ? positionResidual(st.pos) : [0, 0, 0];
+      const pose = new Float32Array([...take(st.pos, 3), 0, ...delta, b.invMass, ...quat, ...take(b.s0, 4)]);
       // velocity w-slot 1.0: gravity warm-start weight, as at t = 0
       const zero = [0, 0, 0];
       const vel = new Float32Array([...take(st.vel ?? zero, 3), 1.0, ...take(st.omega ?? zero, 3), 0, 0, 0, 0, 0]);
@@ -1835,7 +2067,7 @@ export class GpuSdfEngine {
    */
   setGrab(g) {
     if (!this.enableGrab) throw new Error('GpuSdfEngine: construct with { enableGrab: true } to use setGrab()');
-    const buf = new ArrayBuffer(48);
+    const buf = new ArrayBuffer(this.grabVec4s * 16);
     const b = g ? this.scenario.bodies[g.body] : null;
     if (g && b && b.motion === 'dynamic') {
       const dt = this.scenario.dt / this.substeps;
@@ -1846,6 +2078,7 @@ export class GpuSdfEngine {
         ...take(g.anchor, 3), 0, ...take(g.target, 3), omega, zeta, Number(g.maxAccel ?? 400.0),
         Math.min(Number(g.angularDamping ?? 6.0), 0.1 / dt), Math.max(Number(g.maxStepFraction ?? 0.25), 1e-3),
       ]);
+      if (this.splitOrigins) new Float32Array(buf, 48).set(positionResidual(g.target));
       new Uint32Array(buf)[3] = g.body >>> 0;
     }
     this.device.queue.writeBuffer(this.bufSceneTables, this.grabOffsetVec4 * 16, buf);
@@ -1857,7 +2090,7 @@ export class GpuSdfEngine {
     this._tickTimesMs = [];
     this.lastActivePairs = 0;
     this.lastActiveContacts = 0;
-    this._pollEpoch++;
+    this._runEpoch++;
     this._lastPoll = null;
     this._lastPollStep = 0;
     this._pendingGrow = null;
@@ -1874,12 +2107,17 @@ export class GpuSdfEngine {
   }
 
   async _collectTimestamps() {
+    const epoch = this._runEpoch;
     const count = this._recordedTimestampSteps * 2;
     const enc = this.device.createCommandEncoder({ label: 'resolve_timestamps' });
     enc.resolveQuerySet(this.querySet, 0, count, this.bufQueryResolve, 0);
     enc.copyBufferToBuffer(this.bufQueryResolve, 0, this.bufQueryRead, 0, count * 8);
     this.device.queue.submit([enc.finish()]);
     await this.bufQueryRead.mapAsync(GPUMapMode.READ);
+    if (epoch !== this._runEpoch || this._destroyed) {
+      this.bufQueryRead.unmap();
+      return;
+    }
     const ns = new BigUint64Array(this.bufQueryRead.getMappedRange(), 0, count);
     for (let i = 0; i < count; i += 2) {
       if (ns[i + 1] >= ns[i]) this._tickTimesMs.push(Number(ns[i + 1] - ns[i]) * 1e-6);
@@ -1924,9 +2162,9 @@ function prevPow2(v) {
 
 // BodyProgram, 40 floats: pos0 + kind (1 program, 2 kinematic), quat0, linear rate + omega, amplitude + phase,
 // spin axis + rate, then per coordinate: base, rate, amplitude, omega, phase (4 each).
-function packBodyProgram(b) {
+function packBodyProgram(b, origin) {
   const out = new Float32Array(40);
-  out.set([...take(b.pos0, 3), 0, ...take(b.quat0, 4)]);
+  out.set([...take(origin, 3), 0, ...take(b.quat0, 4)]);
   const vec3 = (x) => (Array.isArray(x) ? x : [Number(x ?? 0), Number(x ?? 0), Number(x ?? 0)]);
   const unit = (a) => {
     const ax = a.map(Number);

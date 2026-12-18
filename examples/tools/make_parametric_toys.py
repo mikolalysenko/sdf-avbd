@@ -400,8 +400,9 @@ def scene_toy_box():
     bodies.append(squeeze_toy_body("squeezy", [toy_xy[0], toy_xy[1], TOY_BASE_Z], [-0.5, -0.5, 1.0]))
     joints = squeeze_toy_couplings("squeezy", -1.0, both_signs=True)
     head_top = TOY_BASE_Z + HEAD_Z + 0.036
+    # Offset the weight by 7 mm on each axis so it tips off after compressing the toy.
     bodies.append({"name": "weight", "motion": "dynamic", "shape": {"type": "box", "half": [0.034, 0.034, 0.018], "round": 0.005},
-                   "pos": r6([toy_xy[0], toy_xy[1], head_top + 0.018 + 0.05]), "density": 5000.0, "mu": 0.6})
+                   "pos": r6([toy_xy[0] + 0.007, toy_xy[1] + 0.007, head_top + 0.018 + 0.05]), "density": 5000.0, "mu": 0.6})
 
     bodies.append(puffer_body("puffer", [0.04, -0.09, PUFF_R + 0.0005]))
     joints += puffer_couplings("puffer")
@@ -434,8 +435,9 @@ def scene_toy_box():
     return scene(
         "toy_box",
         "Toy box: squeeze toy, puffer, sprung lander and loose pieces in a tray, for the demo's grab tool",
-        "A sandbox for the live demo: drag any body to grab and fling it. On its own, a weight lands on the squeeze toy (eyes and ears slide "
-        "out), a cannonball lands on the puffer (spikes slide out) and the lander drops on its sprung legs. The squeeze toy here pops when it "
+        "A sandbox for the live demo: drag any body to grab and fling it. On its own, a weight lands 10 mm off-centre on the squeeze toy "
+        "(eyes and ears slide out, and go back in once it has slid off; a centred weight would sit on an unstable balance), a cannonball "
+        "lands on the puffer (spikes slide out) and the lander drops on its sprung legs. The squeeze toy here pops when it "
         "is squashed from above or pinched from the sides (two unilateral couplings per feature).",
         3.0, {"squeeze_toy": squeeze_toy_shape(), "puffer": puffer_shape(), "lander": lander_shape(True)},
         bodies, checks, joints)

@@ -3,6 +3,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { quatConj, quatMul, quatToMat } from '../src/core/math.js';
+import { resolveShapeAssets } from '../src/core/shape_assets.js';
 import { initWebGPU } from '../src/gpu/device.js';
 import { ScenarioData } from '../src/core/scenario.js';
 import { GpuSdfEngine } from '../src/gpu/engine.js';
@@ -11,6 +14,143 @@ import { bakeMeshSdf, bakeFieldSdf, encodeGridFile, decodeGridFile } from '../sr
 import { icosphere, boxMesh, challengeMeshes } from '../src/core/mesh_gen.js';
 
 const ENGINE_OPTS = { deviceName: 'test', hasTimestampQuery: false, enableSleeping: false };
+
+async function meshScene(name) {
+  const file = new URL(`../examples/${name}.json`, import.meta.url);
+  const raw = JSON.parse(await readFile(file, 'utf8'));
+  await resolveShapeAssets(raw, rel => readFile(new URL(rel, file)));
+  return raw;
+}
+
+// On each local z edge the trilinear interpolant is linear. Keep
+// crossings in both directions so the mesh can turn upside down.
+function surfaceCrossings({ dims: [nx, ny, nz], values, lo, cell }) {
+  const face = [];
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    for (let z = 1; z < nz; z++) {
+      const i = x + nx * (y + ny * z);
+      const a = values[i - nx * ny];
+      if ((a > 0) === (values[i] > 0)) continue;
+      const h = z - 1 + a / (a - values[i]);
+      face.push([lo[0] + x * cell, lo[1] + y * cell, lo[2] + h * cell]);
+    }
+  }
+  assert.ok(face.length > 0);
+  return face;
+}
+
+function floorGap(poses, body, points) {
+  const i = 16 * body.gpuIndex;
+  const R = quatToMat(poses.subarray(i + 8, i + 12));
+  const z0 = poses[i + 2] + poses[i + 6];
+  let gap = Infinity;
+  for (const [x, y, z] of points) gap = Math.min(gap, z0 + R[6] * x + R[7] * y + R[8] * z);
+  return gap;
+}
+
+test('The tilted rim of a baked mesh clears the slab as the face lands', async () => {
+  const raw = await meshScene('mesh_drop_pair');
+  const face = surfaceCrossings(raw.shapes.gear);
+  const scn = new ScenarioData(raw);
+  const { device } = await initWebGPU();
+  const engine = await GpuSdfEngine.create(device, scn, ENGINE_OPTS);
+  try {
+    const gear = scn.byName.get('gear');
+    const stride = Math.round(1 / (raw.output_hz * raw.dt));
+    let minGap = Infinity;
+    for (let frame = 1; frame <= raw.output_hz * 0.15; frame++) {
+      await engine.stepBatch(stride);
+      const { poses } = await engine.readState();
+      minGap = Math.min(minGap, floorGap(poses, gear, face));
+    }
+    assert.ok(Math.abs(minGap) <= 0.001, 'minimum rim clearance ' + minGap);
+  } finally {
+    engine.destroy();
+  }
+});
+
+test('Fine features in a 512-body pile stay supported through coarse 30 Hz steps', async () => {
+  const raw = await meshScene('mesh_pile_512');
+  const points = surfaceCrossings(raw.shapes.urchin);
+  const scn = new ScenarioData({ ...raw, dt: 1 / 30, output_hz: 30 });
+  const { device } = await initWebGPU();
+  const engine = await GpuSdfEngine.create(device, scn, ENGINE_OPTS);
+  try {
+    await engine.stepBatch(scn.totalSteps);
+    const { poses, vels } = await engine.readState();
+    let minGap = Infinity, speed = 0;
+    for (const b of scn.dynamicInScenarioOrder) {
+      const i = 12 * b.gpuIndex;
+      speed = Math.max(speed, Math.hypot(vels[i], vels[i + 1], vels[i + 2]));
+      if (b.name.startsWith('urchin_')) minGap = Math.min(minGap, floorGap(poses, b, points));
+    }
+    assert.ok(Math.abs(minGap) <= 0.003, 'minimum tip clearance ' + minGap);
+    assert.ok(speed <= 0.1, 'maximum final speed ' + speed);
+  } finally {
+    engine.destroy();
+  }
+});
+
+test('Loaded mesh faces settle without rocking between output frames', async () => {
+  const { format, shapes, gravity, bodies: [floor] } = await meshScene('mesh_shoot_16k');
+  const bodies = [floor];
+  // Four-body columns vary the direction of tilt and the initial
+  // clearance. Each bottom gear must flatten against its support.
+  const h = Math.SQRT1_2;
+  for (let r = 0; r < 16; r++) {
+    const a = 2 * Math.PI * r / 16;
+    const rotations = [
+      [Math.cos(0.008), Math.sin(0.008) * Math.cos(a), Math.sin(0.008) * Math.sin(a), 0],
+      [h, 0, h, 0], [Math.cos(0.35), 0, 0, Math.sin(0.35)], [h, 0, h, 0],
+    ];
+    for (let c = 0; c < 16; c++) {
+      const z = 0.0054 + (c - 7.5) * 1e-5;
+      for (let i = 0; i < 4; i++) {
+        bodies.push({
+          motion: 'dynamic', shape: i % 2 ? 'menger_sponge' : 'gear',
+          name: `layer${i}_${r}_${c}`, density: 1200, mu: 0.5, quat: rotations[i],
+          pos: [(r - 7.5) * 0.1, (c - 7.5) * 0.1, z + 0.0284 * i],
+        });
+      }
+    }
+  }
+  const scn = new ScenarioData({
+    format, id: 'loaded_gears', shapes: { gear: shapes.gear, menger_sponge: shapes.menger_sponge },
+    gravity, bodies, dt: 1 / 120, output_hz: 120, duration: 1, checks: [],
+  });
+  const { device } = await initWebGPU();
+  const engine = await GpuSdfEngine.create(device, scn, { ...ENGINE_OPTS, batchOutputFrames: true });
+  try {
+    const bottom = scn.dynamicInScenarioOrder.filter(b => b.name.startsWith('layer0_'));
+    const residual = new Float64Array(scn.numDynamic);
+    const half = scn.totalSteps / 2;
+    let frame = 0;
+    const previous = new Float32Array(16 * scn.numBodies);
+    while (frame < scn.totalSteps) {
+      const count = Math.min(engine.framesPerRead, scn.totalSteps - frame);
+      await engine.stepBatch(count, 0);
+      await engine.visitOutputFrames(0, count, (poses, vels) => {
+        if (++frame < half) return;
+        if (frame > half) {
+          for (const { gpuIndex: i } of bottom) {
+            const q = 16 * i + 8;
+            const w = 12 * i + 4;
+            const [s, x, y, z] = quatMul(quatConj(previous.subarray(q, q + 4)), poses.subarray(q, q + 4));
+            const angle = 2 * Math.atan2(Math.hypot(x, y, z), Math.abs(s));
+            const spin = scn.dt * Math.hypot(vels[w], vels[w + 1], vels[w + 2]);
+            // Sum excess motion per frame so opposite turns cannot cancel.
+            residual[i] += Math.max(0, angle - spin);
+          }
+        }
+        previous.set(poses);
+      });
+    }
+    const worst = Math.max(...residual);
+    assert.ok(worst < 0.08, 'cumulative turn beyond recorded spin ' + worst + ' rad');
+  } finally {
+    engine.destroy();
+  }
+});
 
 // largest |grid(p) - exact(p)| over points of the sample box within `band` of the surface, and any sign flips beyond it
 function compare(grid, exact, band) {

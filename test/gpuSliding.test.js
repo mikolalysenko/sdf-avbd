@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { ScenarioData } from '../src/core/scenario.js';
 import { initWebGPU } from '../src/gpu/device.js';
@@ -14,6 +15,55 @@ const table = {
   name: 'table', motion: 'static', pos: [0, 0, -0.001], mu: 0,
   shape: { type: 'box', half: [0.04, 0.04, 0.001], round: 0.00005 },
 };
+
+test('A sliding point transfers linear momentum into spin up to the no-slip speed', async () => {
+  const { device } = await initWebGPU();
+  const r = 0.04;
+  const shapes = {
+    ball: { type: 'sphere', r },
+    field: { type: 'expr', bounds: [r, r, r], lipschitz: 1, expr: 'return hypot(hypot(x, y), z) - 0.04' },
+  };
+  const floor = { name: 'floor', motion: 'static', shape: { type: 'box', half: [2, 10, 0.1] },
+    pos: [0, 0, -0.1], mu: 0.5 };
+  for (const n of [8, 80]) {
+    const balls = Array.from({ length: n }, (_, i) => ({
+      name: 'ball' + i, shape: i % 2 ? 'field' : 'ball', mass: 0.22, mu: 0.5,
+      pos: [0, (i - n * 0.5) * 0.2, r], vel: [1, 0, 0],
+      omega: [0, [2, 0, -5, 32][Math.floor(i / 2) % 4], 0],
+    }));
+    for (const hz of [60, 120, 600]) {
+      const scene = new ScenarioData({ ...slide, shapes, bodies: [floor, ...balls], dt: 1 / hz,
+        duration: 0.2, output_hz: 20 });
+      const engine = await GpuSdfEngine.create(device, scene);
+      try {
+        for (let frame = 1; frame <= 4; frame++) {
+          await engine.stepBatch(scene.stepsPerFrame);
+          const { poses, vels } = await engine.readState();
+          for (const b of balls) {
+            const i = scene.byName.get(b.name).gpuIndex;
+            const t = frame / 20;
+            const w = b.omega[1];
+            // I = 2mr²/5. About the contact, mrv + Iw stays
+            // constant until slip vanishes at v = rw.
+            const stop = (1 - r * w) / 3.5;
+            const drag = Math.sign(stop) * Math.min(Math.abs(stop), 0.5 * 9.81 * t);
+            const vx = 1 - drag;
+            const omega = w + 2.5 * drag / r;
+            const x = t - drag * (t - 0.5 * Math.abs(drag) / (0.5 * 9.81));
+            const pos = k => poses[16 * i + k] + poses[16 * i + 4 + k];
+            const tag = `${n} bodies, ${hz} Hz, ${b.name} t=${t}`;
+            assert.ok(Math.abs(pos(0) - x) < 2e-4 && Math.abs(pos(2) - r) < 1e-5,
+              `${tag} x=${pos(0)} z=${pos(2)}`);
+            assert.ok(Math.abs(vels[12 * i] - vx) < 0.002, `${tag} v=${vels[12 * i]} expected ${vx}`);
+            assert.ok(Math.abs(vels[12 * i + 5] - omega) < 0.05, `${tag} spin=${vels[12 * i + 5]} expected ${omega}`);
+          }
+        }
+      } finally {
+        engine.destroy();
+      }
+    }
+  }
+});
 
 test('Torque-free rolling preserves spin and translation until slip, lift or the end of the support', async () => {
   const { device } = await initWebGPU();
@@ -63,6 +113,82 @@ test('Torque-free rolling preserves spin and translation until slip, lift or the
         assert.ok(Math.abs(height(poses, b.name) - r) < 1e-5, tag + ' height');
         assert.ok(Math.abs(vels[12 * i] - b.vel[0]) < 1e-4, tag + ' speed');
         assert.ok(Math.abs(vels[12 * i + 5] - b.omega[1]) < 0.01, tag + ' spin');
+      }
+    } finally {
+      engine.destroy();
+    }
+  }
+});
+
+test('A point roll keeps its speed across many contact refreshes in a small graph', async () => {
+  const { device } = await initWebGPU();
+  const radius = 0.05;
+  const shapes = {
+    round: { type: 'sphere', r: radius },
+    field: { type: 'expr', bounds: [radius, radius, radius], lipschitz: 1,
+      expr: 'return hypot(x, hypot(y, z)) - 0.05' },
+  };
+  const floor = { ...table, pos: [0, 0, -0.025], mu: 1,
+    shape: { type: 'box', half: [4, 2, 0.025] } };
+  const balls = [0, 0.1, 0.5, 1.5].map((mu, i) => {
+    const speed = i % 2 ? -0.5 : 1;
+    return {
+      name: 'rolling' + i, shape: i % 2 ? 'field' : 'round', mass: 1, mu,
+      pos: [-speed, 0.3 * i, radius], vel: [speed, 0, 0], omega: [0, speed / radius, 0],
+    };
+  });
+  const scene = new ScenarioData({ ...slide, shapes, bodies: [...balls.slice(0, 2), floor, ...balls.slice(2)],
+    dt: 1 / 240, duration: 2, output_hz: 60 });
+  const engine = await GpuSdfEngine.create(device, scene);
+  try {
+    assert.ok(engine.planarSupport);
+    for (let t = 1; t <= 2; t++) {
+      await engine.stepBatch(240);
+      const { poses, vels } = await engine.readState();
+      for (const b of balls) {
+        const i = scene.byName.get(b.name).gpuIndex;
+        const x = poses[16 * i] + poses[16 * i + 4];
+        const z = poses[16 * i + 2] + poses[16 * i + 6];
+        assert.ok(Math.abs(x - (b.pos[0] + t * b.vel[0])) < 1e-4, b.name + ' at ' + x);
+        assert.ok(Math.abs(z - radius) < 1e-5);
+        assert.ok(Math.abs(vels[12 * i] - b.vel[0]) < 1e-4);
+        assert.ok(Math.abs(vels[12 * i + 5] - b.omega[1]) < 1e-3);
+      }
+    }
+  } finally {
+    engine.destroy();
+  }
+});
+
+test('Separated curved supports transfer load as a body rolls in either direction', async () => {
+  const { device } = await initWebGPU();
+  const source = readFileSync(new URL('../examples/long_spiked_wheel.json', import.meta.url), 'utf8');
+  for (const dir of [-1, 1]) {
+    const raw = JSON.parse(source);
+    raw.dt = 1 / (dir > 0 ? 240 : 120);
+    const wheel = raw.bodies.find(b => b.name === 'wheel');
+    wheel.vel[0] *= dir;
+    wheel.omega[1] *= dir;
+    wheel.pos[0] *= dir;
+    const scene = new ScenarioData(raw);
+    const body = scene.byName.get(wheel.name);
+    const i = body.gpuIndex;
+    const engine = await GpuSdfEngine.create(device, scene);
+    try {
+      let last = Infinity;
+      for (let j = 0; j < 4; j++) {
+        await engine.stepBatch(30 * scene.stepsPerFrame);
+        const { poses, vels } = await engine.readState();
+        const x = poses[16 * i] + poses[16 * i + 4];
+        const y = poses[16 * i + 1] + poses[16 * i + 5];
+        const z = poses[16 * i + 2] + poses[16 * i + 6];
+        const speed = Math.hypot(...vels.slice(12 * i, 12 * i + 3));
+        const w = vels[12 * i + 5];
+        const energy = body.mass * (9.81 * z + 0.5 * speed ** 2) + 0.5 * body.eigInertia[1] * w ** 2;
+        assert.ok(energy <= last + 1e-5);
+        last = energy;
+        assert.ok(Math.abs(y) < 0.001 && z > 0.084 && z < 0.096);
+        if (j === 3) assert.ok(x * dir >= 0.25 && x * dir < 0.285, 'travel to rail at ' + x);
       }
     } finally {
       engine.destroy();
