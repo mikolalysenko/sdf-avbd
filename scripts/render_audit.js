@@ -60,7 +60,7 @@ export function encodeRgbaToPng(rgba, width, height, bytesPerRow) {
 async function main() {
   const args = process.argv.slice(2);
   if (args.length < 2) {
-    console.error('Usage: node scripts/render_audit.js SCENARIO.json OUT_DIR [--times t0,t1,...] [--preset idx] [--size WxH]');
+    console.error('Usage: node scripts/render_audit.js SCENARIO.json OUT_DIR [--times t0,t1,...] [--preset idx] [--size WxH] [--spin] [--cutaway] [--contacts]');
     process.exit(1);
   }
 
@@ -101,8 +101,11 @@ async function main() {
   });
   const renderer = new GpuSdfRenderer(dev, engine, 'rgba8unorm');
   renderer.showContacts = showContacts;
+  if (args.includes('--spin')) renderer.showSpin = true;
   const presets = computeScenarioCameras(scenario);
-  const cam = presets[Math.min(presetIdx, presets.length - 1)];
+  const cam = args.includes('--cutaway') ? presets.find(p => p.cutaway) : presets[Math.min(presetIdx, presets.length - 1)];
+  if (!cam) throw new Error('The scene has no matching camera preset');
+  if (cam.showSpin) renderer.showSpin = true;
 
   const bytesPerRow = Math.ceil((width * 4) / 256) * 256;
   const tex = dev.createTexture({

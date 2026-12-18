@@ -19,6 +19,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { closeBrowser, openDevTools, waitForScene, waitForSimulation } from './devtools.mjs';
 const [baseUrl, imgDir, ...only] = process.argv.slice(2);
 if (!baseUrl || !imgDir) {
   console.error('usage: node scripts/demo_tentacle_check.mjs http://HOST:PORT IMG_DIR [scene ...]');
@@ -31,10 +32,11 @@ const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdf-tentacle-check-'))
 fs.mkdirSync(imgDir, { recursive: true });
 const failures = [];
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
-const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--enable-unsafe-webgpu', '--enable-features=WebGPU', '--use-angle=metal',
-  '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--window-size=1280,800', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--enable-gpu', '--disable-gpu-shader-disk-cache',
+  '--enable-unsafe-webgpu', '--enable-features=WebGPU', '--use-angle=metal',
+  '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--window-size=1280,800', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const done = (code) => { try { proc.kill('SIGTERM'); } catch {} setTimeout(() => { fs.rmSync(profileDir, { recursive: true, force: true }); process.exit(code); }, 500); };
+const done = code => closeBrowser(proc, profileDir).then(() => process.exit(code));
 try {
   let target = null;
   for (let k = 0; k < 60 && !target; k++) {
@@ -43,15 +45,11 @@ try {
   }
   if (!target) throw new Error('Chrome did not open a DevTools page');
   const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
-  let nextId = 1; const pending = new Map(); let logs = [];
-  ws.onmessage = (ev) => {
-    const m = JSON.parse(ev.data);
-    if (m.id && pending.has(m.id)) { const { res, rej } = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result); }
-    else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') logs.push('error: ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
+  const logs = [];
+  const send = await openDevTools(ws, (m) => {
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') logs.push('error: ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
     else if (m.method === 'Runtime.exceptionThrown') logs.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 300));
-  };
-  const send = (method, params = {}) => new Promise((res, rej) => { const id = nextId++; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })); });
+  });
   const evalJs = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
   const shot = async (name) => { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`${imgDir}/${name}.png`, Buffer.from(r.data, 'base64')); };
   const mouse = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: type === 'mouseMoved' ? 0 : 1, ...extra });
@@ -133,22 +131,16 @@ try {
   const fmt = (o) => `pos=(${o.pos.map((v) => n(v, 3))}) tilt=${n(o.tilt === null ? null : o.tilt * 180 / Math.PI, 1)} deg screen=(${n(o.x, 0)},${n(o.y, 0)}) t=${n(o.time, 2)}`;
   const pause = async (want) => { const playing = await evalJs('window.sdfDemo.isPlaying'); if (playing !== want) await evalJs(`document.getElementById('btn-play').click()`); await sleep(120); };
   // the headless page sometimes runs far below real time for a second or two, so every wait counts simulated time
-  const simWait = async (sec, maxMs = 30000) => {
-    const t0 = await evalJs('window.sdfDemo.engine.simTime'); const w0 = Date.now();
-    while (Date.now() - w0 < maxMs && (await evalJs('window.sdfDemo.engine.simTime')) - t0 < sec) await sleep(40);
-    return (await evalJs('window.sdfDemo.engine.simTime')) - t0;
-  };
+  const simWait = (sec, maxMs = 30000) => waitForSimulation(evalJs, sec, maxMs);
   const grabbed = () => evalJs('window.sdfDemo.grab ? window.sdfDemo.grab.name : null');
   const sane = async (when) => {
     const a = await all();
     check(a.finite && a.vmax < 5.0 && a.zmin > 0.0, `${when}: every body finite, slower than 5 m/s, centre above the floor (fastest ${a.fastest} ${n(a.vmax, 2)} m/s, lowest ${a.lowest} ${n(1e3 * a.zmin, 1)} mm, t=${n(a.time, 2)})`);
   };
   const load = async (scene) => {
-    logs = [];
+    logs.length = 0;
     await send('Page.navigate', { url: baseUrl.replace(/\/$/, '') + '/demo/?scene=' + scene });
-    let ready = false;
-    for (let k = 0; k < 480 && !ready; k++) { await sleep(250);    // the first page of a fresh profile compiles every pipeline: allow two minutes
-      ready = await evalJs(`Boolean(window.sdfDemo && window.sdfDemo.engine && window.sdfDemo.engine.scenario && window.sdfDemo.engine.scenario.id === ${JSON.stringify(scene)})`).catch(() => false); }
+    const ready = await waitForScene(evalJs, scene, 120);
     const banner = ready ? await evalJs(`(() => { const e = document.getElementById('error-banner'); return e && !e.classList.contains('hidden') ? e.textContent : ''; })()`) : 'page did not start';
     check(ready && banner === '', `${scene}: page loads without an error banner${banner ? ' (' + banner.slice(0, 200) + ')' : ''}`);
     if (ready) await evalJs(helpers);

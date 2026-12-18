@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { closeBrowser, openDevTools, waitForScene } from './devtools.mjs';
 const [baseUrl, imgDir] = process.argv.slice(2);
 if (!baseUrl || !imgDir) {
   console.error('usage: node scripts/demo_grab_check.mjs http://HOST:PORT IMG_DIR');
@@ -24,10 +25,11 @@ const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdf-demo-check-'));
 fs.mkdirSync(imgDir, { recursive: true });
 const failures = [];
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
-const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--enable-unsafe-webgpu', '--enable-features=WebGPU', '--use-angle=metal',
-  '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--window-size=1280,800', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--enable-gpu', '--disable-gpu-shader-disk-cache',
+  '--enable-unsafe-webgpu', '--enable-features=WebGPU', '--use-angle=metal',
+  '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--window-size=1280,800', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const done = (code) => { try { proc.kill('SIGTERM'); } catch {} setTimeout(() => { fs.rmSync(profileDir, { recursive: true, force: true }); process.exit(code); }, 500); };
+const done = code => closeBrowser(proc, profileDir).then(() => process.exit(code));
 try {
   let target = null;
   for (let k = 0; k < 60 && !target; k++) {
@@ -36,23 +38,18 @@ try {
   }
   if (!target) throw new Error('Chrome did not open a DevTools page');
   const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
-  let nextId = 1; const pending = new Map(); const logs = [];
-  ws.onmessage = (ev) => {
-    const m = JSON.parse(ev.data);
-    if (m.id && pending.has(m.id)) { const { res, rej } = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result); }
-    else if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
+  const logs = [];
+  const send = await openDevTools(ws, (m) => {
+    if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
     else if (m.method === 'Runtime.exceptionThrown') logs.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 300));
-  };
-  const send = (method, params = {}) => new Promise((res, rej) => { const id = nextId++; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })); });
+  });
   const evalJs = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
   const shot = async (name) => { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`${imgDir}/${name}.png`, Buffer.from(r.data, 'base64')); };
   const mouse = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse', ...extra });
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url });
-  let ready = false;
-  for (let k = 0; k < 120 && !ready; k++) { await sleep(250); ready = await evalJs('Boolean(window.sdfDemo && window.sdfDemo.engine)').catch(() => false); }
+  const ready = await waitForScene(evalJs, 'toy_box', 30);
   const banner = await evalJs(`(() => { const e = document.getElementById('error-banner'); return e && !e.classList.contains('hidden') ? e.textContent : ''; })()`);
   console.log('page ready:', ready, '| error banner:', JSON.stringify(banner), '| gpu:', await evalJs(`document.getElementById('st-gpu')?.textContent ?? ''`), '| title:', await evalJs(`document.getElementById('scene-title')?.textContent ?? ''`));
   if (!ready) { console.log('console:', logs.join('\n  ')); await shot('browser_failed'); throw new Error('demo did not start'); }
@@ -79,9 +76,23 @@ try {
   const fmt = (o) => `pos=(${o.pos.map((v) => v.toFixed(3))}) vel=(${o.vel.map((v) => v.toFixed(2))}) s=[${o.s.map((v) => v.toFixed(2))}] screen=(${o.x.toFixed(0)},${o.y.toFixed(0)}) onCanvas=${o.onCanvas} t=${o.time.toFixed(2)} playing=${o.playing} grab=${o.grab} status="${o.status}"`;
   const pause = async (want) => { const playing = await evalJs('window.sdfDemo.isPlaying'); if (playing !== want) await evalJs(`document.getElementById('btn-play').click()`); await sleep(120); };
 
-  // let the scripted part play out for a moment (weight on the toy, cannonball on the puffer), then pause
+  // Wait for physics time, including on a busy GPU. The falling weight
+  // holds the toy down for the first ~1.6 simulated seconds. Measuring
+  // the drag while it still rests there hides the response to the hand.
+  const playFor = async (seconds) => {
+    const until = await evalJs('window.sdfDemo.engine.simTime') + seconds;
+    const deadline = Date.now() + 90000;
+    await pause(true);
+    while (await evalJs('window.sdfDemo.engine.simTime') < until) {
+      if (Date.now() >= deadline) throw Error('Simulation did not reach ' + until + ' s');
+      await sleep(70);
+    }
+    await pause(false);
+  };
+
+  // Let the weight slide off and the cannonball land on the puffer.
   await shot('browser_0_loaded');
-  await pause(true); await sleep(2500); await pause(false);
+  await playFor(2.5);
   let b = await probe('ball_a'); console.log('ball_a before  :', fmt(b));
   await shot('browser_1_settled');
 
@@ -98,15 +109,38 @@ try {
   await sleep(600);
   await shot('browser_2_holding');
   check((await evalJs('window.sdfDemo.grab ? window.sdfDemo.grab.name : null')) === 'ball_a', 'the ball stays held while the pointer moves');
-  // 3. flick to the right and release
-  for (let k = 0; k < 8; k++) { x += 28; y -= 6; await mouse('mouseMoved', x, y); await sleep(16); }
+  // 3. Keep the eight flick targets exactly 1/60 simulated second apart.
+  // A wall-clock wait in addition to the browser's input latency can
+  // make the same gesture several times slower on a busy GPU. While
+  // paused the page still samples the grab target every animation frame.
+  // Use the normal Step button so each target gets the same servo time.
+  await pause(false);
+  const stepFor = (seconds) => evalJs(`(async () => {
+    const demo = window.sdfDemo, step = document.getElementById('btn-step');
+    const count = Math.round(${seconds} / demo.engine.scenario.dt);
+    const start = performance.now();
+    const sync = async () => {
+      do {
+        await new Promise(requestAnimationFrame);
+        if (performance.now() - start > 10000) throw Error('Step timed out during flick');
+      } while (demo.busy);
+    };
+    await sync();
+    const first = demo.engine.stepIndex;
+    for (let n = 0; n < count; n++) {
+      step.click();
+      await sync();
+    }
+    if (demo.engine.stepIndex !== first + count) throw Error('Unexpected step count during flick');
+  })()`);
+  for (let k = 0; k < 8; k++) { x += 28; y -= 6; await mouse('mouseMoved', x, y); await stepFor(1/60); }
   await mouse('mouseReleased', x, y);
-  await sleep(60); await pause(false);
+  await stepFor(0.06);
   let a = await probe('ball_a'); console.log('ball_a released:', fmt(a));
   check(a.grab === null && a.pos[2] > b.pos[2] + 0.1, `the ball was lifted (z ${b.pos[2].toFixed(3)} -> ${a.pos[2].toFixed(3)} m) and is let go on release`);
   check(Math.hypot(...a.vel) > 0.5, `the released ball keeps the flick's speed (${Math.hypot(...a.vel).toFixed(2)} m/s)`);
   await shot('browser_3_released');
-  await pause(true); await sleep(1500); await pause(false);
+  await playFor(1.5);
   const a2 = await probe('ball_a'); console.log('ball_a later   :', fmt(a2));
   check(Math.hypot(a2.pos[0] - a.pos[0], a2.pos[1] - a.pos[1]) > 0.1, 'the flung ball keeps travelling');
   await shot('browser_4_after_fling');
@@ -120,10 +154,17 @@ try {
   const toyGrab = await evalJs('window.sdfDemo.grab ? window.sdfDemo.grab.name : null');
   check(toyGrab === 'squeezy', `pressing on the squeeze toy picks it (picked ${toyGrab})`);
   for (let k = 0; k < 16; k++) { y += 6; await mouse('mouseMoved', x, y); await sleep(40); }
-  await sleep(700); await shot('browser_5_toy_pressed');
-  await mouse('mouseReleased', x, y); await sleep(60); await pause(false);
-  const t2 = await probe('squeezy'); console.log('squeezy after  :', fmt(t2));
+  await playFor(0.7);
+  await shot('browser_5_toy_pressed');
+  const t2 = await probe('squeezy'); console.log('squeezy pressed:', fmt(t2));
+  check(t2.grab === 'squeezy', 'the toy stays held while pressed');
+  await mouse('mouseReleased', x, y);
   check(t2.s[0] < t.s[0] - 0.04 && t2.s[1] > t.s[1] + 0.1, `pushing the toy down squashes it and slides its eyes out (squash ${t.s[0].toFixed(2)} -> ${t2.s[0].toFixed(2)}, eyes ${t.s[1].toFixed(2)} -> ${t2.s[1].toFixed(2)})`);
+
+  await playFor(0.5);
+  const free = await probe('squeezy'); console.log('squeezy free   :', fmt(free));
+  check(free.grab === null && free.s[0] > t2.s[0] && free.s[1] < t2.s[1],
+    'after release the toy springs back and its eyes retract');
 
   // 5. press on empty space and drag: camera should orbit, nothing grabbed
   const az0 = await evalJs('window.sdfDemo.camera.azimuth');

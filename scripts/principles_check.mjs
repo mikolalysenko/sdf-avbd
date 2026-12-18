@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { closeBrowser, openDevTools } from './devtools.mjs';
 
 const [baseUrl, imgDir, filter = ''] = process.argv.slice(2);
 if (!baseUrl || !imgDir) {
@@ -63,9 +64,9 @@ fs.mkdirSync(imgDir, { recursive: true });
 const failures = [];
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
 const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--no-first-run',
-  '--no-default-browser-check', '--disable-extensions', '--window-size=1280,900', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+  '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--window-size=1280,900', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const done = (code) => { try { proc.kill('SIGTERM'); } catch {} setTimeout(() => { fs.rmSync(profileDir, { recursive: true, force: true }); process.exit(code); }, 500); };
+const done = code => closeBrowser(proc, profileDir).then(() => process.exit(code));
 
 try {
   let target = null;
@@ -75,25 +76,19 @@ try {
   }
   if (!target) throw new Error('Chrome did not open a DevTools page');
   const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
-  let nextId = 1;
-  const pending = new Map();
-  let logs = [];
-  ws.onmessage = (ev) => {
-    const m = JSON.parse(ev.data);
-    if (m.id && pending.has(m.id)) { const { res, rej } = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result); }
-    else if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
+  const logs = [];
+  const send = await openDevTools(ws, (m) => {
+    if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
     else if (m.method === 'Runtime.exceptionThrown') logs.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 400));
     else if (m.method === 'Network.loadingFailed') logs.push('load failed: ' + m.params.errorText);
     else if (m.method === 'Network.responseReceived' && m.params.response.status >= 400) logs.push(`http ${m.params.response.status}: ${m.params.response.url}`);
-  };
-  const send = (method, params = {}) => new Promise((res, rej) => { const id = nextId++; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })); });
+  });
   const evaluate = async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result.value;
   await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
 
   const open = async (page, q) => {
-    logs = [];
+    logs.length = 0;
     await send('Page.navigate', { url: base + page + (q ? '?' + q : '') });
     for (let k = 0; k < 200; k++) { await sleep(50); if (await evaluate('document.readyState') === 'complete') break; }
   };

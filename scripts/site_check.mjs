@@ -17,6 +17,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { closeBrowser, openDevTools, startupSeconds, waitForScene } from './devtools.mjs';
 
 const [baseUrl, imgDir] = process.argv.slice(2);
 if (!baseUrl || !imgDir) {
@@ -40,20 +41,30 @@ const PAGES = [
     ['document.querySelectorAll("#contact-clips video").length >= 1', 'recordings with the contact overlay'],
   ]],
   ['results', 'results/', [
-    ['document.querySelectorAll("#table tbody tr.row").length === 65', 'a row for each of the 65 scenes'],
+    ['document.querySelectorAll("#table tbody tr.row").length === 70', 'a row for each of the 70 scenes'],
     ['document.querySelectorAll("#meters .track").length === 14', 'a meter for each of the 14 benchmark scenes'],
     ['document.querySelectorAll("#scatter circle").length >= 60', 'the scatter plot'],
     ['document.querySelectorAll("#tiles .tile").length === 4', 'four figures at the top'],
     ['document.querySelectorAll("#stages .bar").length >= 5', 'the step time by stage'],
   ]],
   ['scenes', 'scenes/', [
-    ['document.querySelectorAll("#cards article").length === 65', 'a card for each of the 65 scenes'],
-    ['document.querySelectorAll("#cards .shot.clip img").length === 65', 'a recording on every card'],
+    ['document.querySelectorAll("#cards article").length === 70', 'a card for each of the 70 scenes'],
+    ['document.querySelectorAll("#cards .shot.clip img").length === 70', 'a recording on every card'],
     ['[...document.querySelectorAll("#cards .shot.clip img")].slice(0, 3).every((i) => i.complete && i.naturalWidth > 0)', 'the first stills load'],
   ]],
   ['scene_detail', 'scenes/#05_mechanical_clock', [
     ['document.getElementById("detail").open === true', 'the detail dialog opens from the address'],
     ['document.querySelectorAll("#detail .strip img").length === 3', 'three stills in the dialog'],
+  ]],
+  ['benchmarks', 'benchmarks/', [
+    ['document.querySelectorAll("#profile-rows tr").length >= 3', 'paired GPU profiles'],
+    ['document.querySelector("#checks")?.hidden === false', 'the checks are shown'],
+    ['document.querySelector("#impact")?.hidden === false', 'the brick impact replay is shown'],
+    ['document.querySelector("#thread-cutaway")?.href.includes("cutaway=1")', 'the cutaway link'],
+  ]],
+  ['thread_recording', 'demo/?scene=04_vthread_nut_and_bolt&recording=1&cutaway=1', [
+    ['document.querySelector("video")?.dataset.recording.endsWith("_cutaway.mp4")', 'the selected camera'],
+    ['document.querySelector("#release-link")?.href.endsWith("/releases/tag/v1.1.0")', 'release tag'],
   ]],
   ['principles', 'principles/index.html', [['document.querySelectorAll("a[href]").length > 3', 'links']]],
   ['principles_contact', 'principles/contact.html', [['document.querySelector("canvas") !== null', 'a canvas']]],
@@ -77,8 +88,6 @@ const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); 
 const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--enable-unsafe-webgpu', '--enable-features=WebGPU', '--use-angle=metal',
   '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', '--disable-extensions', `--window-size=${Math.max(width, 500)},${height}`, '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const done = (code) => { try { proc.kill('SIGTERM'); } catch {} setTimeout(() => { fs.rmSync(profileDir, { recursive: true, force: true }); process.exit(code); }, 500); };
-
 try {
   let target = null;
   for (let k = 0; k < 60 && !target; k++) {
@@ -87,20 +96,14 @@ try {
   }
   if (!target) throw new Error('Chrome did not open a DevTools page');
   const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
-  let nextId = 1;
-  const pending = new Map();
   let logs = [];
   let requests = 0;
-  ws.onmessage = (ev) => {
-    const m = JSON.parse(ev.data);
-    if (m.id && pending.has(m.id)) { const { res, rej } = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result); }
-    else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') logs.push('error: ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
+  const send = await openDevTools(ws, m => {
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') logs.push('error: ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
     else if (m.method === 'Runtime.exceptionThrown') logs.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 400));
     else if (m.method === 'Network.loadingFailed' && !m.params.canceled) logs.push('load failed: ' + m.params.errorText);
     else if (m.method === 'Network.responseReceived') { requests += 1; if (m.params.response.status >= 400) logs.push(`http ${m.params.response.status}: ${m.params.response.url}`); }
-  };
-  const send = (method, params = {}) => new Promise((res, rej) => { const id = nextId++; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })); });
+  });
   const evaluate = async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result.value;
   await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
@@ -110,10 +113,40 @@ try {
     await send('Page.navigate', { url: 'about:blank' });
     await send('Page.navigate', { url: base + page });
     for (let k = 0; k < 400; k++) { await sleep(50); if (await evaluate('document.readyState').catch(() => '') === 'complete') break; }
+    if (name === 'demo') check(await waitForScene(evaluate, '05_mechanical_clock', startupSeconds(30)), 'the live scene has loaded');
     for (const [expr, what] of wants) {
       let ok = false;
       for (let k = 0; k < 240 && !ok; k++) { ok = await evaluate(expr).catch(() => false); if (!ok) await sleep(125); }
       check(ok === true, `${name}: ${what}`);
+    }
+    if (name === 'thread_recording') {
+      const result = await evaluate(`(async () => {
+        const v = document.querySelector('video');
+        const buttons = [...document.querySelectorAll('.angles button')];
+        const wait = async predicate => {
+          const deadline = performance.now() + 15000;
+          do {
+            if (predicate()) return true;
+            await new Promise(resolve => setTimeout(resolve, 50));
+          } while (performance.now() < deadline);
+          return false;
+        };
+        if (!v || buttons.length < 3) return 'missing V-thread angle controls';
+        if (!await wait(() => v.readyState >= 1 && v.seekable.length && v.seekable.end(0) > 1.75)) return 'clip is not seekable';
+        v.pause();
+        v.currentTime = 1.75;
+        v.playbackRate = 0.5;
+        if (!await wait(() => !v.seeking && Math.abs(v.currentTime - 1.75) < 0.05)) return 'initial seek timed out';
+        buttons[0].click();
+        const overlay = buttons.find(b => b.textContent === 'Contacts');
+        if (!overlay) return 'missing contacts clip';
+        overlay.click();
+        const ok = await wait(() => v.readyState >= 2 && !v.seeking && v.paused && v.playbackRate === 0.5 &&
+          Math.abs(v.currentTime - 1.75) < 0.05 && v.dataset.recording.endsWith('_contacts.mp4') &&
+          overlay.getAttribute('aria-pressed') === 'true' && new URL(location.href).searchParams.get('contacts') === '1');
+        return ok ? 'ok' : 'angle change timed out at ' + v.currentTime + ', rate ' + v.playbackRate;
+      })()`);
+      check(result === 'ok', 'rapid angle changes keep the V-thread playhead and speed (' + result + ')');
     }
     await sleep(400);
     if (name !== 'demo') {
@@ -137,8 +170,10 @@ try {
     check(logs.length === 0, `${name}: ${requests} files, no errors${logs.length ? ' -- ' + [...new Set(logs)].join(' | ') : ''}`);
   }
   console.log(failures.length ? `${failures.length} FAILED` : 'all pages ok');
-  done(failures.length ? 1 : 0);
+  process.exitCode = failures.length ? 1 : 0;
 } catch (e) {
   console.error(e);
-  done(1);
+  process.exitCode = 1;
+} finally {
+  await closeBrowser(proc, profileDir);
 }

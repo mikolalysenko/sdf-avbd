@@ -15,6 +15,7 @@
 // demo's parked launcher bodies). Every run also fails on non-finite values.
 import fs from 'node:fs';
 import path from 'node:path';
+import { trajectoryArray } from '../src/core/trajectory.js';
 import { ScenarioData } from '../src/core/scenario.js';
 import { resolveShapeAssets } from '../src/core/shape_assets.js';
 
@@ -29,7 +30,9 @@ await resolveShapeAssets(raw, (rel) => fs.promises.readFile(path.resolve(path.di
 const scn = new ScenarioData(raw, scenePath);
 const header = JSON.parse(fs.readFileSync(stem + '.json', 'utf8'));
 const bin = fs.readFileSync(stem + '.bin');
-const data = new Float32Array(bin.buffer, bin.byteOffset, bin.byteLength / 4);
+const ArrayType = trajectoryArray(header.dtype);
+if (bin.byteLength % ArrayType.BYTES_PER_ELEMENT) throw Error('Partial trajectory value');
+const data = new ArrayType(bin.buffer, bin.byteOffset, bin.byteLength / ArrayType.BYTES_PER_ELEMENT);
 const times = header.times;
 const dyn = scn.dynamicInScenarioOrder;
 const strideOf = (b) => 13 + 2 * (b.m ?? 0);

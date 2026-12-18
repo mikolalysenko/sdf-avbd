@@ -19,6 +19,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { closeBrowser, openDevTools, waitForScene, waitForSimulation } from './devtools.mjs';
 const [baseUrl, imgDir] = process.argv.slice(2);
 if (!baseUrl || !imgDir) {
   console.error('usage: node scripts/demo_loco_check.mjs http://HOST:PORT IMG_DIR');
@@ -31,10 +32,11 @@ const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdf-loco-check-'));
 fs.mkdirSync(imgDir, { recursive: true });
 const failures = [];
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
-const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--enable-unsafe-webgpu', '--enable-features=WebGPU', '--use-angle=metal',
-  '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--window-size=1280,800', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--enable-gpu', '--disable-gpu-shader-disk-cache',
+  '--enable-unsafe-webgpu', '--enable-features=WebGPU', '--use-angle=metal',
+  '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--window-size=1280,800', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const done = (code) => { try { proc.kill('SIGTERM'); } catch {} setTimeout(() => { fs.rmSync(profileDir, { recursive: true, force: true }); process.exit(code); }, 500); };
+const done = code => closeBrowser(proc, profileDir).then(() => process.exit(code));
 try {
   let target = null;
   for (let k = 0; k < 60 && !target; k++) {
@@ -43,23 +45,18 @@ try {
   }
   if (!target) throw new Error('Chrome did not open a DevTools page');
   const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
-  let nextId = 1; const pending = new Map(); const logs = [];
-  ws.onmessage = (ev) => {
-    const m = JSON.parse(ev.data);
-    if (m.id && pending.has(m.id)) { const { res, rej } = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result); }
-    else if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
+  const logs = [];
+  const send = await openDevTools(ws, (m) => {
+    if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
     else if (m.method === 'Runtime.exceptionThrown') logs.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 300));
-  };
-  const send = (method, params = {}) => new Promise((res, rej) => { const id = nextId++; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })); });
+  });
   const evalJs = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
   const shot = async (name) => { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`${imgDir}/${name}.png`, Buffer.from(r.data, 'base64')); };
   const mouse = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse', ...extra });
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url });
-  let ready = false;
-  for (let k = 0; k < 160 && !ready; k++) { await sleep(250); ready = await evalJs('Boolean(window.sdfDemo && window.sdfDemo.engine)').catch(() => false); }
+  const ready = await waitForScene(evalJs, 'loco_pen', 40);
   const banner = await evalJs(`(() => { const e = document.getElementById('error-banner'); return e && !e.classList.contains('hidden') ? e.textContent : ''; })()`);
   console.log('page ready:', ready, '| error banner:', JSON.stringify(banner), '| gpu:', await evalJs(`document.getElementById('st-gpu')?.textContent ?? ''`));
   if (!ready) { console.log('console:', logs.join('\n  ')); await shot('loco_failed'); throw new Error('demo did not start'); }
@@ -118,10 +115,7 @@ try {
   const pause = async (want) => { const playing = await evalJs('window.sdfDemo.isPlaying'); if (playing !== want) await evalJs(`document.getElementById('btn-play').click()`); await sleep(120); };
   // The headless page sometimes runs far below real time for a second or two (single steps of 40 to 250 ms, after which
   // the frame loop's step budget recovers slowly), so every wait an assertion depends on counts simulated time.
-  const simWait = async (sec, maxMs = 20000) => {
-    const t0 = await evalJs('window.sdfDemo.engine.simTime'); const w0 = Date.now();
-    while (Date.now() - w0 < maxMs && (await evalJs('window.sdfDemo.engine.simTime')) - t0 < sec) await sleep(40);
-  };
+  const simWait = (sec, maxMs = 20000) => waitForSimulation(evalJs, sec, maxMs);
   // The creatures wander, so where they are depends on how long the earlier stages took (after 15 s the worm is at the
   // fence, which hides it from the pointer; a hexapod can be put down on a trotter that was dropped before). Each stage
   // therefore starts from the scene's start plus one second of walking.
@@ -147,7 +141,7 @@ try {
   await shot('loco_0_loaded');
   await pause(true); await simWait(1.0); await pause(false);
   await shot('loco_1_walking');
-  await sane('after 2 s of walking');
+  await sane('after 1 s of walking');
 
   // 0. hold the trotter by the tip of its tail: far from its centre of mass, where a handle sized for the body's mass
   // made it buzz. The pointer then stays where it is; the trotter must hang there quietly.

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Gathers what scripts/run_results.sh left in OUT_DIR into the one JSON document the pages and RESULTS.md are
-// drawn from:   node scripts/collect_results.mjs OUT_DIR > web/data/results.json
+// drawn from:   node scripts/collect_results.mjs OUT_DIR > OUT_DIR/results.json
 //
 // Nothing is judged here. A check passes or fails as the verifier printed it; a scene passes a run when the
 // simulator finished and every one of its checks passed.
@@ -8,7 +8,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { cleanRevision } from '../src/revision.js';
 import { fileURLToPath } from 'node:url';
 import { ScenarioData } from '../src/core/scenario.js';
 import { resolveShapeAssets } from '../src/core/shape_assets.js';
@@ -17,11 +19,39 @@ import { listScenes } from '../src/site_data.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv[2];
 if (!out) {
-  console.error('usage: node scripts/collect_results.mjs OUT_DIR > web/data/results.json');
+  console.error('usage: node scripts/collect_results.mjs OUT_DIR > OUT_DIR/results.json');
   process.exit(2);
 }
 const runDirs = fs.readdirSync(out).filter((d) => /^run\d+$/.test(d)).sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
 if (runDirs.length === 0) throw new Error(`no runN directories in ${out}`);
+const commit = cleanRevision(ROOT);
+for (const [i, name] of runDirs.entries()) {
+  assert.equal(name, 'run' + (i + 1), 'Missing repetition');
+  assert.equal(fs.readFileSync(path.join(out, name, 'revision'), 'utf8').trim(), commit,
+    'Collect results in the clean checkout used for the simulation');
+  for (const marker of ['started', 'finished']) {
+    const value = fs.readFileSync(path.join(out, name, marker), 'utf8').trim();
+    assert.ok(Number.isFinite(Date.parse(value)), name + ' is incomplete');
+  }
+}
+
+function trajectoryHash(file) {
+  if (!fs.existsSync(file)) return null;
+  const fd = fs.openSync(file, 'r');
+  const hash = createHash('sha256');
+  const buf = Buffer.alloc(1024 * 1024);
+  try {
+    for (;;) {
+      const count = fs.readSync(fd, buf, 0, buf.length, null);
+      if (!count) break;
+      hash.update(buf.subarray(0, count));
+    }
+    return hash.digest('hex');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null);
 const round = (x, digits) => (Number.isFinite(x) ? Number(x.toFixed(digits)) : null);
 
@@ -36,7 +66,8 @@ function parseChecks(text, labels) {
     const cut = known !== undefined ? known.length : rest.lastIndexOf(': ');
     const label = cut >= 0 ? rest.slice(0, cut) : rest;
     const detail = cut >= 0 ? rest.slice(cut).replace(/^:\s*/, '') : '';
-    rows.push({ label, pass: m[1] === 'PASS', detail });
+    rows.push({ label, pass: m[1] === 'PASS', detail,
+      ...(label === 'velocity-motion consistency' && detail.endsWith('(skipped)') && { skipped: true }) });
   }
   return rows;
 }
@@ -60,21 +91,37 @@ for (const s of listScenes(ROOT)) {
     const stem = path.join(out, dir, s.id);
     const log = read(stem + '.log') || '';
     const header = read(stem + '.json');
-    let stats = null;
-    try { stats = JSON.parse(header).stats || null; } catch { /* the simulator did not finish */ }
+    const document = header && JSON.parse(header);
+    const stats = document?.stats;
+    if (stats) {
+      assert.equal(document.scenario_id, s.id);
+      assert.equal(document.format, 'sdp-trajectory-bin-1');
+      assert.equal(document.binary_file, s.id + '.bin');
+      assert.equal(document.times.length, scn.nFrames);
+      assert.equal(document.times.at(-1), raw.duration);
+      assert.equal(stats.sleeping_enabled, false, s.id);
+      assert.equal(stats.total_steps, scn.totalSteps, s.id);
+      assert.ok(stats.step_ms_nosleep_p50 > 0 && stats.step_ms_p95 >= stats.step_ms_nosleep_p50, s.id);
+      assert.ok(stats.gpu_device);
+      if (gpu) assert.equal(gpu, stats.gpu_device, s.id);
+    }
     const rows = parseChecks(read(stem + '.verify.txt'), declared);
     const simFailed = /SIM-FAILED/.test(log) || !stats;
+    const digest = trajectoryHash(stem + '.bin');
+    const complete = digest && rows.length === (raw.checks || []).length + 1 && !/CHECK-FAILED/.test(log);
     for (const row of rows) {
       if (!checks.has(row.label)) checks.set(row.label, new Array(runDirs.length).fill(null));
-      checks.get(row.label)[r] = { pass: row.pass, detail: row.detail };
+      checks.get(row.label)[r] = { pass: row.pass, detail: row.detail, ...(row.skipped && { skipped: true }) };
     }
     if (stats && stats.gpu_device) gpu = stats.gpu_device;
     runs.push({
-      pass: !simFailed && rows.length > 0 && rows.every((x) => x.pass),
+      pass: !simFailed && Boolean(complete) && rows.every((x) => x.pass),
       passed: rows.filter((x) => x.pass).length,
+      skipped: rows.filter(row => row.skipped).length,
       total: rows.length,
       sim_failed: simFailed,
-      step_ms_p50: stats ? round(stats.step_ms_nosleep_p50 ?? stats.step_ms_p50, 4) : null,
+      trajectory_sha256: digest,
+      step_ms_p50: stats ? round(stats.step_ms_nosleep_p50, 4) : null,
       step_ms_p95: stats ? round(stats.step_ms_p95, 4) : null,
       steps: stats ? stats.total_steps : null,
       substeps: stats ? stats.substeps_per_step : null,
@@ -103,12 +150,11 @@ for (const s of listScenes(ROOT)) {
   });
 }
 
-const git = (a) => { try { return execSync(`git ${a}`, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return null; } };
 const started = read(path.join(out, runDirs[0], 'started'));
 const finished = read(path.join(out, runDirs[runDirs.length - 1], 'finished'));
 const doc = {
   what: 'Every scene simulated by ./sdf-sim with island sleeping off and checked by verify.py (scripts/mesh_check.mjs for baked-grid scenes). Written by scripts/collect_results.mjs.',
-  commit: git('rev-parse --short HEAD'),
+  commit,
   runs: runDirs.length,
   started: started ? started.trim() : null,
   finished: finished ? finished.trim() : null,

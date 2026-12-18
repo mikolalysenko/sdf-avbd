@@ -8,8 +8,9 @@
 // Each additional compute pass around a stage has overhead. Compare runs
 // of this script to one another and use sdf-sim for whole-step timings.
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { resolveShapeAssets } from '../src/core/shape_assets.js';
 
 const files = process.argv.slice(2);
 if (!files.length) throw new Error('Usage: node scripts/bench_solver.mjs SCENARIO.json ...');
@@ -137,7 +138,9 @@ try {
   for (const file of files) {
     const source = readFileSync(file, 'utf8');
     for (const version of base ? [base, candidate, candidate, base] : [candidate]) {
-      const scene = new version.ScenarioData(JSON.parse(source), file);
+      const raw = JSON.parse(source);
+      await resolveShapeAssets(raw, rel => readFileSync(resolve(dirname(file), rel)));
+      const scene = new version.ScenarioData(raw, file);
       const engine = await version.GpuSdfEngine.create(device, scene, { enableSleeping: false, lanes });
       try {
         if (engine.lanes !== lanes) throw new Error('Unexpected solver lane width');

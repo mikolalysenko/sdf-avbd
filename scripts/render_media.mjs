@@ -3,7 +3,7 @@
 // (start, middle, end). The pages show these wherever a browser has no WebGPU.
 //
 //   node scripts/render_media.mjs OUT_DIR [--size 960x540] [--fps 30] [--min-seconds 2] [--max-seconds 8]
-//                                 [--contacts] [--refresh] [scene ids...]
+//                                 [--camera NAME | --follow BODY] [--contacts] [--refresh] [scene ids...]
 //
 // Each scene is simulated here from its file (the same kernels as ./sdf-sim, not a replay of a trajectory). A run
 // longer than --max-seconds is played faster and one shorter than --min-seconds slower, so that the clip covers
@@ -27,6 +27,7 @@ import { ScenarioData } from '../src/core/scenario.js';
 import { resolveShapeAssets } from '../src/core/shape_assets.js';
 import { GpuSdfEngine } from '../src/gpu/engine.js';
 import { GpuSdfRenderer, computeScenarioCameras } from '../src/gpu/renderer.js';
+import { cameraKey } from '../web/site.js';
 import { listScenes } from '../src/site_data.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -39,18 +40,23 @@ const [width, height] = opt('--size', '960x540').split('x').map(Number);
 const fps = Number(opt('--fps', '30'));
 const maxSeconds = Number(opt('--max-seconds', '8'));
 const minSeconds = Number(opt('--min-seconds', '2'));
+const camera = opt('--camera', '');
+const followName = opt('--follow', '');
+if (camera && followName) throw Error('Choose one of --camera or --follow');
+const preset = followName ? 'Follow ' + followName : camera;
 const contacts = args.includes('--contacts');
 if (contacts) args.splice(args.indexOf('--contacts'), 1);
 const refresh = args.includes('--refresh');
 if (refresh) args.splice(args.indexOf('--refresh'), 1);
 const outDir = args.shift();
 if (!outDir || width % 64 !== 0) {
-  console.error('usage: node scripts/render_media.mjs OUT_DIR [--size WxH (W a multiple of 64)] [--fps N] [--min-seconds S] [--max-seconds S] [--contacts] [--refresh] [scene ids...]');
+  console.error('usage: node scripts/render_media.mjs OUT_DIR [--size WxH (W a multiple of 64)] [--fps N] [--min-seconds S] [--max-seconds S] [--camera NAME | --follow BODY] [--contacts] [--refresh] [scene ids...]');
   process.exit(2);
 }
 fs.mkdirSync(outDir, { recursive: true });
 const wanted = new Set(args);
 const scenes = listScenes(ROOT).filter((s) => wanted.size === 0 || wanted.has(s.id));
+for (const id of wanted) if (!scenes.some(s => s.id === id)) throw Error('Unknown scene ' + id);
 
 function ffmpeg(ffArgs) {
   const p = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...ffArgs], { stdio: ['pipe', 'ignore', 'inherit'] });
@@ -133,11 +139,13 @@ for (const s of scenes) {
   let { raw, scn, engine, totalSteps } = await load(s);
   const idx = subjects(scn);
   const small = idx.length > 0 && idx.length < 64;
-  let cam = computeScenarioCameras(scn)[0];
+  const views = computeScenarioCameras(scn, followName);
+  let cam = preset ? views.find(v => v.name === preset) : views[0];
+  if (!cam) throw Error('Missing camera ' + preset + ' in ' + s.id);
   let how = cam.name;
   let followD = 0; // distance of a following shot
 
-  if (small) {
+  if (small && !preset && !cam.follow) {
     // 1. straight back until everything that moves starts inside the picture
     const d0 = viewOf(cam).d;
     let d = d0;
@@ -167,11 +175,13 @@ for (const s of scenes) {
     }
   }
   const follow = followD > 0;
-  const name = contacts ? `${s.id}_contacts` : s.id;
+  const name = s.id + (preset ? '_' + cameraKey(preset) : '') + (contacts ? '_contacts' : '');
+  const angle = preset ? preset + (contacts ? ' + contacts' : '') : 'Contacts';
   if (refresh && index.scenes[name]?.camera === how) { engine.destroy(); console.log(`${name}: camera ${how}, as recorded`); continue; }
 
   const renderer = new GpuSdfRenderer(dev, engine, 'rgba8unorm');
   renderer.showContacts = contacts;
+  if (cam.showSpin) renderer.showSpin = true;
   const tex = dev.createTexture({ size: [width, height, 1], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
   const readBuf = dev.createBuffer({ size: width * 4 * height, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
 
@@ -211,7 +221,10 @@ for (const s of scenes) {
     renderer.destroy();
     engine.destroy();
   }
-  index.scenes[name] = { frames, speed: Number(speed.toFixed(3)), seconds: Number(((frames - 1) / fps).toFixed(2)), camera: how, bytes: fs.statSync(path.join(outDir, `${name}.mp4`)).size };
+  index.scenes[name] = {
+    ...((preset || contacts) && { scene: s.id, preset: angle }),
+    ...(followName && { follow: followName }),
+    frames, speed: Number(speed.toFixed(3)), seconds: Number(((frames - 1) / fps).toFixed(2)), camera: how, bytes: fs.statSync(path.join(outDir, `${name}.mp4`)).size };
   fs.writeFileSync(indexPath, JSON.stringify(index, null, 1));
   console.log(`${name}: ${frames} frames, x${speed.toFixed(2)}, ${(index.scenes[name].bytes / 1024).toFixed(0)} kB, ${((Date.now() - t0) / 1000).toFixed(1)} s, camera ${how}`);
 }
