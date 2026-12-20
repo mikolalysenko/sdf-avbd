@@ -14,7 +14,8 @@ const demo = (sc) => `../demo/index.html?scene=${sc.id}${sc.dynamic >= 16000 ? '
 const count = (list, v) => list.filter((sc) => verdict(sc) === v).length;
 
 // ---- head and tiles -------------------------------------------------------------------------------------------------
-$('lead').textContent = `We ran all ${scenes.length} scenes ${N === 1 ? 'once' : `${N} times`} on ${data.environment.gpu} with sleeping disabled. The tables show every run of ${data.commit} (${dates}).`;
+$('measured-on').textContent = dates ? ' · ' + dates : '';
+$('lead').textContent = `We ran ${scenes.length} scenes ${N === 1 ? 'once' : `${N} times`} on ${data.environment.gpu} with sleeping disabled.`;
 
 const largest = (list) => list.reduce((m, sc) => (m && m.dynamic >= sc.dynamic ? m : sc), null);
 const bigOfficial = largest(official) || largest(scenes);
@@ -27,10 +28,10 @@ for (const sc of scenes) for (const c of sc.checks) {
 const mixedNote = (list) => { const m = count(list, 'mixed'); return m ? `; ${m} more pass${m === 1 ? 'es' : ''} in some runs` : ''; };
 const tile = (label, value, unit, note) => h('div', { class: 'card tile' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value, unit ? h('small', null, ` ${unit}`) : null), h('div', { class: 'note' }, note));
 $('tiles').replaceChildren(...[
-  tile('Benchmark scenes passing', String(count(official, 'pass')), `of ${official.length}`, `${runScope}${mixedNote(official)}`),
-  tile('Example scenes passing', String(count(examples, 'pass')), `of ${examples.length}`, `${runScope}${mixedNote(examples)}`),
-  tile('Checks passing', fmtInt(checksOk), `of ${fmtInt(checksAll)}`, `${runScope} · ${skipped} skipped`),
-  bigOfficial ? tile(official.length ? 'Largest benchmark scene' : 'Largest scene', fmtInt(bigOfficial.dynamic), 'bodies', `${fmtMs(stepMs(bigOfficial))} per step`) : null,
+  tile('Benchmarks passed', String(count(official, 'pass')), `of ${official.length}`, `${runScope}${mixedNote(official)}`),
+  tile('Examples passed', String(count(examples, 'pass')), `of ${examples.length}`, `${runScope}${mixedNote(examples)}`),
+  tile('Checks passed', fmtInt(checksOk), `of ${fmtInt(checksAll)}`, `${skipped} skipped`),
+  bigOfficial ? tile(official.length ? 'Largest benchmark' : 'Largest scene', fmtInt(bigOfficial.dynamic), 'bodies', `${fmtMs(stepMs(bigOfficial))} per step`) : null,
 ].filter(Boolean));
 
 // ---- meter list: step time against each official scene's limit -------------------------------------------------------

@@ -49,6 +49,8 @@ const PAGES = [
   ]],
   ['results', 'results/', [
     ['document.querySelectorAll("#table tbody tr.row").length === 70', 'a row for each of the 70 scenes'],
+    ['document.querySelectorAll("#evidence .evidence img").length === 3', 'three illustrated contact results'],
+    ['[...document.querySelectorAll("#evidence .evidence img")].every(i => i.complete && i.naturalWidth > 0)', 'all three illustrations load'],
     ['document.querySelectorAll("#meters .track").length === 14', 'a meter for each of the 14 benchmark scenes'],
     ['document.querySelectorAll("#scatter circle").length >= 60', 'the scatter plot'],
     ['document.querySelectorAll("#tiles .tile").length === 4', 'four figures at the top'],

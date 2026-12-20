@@ -66,7 +66,7 @@
   <div>
     <p class="kicker">Interactive guide · No WebGPU required</p>
     <h2 id="contact-title">From two fields to contact forces</h2>
-    <p>Follow a search from eight guesses to two contacts. See how changing a ball’s stiffness reverses friction, then compare a travelling wave with a moving cutout.</p>
+    <p>Follow a search from eight guesses to two contacts. See how <a href="collisions/?mu=0.3&amp;E=6000&amp;frame=25&amp;outline=modulus#slip">changing a ball’s stiffness reverses friction</a>, then compare a travelling wave with a moving cutout.</p>
     <div class="btn-row">
       <a class="btn primary" href="collisions/">Step through the search</a>
       <a class="btn" href="collisions/sdf-contact.pdf">Read the PDF ↗</a>
@@ -222,10 +222,10 @@ if (results) {
   const N = results.runs, runs = N === 1 ? 'one run' : `all ${N} runs`;
   const tile = (label, value, unit, note) => h('div', { class: 'card tile' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value, unit ? h('small', null, ` ${unit}`) : null), h('div', { class: 'note' }, note));
   $('tiles').replaceChildren(...[
-    big ? tile('Largest benchmark scene', fmtInt(big.dynamic), 'bodies', `${fmtMs(stepMs(big))} of GPU time per step`) : null,
-    tile('Benchmark scenes passing', String(pass(off)), `of ${off.length}`, `in ${runs}`),
-    tile('Example scenes passing', String(pass(ex)), `of ${ex.length}`, `in ${runs}`),
-    tile('Scenes to try', String(results.scenes.length), '', results.scenes.every(s => has(s.id)) ? 'in the live demo and as recordings' : 'in the live demo'),
+    big ? tile('Largest benchmark', fmtInt(big.dynamic), 'bodies', `${fmtMs(stepMs(big))} per step`) : null,
+    tile('Benchmarks passed', String(pass(off)), `of ${off.length}`, `in ${runs}`),
+    tile('Examples passed', String(pass(ex)), `of ${ex.length}`, `in ${runs}`),
+    tile('Scenes to try', String(results.scenes.length), '', results.scenes.every(s => has(s.id)) ? 'live and recorded' : 'in the live demo'),
   ].filter(Boolean));
   const failingOff = off.filter((sc) => verdict(sc) !== 'pass');
   const names = (list) => list.map((sc) => short(sc.id)).join(', ');

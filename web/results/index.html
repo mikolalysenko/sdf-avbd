@@ -9,6 +9,14 @@
 <link rel="stylesheet" href="../site.css">
 <style>
   .fails { display: grid; gap: 12px; }
+  .result-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 10px; }
+  .result-links a { display: inline-flex; align-items: center; gap: 6px; }
+  .result-links a[download]::after { content: "↓"; }
+  @media (max-width: 540px) {
+    .result-links { font-size: 14px; gap: 4px 18px; padding-bottom: 6px; }
+    .result-links a { min-height: 30px; }
+    #evidence h2 { margin-top: 34px; }
+  }
   .evidence { padding: 15px; }
   .evidence img { aspect-ratio: 4/3; margin-bottom: 16px; }
   .evidence p { margin: 9px 0 10px; }
@@ -125,19 +133,25 @@
 
 <main class="wrap">
 <section class="page-head">
-  <p class="kicker">GPU timing and verification</p>
+  <p class="kicker">GPU benchmarks<span id="measured-on"></span></p>
   <h1>Results</h1>
   <p class="lead" id="lead">Loading the results…</p>
-  <p><a href="../collisions/#results">Collision search times and the impact map</a> · <a href="../benchmarks/index.html">Replay the measured run</a> · <a href="../data/results.json" download>Download all results ↓</a></p>
+  <nav class="result-links" aria-label="Explore results">
+    <a href="../collisions/#timing">Collision timings</a>
+    <a href="../collisions/#results">Impact map</a>
+    <a href="../benchmarks/index.html">Replays</a>
+    <a href="../data/results.json" download>All results (JSON)</a>
+    <a href="../collisions/sdf-contact.pdf" download>Collision guide (PDF)</a>
+  </nav>
 </section>
 
 <section>
   <div class="grid c4" id="tiles"></div>
 </section>
 
-<section>
-  <h2>Where the contacts matter</h2>
-  <p class="prose">The December 17 checks test the saved motion. Select an example to see the sequence of frames, the measured overlap and the limit for that scene.</p>
+<section id="evidence">
+  <h2>How contact changes motion</h2>
+  <p class="prose">Select a scene to follow the motion across three frames and compare the measured overlap with the limit for that scene.</p>
   <div class="grid c3">
     <article class="card evidence">
       <a href="../collisions/?case=05#results"><img class="shot" width="640" height="480" style="height:auto" src="../collisions/frames/05-1.jpg" alt="Inspect the meshing teeth of the clock at 1.5 seconds"></a>
