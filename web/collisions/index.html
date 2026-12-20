@@ -126,13 +126,18 @@
       <p class="fallback" hidden>WebGPU is unavailable here. The recorded force display works on this device.</p>
       <p class="eyebrow">03 / From a contact to a force</p>
       <h2>Why does the ball start spinning?</h2>
-      <p class="lead">A 120 g elastic ball arrives moving right at 0.70 m/s. The floor pushes up, friction pulls left and the off-centre force turns the ball. Change μ to compare four GPU runs at the same instant.</p>
+      <p class="lead">A 120 g elastic ball arrives moving right at 0.70 m/s. At first contact the floor pushes up, friction pulls left and the off-centre force turns the ball. Change friction or stiffness to compare eight GPU runs at the same instant.</p>
       <div class="instrument" id="impact-lab">
         <div class="toolbar">
           <div class="buttons" id="friction" role="group" aria-label="Friction coefficient on both bodies">
             <span>Friction μ</span><button aria-pressed="false">0</button><button aria-pressed="false">0.1</button><button aria-pressed="true">0.3</button><button aria-pressed="false">0.6</button>
           </div>
-          <label><input id="compare" type="checkbox" checked> Show μ = 0 outline</label>
+          <div class="buttons" id="modulus" role="group" aria-label="Young’s modulus of the ball">
+            <span>Stiffness E</span><button data-e="3000" aria-pressed="true">3 kPa</button><button data-e="6000" aria-pressed="false">6 kPa</button>
+          </div>
+          <label>Outline
+            <select id="compare"><option value="dry">Frictionless</option><option value="modulus">Other stiffness</option><option value="none">Off</option></select>
+          </label>
         </div>
         <div class="instrument-body">
           <div class="canvas">
@@ -143,7 +148,7 @@
             <div class="toolbar events" id="impact-presets" role="group" aria-label="Jump to an output frame">
           <span>Inspect</span>
           <button data-index="18">Approach</button><button data-index="19">First load</button><button data-index="20">Unloaded row</button>
-          <button data-index="25">Flattening</button><button data-index="27">Less slip</button><button data-index="32">Rebound</button>
+          <button data-index="25" id="peak">Flattest</button><button data-index="27">Later load</button><button data-index="32">Rebound</button>
         </div>
           </div>
           <div class="readout" id="loads"></div>
@@ -151,23 +156,39 @@
 
       </div>
       <div class="caption">
-        <p><b>Figure 3.</b> Choose a time on the chart or use the slider’s arrow keys. Every point is the last of four 1/960 s steps. The arrows show point forces on the ball. The floor receives the opposite forces. The dashed silhouette follows the frictionless run.</p>
-        <div class="links"><a href="glancing.json" download>Input at μ = 0.3</a><a id="frame-link" href="#forces">Frame link</a><a data-live="glancing" href="../demo/?scene=glancing&amp;contacts=1">Inspect in 3D ↗</a></div>
+        <p><b>Figure 3.</b> Select a time on the chart or use the slider’s arrow keys. After the initial state, each sample shows the last of four 1/960 s steps. The floor receives opposite forces. The dashed outline shows the selected comparison at the same time.</p>
+        <div class="links"><a id="impact-input" href="glancing.json" download>Input JSON</a><a id="frame-link" href="#forces">Frame link</a><a data-live="glancing" href="../demo/?scene=glancing&amp;contacts=1">Inspect in 3D ↗</a></div>
       </div>
+      <div class="compare-slip" id="slip">
+        <div class="compare-text">
+          <h3>How can friction reverse?</h3>
+          <p>At 104.17 ms with μ = 0.3, both centres move right at about 0.38 m/s. Spin and deformation move the bottom of the stiffer ball to the left fast enough to reverse its slip. Friction points right on that ball and left on the softer one.</p>
+          <button id="reverse" class="primary">Show this instant</button>
+        </div>
+        <div>
+          <p class="eyebrow" id="compare-stamp"></p>
+          <table id="contributions" aria-label="Signed horizontal components of relative motion and friction at two stiffnesses">
+            <thead><tr><th scope="col">Along x</th><th scope="col">3 kPa</th><th scope="col">6 kPa</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p class="explain">Positive means right. Add the three velocities at the material anchors to obtain the slip along x. A dash means there is no contact row.</p>
+        </div>
+      </div>
+      <p class="wide"><b>Try doubling Young’s modulus.</b> At μ = 0.3, <a href="?mu=0.3&amp;E=3000&amp;frame=25&amp;outline=modulus#forces">the softer ball</a> reaches a minimum axial diameter of 37.53 mm at 104.17 ms. <a href="?mu=0.3&amp;E=6000&amp;frame=23&amp;outline=modulus#forces">The stiffer ball</a> reaches 44.14 mm at 95.83 ms. Press <b>Flattest</b> after changing a setting to find that run’s minimum.</p>
       <div class="columns">
         <div>
           <h3>1. A row can carry zero force</h3>
           <p>The detector outputs two material witnesses, one shared world point <var>p*</var>, a signed gap and a normal <var>n</var> from B toward A. Here A is the ball. A nearby pair can be kept for the next solve, even with a positive gap.</p>
           <p>The solver carries both anchors with their bodies and projects their separation onto <var>n</var>. It accounts for overlap already present at the start of the step. Call the resulting normal residual <var>Cₙ</var>. For an ordinary row the normal multiplier update is</p>
           <div class="equation">λₙ ← min(0, λₙ + kₙ Cₙ) &nbsp; &nbsp; <span class="normal">N = −λₙ</span></div>
-          <p>A closing error makes the signed multiplier more negative. The clamp lets the bodies separate without pulling them back together. At 83.33 ms with μ = 0.3 the recorded gap is +0.261 mm and the row carries 0 N.</p>
+          <p>A closing error makes the signed multiplier more negative. The clamp lets the bodies separate without pulling them back together. At 83.33 ms with μ = 0.3 and E = 3 kPa the recorded gap is +0.261 mm and the row carries 0 N.</p>
         </div>
         <div>
           <h3>2. Friction has a budget</h3>
           <p>Two tangent directions span the contact plane. Project the relative displacement of the remembered sticking anchors onto them to obtain a two-component error <var>Cₜ</var>. Update the tangent multiplier, then project it onto the disk of radius <var>μN</var>.</p>
           <div class="equation">λₜ ← proj<sub>‖·‖ ≤ μN</sub>(λₜ + kₜ Cₜ)<br><span class="friction">Fₜ = −λₜ₁ t₁ − λₜ₂ t₂</span></div>
           <p>Here μ is the geometric mean of the two coefficients. Sticking can transmit a nonzero force with very little slip. A trial force outside the disk is clipped. The engine updates the sticking anchors as contact slides.</p>
-          <p>At 79.17 ms, 0.3 × 11.39 = <b>3.42 N</b>. At 112.5 ms the same run needs only <b>0.51 N</b> of its 1.55 N budget.</p>
+          <p>For the 3 kPa ball at 79.17 ms, 0.3 × 11.39 = <b>3.42 N</b>. At 112.5 ms the same run uses <b>0.51 N</b> of its 1.55 N budget. The solver uses accumulated displacement. The slip measured at the end of a step can already have changed sign.</p>
         </div>
       </div>
       <div class="transfer">
@@ -175,6 +196,7 @@
           <p class="eyebrow">3 / One contact, three effects</p>
           <h3>Where the force goes</h3>
           <p>Apply the point force at the same world witness on both bodies. This gives equal and opposite forces with no artificial couple. The lever arm <var>r</var> runs from the centre of mass to that witness. The mode derivative <var>u</var> tells how an anchor moves for a unit change of shape.</p>
+          <p>At <a href="?mu=0.3&amp;E=3000&amp;frame=19#forces">the first loaded sample</a> the force on the ball is (−3.42, 0, 11.39) N. Applied 29.35 mm below its centre, this gives a y moment of +0.0998 N·m. The mode load of −0.331 J per unit <var>s</var> favours axial compression.</p>
         </div>
         <dl>
           <div><dt>Translation</dt><dd>F = <span class="normal">N n</span> + <span class="friction">Fₜ</span></dd></div>

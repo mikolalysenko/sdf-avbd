@@ -18,10 +18,12 @@ async function start() {
     if (fallback) link.hidden = true;
   });
   if (fallback) document.querySelectorAll('.fallback').forEach(p => { p.hidden = false; });
-  const [trace, profile, map] = await Promise.all([data('trace.json'), data('profile.json'), data('displacements.json')]);
+  const [trace, profile, map, input] = await Promise.all([
+    data('trace.json'), data('profile.json'), data('displacements.json'), data('glancing.json'),
+  ]);
   search(trace.cradle);
   sweep(trace.guard);
-  impact(trace.drops);
+  impact(trace.drops, trace.stiff, input);
   moving(trace.wave, trace.hole);
   report(profile, map);
   document.body.dataset.ready = 'true';

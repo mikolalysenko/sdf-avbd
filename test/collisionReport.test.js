@@ -34,7 +34,8 @@ const near = (x, y, tol) => assert.ok(Math.abs(x - y) <= tol, `${x} vs ${y} (±$
 
 test('recorded glyphs are unilateral 3D point loads with Coulomb friction and a shared application point', () => {
   assert.equal(trace.revision, profile.revision);
-  const tracks = [[trace.cradle, cradle], [trace.wave, animation], ...Object.values(trace.drops).map(t => [t, drop])];
+  const tracks = [[trace.cradle, cradle], [trace.wave, animation],
+    ...[trace.drops, trace.stiff].flatMap(runs => Object.values(runs).map(t => [t, drop]))];
   for (const [track, input] of tracks) {
     assert.equal(track.fps, input.output_hz);
     assert.equal(track.frames.length, 1 + input.duration * track.fps);
@@ -44,6 +45,8 @@ test('recorded glyphs are unilateral 3D point loads with Coulomb friction and a 
         near(Math.hypot(...n), 1, 1e-6);
         near(Math.hypot(...ft), T, 1e-6);
         near(dot(n, ft), 0, 1e-6);
+        near(row.partsX.reduce((sum, v) => sum + v, 0), row.slipX, 3e-7);
+        assert.ok(Math.abs(row.slipX) <= row.slip + 3e-7);
         assert.ok(N >= 0 && T >= 0 && T <= mu * N + 5e-6);
         const force = n.map((v, i) => v * N + ft[i]);
         near((p[2] - frame.z) * force[0] - (p[0] - frame.x) * force[2], row.torque, 1e-6);
@@ -123,14 +126,47 @@ test('each impact map counts the same displaced bricks in both projections', () 
   assert.equal(last.bricks + Number(last.wrecker), 644);
 });
 
-test('only the teaching input accepts a friction override and a paused frame', async () => {
-  const { lessons, configureLesson, lessonSteps } = await import('../web/collisions/lessons.js');
+test('the second material compresses less at every measured coefficient', () => {
+  const minimum = track => 2000 * track.radius * Math.exp(Math.min(...track.frames.map(f => f.s)));
+  assert.deepEqual(Object.keys(trace.stiff), Object.keys(trace.drops));
+  for (const [key, track] of Object.entries(trace.stiff)) {
+    assert.ok(minimum(track) > minimum(trace.drops[key]));
+    for (const f of track.frames) {
+      assert.ok(f.rows.length <= 1);
+      for (const r of f.rows) near(r.mu, Number(key), 1e-6);
+    }
+  }
+  near(minimum(trace.stiff[0.3]), 44.14, 0.005);
+  near(minimum(trace.drops[0.3]), 37.53, 0.005);
+  near(trace.stiff[0.3].frames[23].s, -0.3070351, 1e-6);
+});
+
+test('at 104.17 ms a faster recovering material reverses slip and friction while both centres move right', () => {
+  const a = trace.drops[.3].frames[25], b = trace.stiff[.3].frames[25];
+  near(a.vx, b.vx, .001);
+  assert.ok(a.vx > 0 && b.vx > 0);
+  const soft = a.rows[0], stiff = b.rows[0];
+  near(soft.slipX, .247, .0005);
+  near(stiff.slipX, -.026, .0005);
+  assert.ok(stiff.partsX[0] + stiff.partsX[1] > 0 && stiff.partsX[2] < -.20);
+  near(soft.ft[0], -1.893, .0005);
+  near(stiff.ft[0], .546, .0005);
+});
+
+test('only teaching inputs accept material settings or a paused frame', async () => {
+  const { lessons, configureLesson, lessonSteps, lessonLink } = await import('../web/collisions/lessons.js');
   const input = structuredClone(drop), lesson = lessons.find(l => l.id === drop.id);
   const playback = { nFrames: 61, stepsPerFrame: 4 };
-  const query = new URLSearchParams('mu=0.6&frame=25');
+  const query = new URLSearchParams('mu=0.6&frame=25&E=6000&outline=modulus');
   assert.equal(lessonSteps(lesson, query, playback), 100);
   assert.equal(lessonSteps(lesson, new URLSearchParams('frame=500'), playback), 0);
   assert.equal(lessonSteps({}, query, playback), 0);
   assert.deepEqual(configureLesson(input, {}, query), drop);
   assert.ok(configureLesson(input, lesson, query).bodies.every(b => b.mu === 0.6));
+  assert.equal(input.bodies[1].material.E, 6000);
+  const link = new URL(lessonLink(lesson, query));
+  assert.equal(link.hash, '#forces');
+  for (const [name, value] of query) assert.equal(link.searchParams.get(name), value);
+  const invalid = configureLesson(structuredClone(drop), lesson, new URLSearchParams('mu=-1&E=300'));
+  assert.deepEqual(invalid.bodies, drop.bodies);
 });

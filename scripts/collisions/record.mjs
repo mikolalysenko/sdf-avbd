@@ -15,7 +15,7 @@ import { crossing } from './crossing.mjs';
 const revision = cleanRevision();
 const gpu = await initWebGPU();
 const { device } = gpu;
-const frameVecs = 4, rowVecs = 5, seedCap = 16;
+const frameVecs = 4, rowVecs = 6, seedCap = 16;
 const read = path => JSON.parse(readFileSync(path));
 const rounded = v => {
   assert.ok(Number.isFinite(v));
@@ -56,11 +56,11 @@ const modes = array<u32, ${bodies.length}>(${bodies.map(b => b.m + 'u')});
 fn column(b: u32, k: u32, X: vec3f) -> vec3f {
   return q_rot(pose[b].quat, map_U_col(groups[b], k, X, pose[b].s));
 }
-fn transport(b: u32, X: vec3f) -> vec3f {
+fn transport(b: u32, X: vec3f) -> mat3x3f {
   let r = q_rot(pose[b].quat, map_phi(groups[b], X, pose[b].s));
-  var v = vel[b].v.xyz + cross(vel[b].w.xyz, r);
+  var v = vec3f(0);
   for (var k = 0u; k < modes[b]; k++) { v += column(b, k, X) * vel[b].sdot[k]; }
-  return v;
+  return mat3x3f(vel[b].v.xyz, cross(vel[b].w.xyz, r), v);
 }
 @compute @workgroup_size(1)
 fn glyphs() {
@@ -89,7 +89,9 @@ fn glyphs() {
     let Xt = cold[i * 4u + side + 2u].xyz;
     let other = pair[1u - side];
     let opposite = cold[i * 4u + 1u - side].xyz;
-    let rel = transport(b, Xn) - transport(other, opposite);
+    let parts = transport(b, Xn) - transport(other, opposite);
+    let rel = parts[0] + parts[1] + parts[2];
+    let tangent = rel - n * dot(rel, n);
     var load = 0.0;
     if (modes[b] > 0u) {
       load = dot(column(b, 0u, Xn), fnormal) + dot(column(b, 0u, Xt), ft);
@@ -98,8 +100,10 @@ fn glyphs() {
     plot[j] = vec4f(point, detected[h + 3u].w);
     plot[j + 1u] = vec4f(sg * n, pressure);
     plot[j + 2u] = vec4f(ft, length(ft));
-    plot[j + 3u] = vec4f(hot[h + 2u].w, torque.y, load, length(rel - n * dot(rel, n)));
+    plot[j + 3u] = vec4f(hot[h + 2u].w, torque.y, load, length(tangent));
     plot[j + 4u] = vec4f(Xn, f32(other));
+    // Project each term into the tangent plane and then onto the world x axis.
+    plot[j + 5u] = vec4f((vec3f(1, 0, 0) - n.x * n) * parts, tangent.x);
     count++;
   }
   plot[3] = vec4f(f32(count), vec3f(0.0));
@@ -112,8 +116,10 @@ function frame(v) {
   const rows = [];
   for (let i = 0; i < count; ++i) {
     const j = 4 * (frameVecs + rowVecs * i);
-    const [px, py, pz, gap, nx, ny, nz, N, tx, ty, tz, T, mu, torque, load, slip, X, Y, Z, other] = v.slice(j, j + 20);
-    rows.push({ p: [px, py, pz], gap, n: [nx, ny, nz], N, ft: [tx, ty, tz], T, mu, torque, load, slip, rest: [X, Y, Z], other });
+    const [px, py, pz, gap, nx, ny, nz, N, tx, ty, tz, T, mu, torque, load, slip, X, Y, Z, other,
+      linear, spinPart, shape, slipX] = v.slice(j, j + 24);
+    rows.push({ p: [px, py, pz], gap, n: [nx, ny, nz], N, ft: [tx, ty, tz], T, mu, torque, load,
+      slip, slipX, partsX: [linear, spinPart, shape], rest: [X, Y, Z], other });
   }
   return { x, y, z, angle, axisY, s, vx, vy, vz, spin, rate, rows };
 }
@@ -254,12 +260,15 @@ async function record(data, names, withInset = false) {
 try {
   const guard = await crossing(device, read('scenarios/12_thin_plates_and_cards.json'), 'pellet_1', 'thin_shield');
   const { top } = await record(read('web/collisions/cradle.json'), ['top'], true);
-  const drops = {};
-  for (const mu of [0, 0.1, 0.3, 0.6]) {
-    const scene = read('web/collisions/glancing.json');
-    scene.bodies.forEach(body => { body.mu = mu; });
-    const { drop } = await record(scene, ['drop']);
-    drops[mu] = drop;
+  const drops = {}, stiff = {};
+  for (const [E, set] of [[3000, drops], [6000, stiff]]) {
+    for (const mu of [0, 0.1, 0.3, 0.6]) {
+      const scene = read('web/collisions/glancing.json');
+      scene.bodies.forEach(body => { body.mu = mu; });
+      scene.bodies.find(body => body.name === 'drop').material.E = E;
+      const { drop } = await record(scene, ['drop']);
+      set[mu] = drop;
+    }
   }
   const driven = read('scenarios/08_portable_hole_and_wave.json');
   const { surfer_ball, victim_ball } = await record(driven, ['surfer_ball', 'victim_ball']);
@@ -268,7 +277,7 @@ try {
   const hole = { fps: victim_ball.fps, radius: victim_ball.radius,
     frames: victim_ball.frames.map(({ x, y, z, rows }) => ({ x, y, z, count: rows.length })) };
   console.log(JSON.stringify({ revision, gpu: gpu.deviceName, date: new Date().toISOString().slice(0, 10),
-    cradle: top, drops, wave: surfer_ball, hole, guard }));
+    cradle: top, drops, stiff, wave: surfer_ball, hole, guard }));
 } finally {
   device.destroy();
 }

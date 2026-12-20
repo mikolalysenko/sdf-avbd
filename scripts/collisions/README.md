@@ -58,7 +58,8 @@ a small scene and a single local origin per body.
   slice. Each entry is `[dBase, dBall, lowerBound]` in metres, in rows from
   bottom to top. They illustrate the bound, not an octree trace.
 - [glancing.json](../../web/collisions/glancing.json) is an elastic impact.
-  Four runs set both friction coefficients to the value in the key.
+  The ball has Young’s modulus 3 kPa in `drops` and 6 kPa in `stiff`. The
+  four runs in each set use the value in the key for both friction coefficients.
   The two tutorial inputs are separate from the official scenarios.
 - The wave and hole tracks come from the same full run of
   [scene 08](../../scenarios/08_portable_hole_and_wave.json). For the hole,
@@ -85,6 +86,7 @@ Small last-digit differences are possible across adapters and dispatch orders.
 | `ft`, `T`, `mu` | Tangential reaction on that body, its magnitude and friction coefficient |
 | `torque`, `load` | y component of the point-force moment about the final centre, and its projection onto the centred first mode using separate normal and sticking anchors |
 | `slip` | Length of relative material velocity at the two normal anchors projected onto the tangent plane at the end of the step |
+| `partsX`, `slipX` | Signed x contributions from translation, rotation and deformation after tangential projection, and the x component of the projected relative velocity, in m/s |
 
 The underlying signed dual for compression is nonpositive. With the A-side
 convention, `F = -lambda_n n - lambda_1 t1 - lambda_2 (n × t1)`. The plot
@@ -95,6 +97,13 @@ integrated impulses nor measured force histories between output frames.
 The torque and modal load illustrate the virtual work of that point force.
 The material speed is a diagnostic. The friction update itself uses stick
 displacements, with stiffness and multipliers carried between steps.
+
+At frame 25 with μ = 0.3, the two ball centres differ in speed along x by
+less than 0.001 m/s. For the 6 kPa ball the contributions are +0.378,
+−0.194 and −0.210 m/s, so the material at the contact moves left. Its
+frictional reaction is +0.546 N along x. The 3 kPa ball has +0.247 m/s of
+slip along x and a tangential reaction of −1.893 N. See the
+[comparison](https://mikolalysenko.github.io/sdf-avbd/collisions/?mu=0.3&E=6000&frame=25&outline=modulus#slip).
 
 ## Impact and scene illustrations
 

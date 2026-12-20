@@ -1,4 +1,5 @@
 import { $, colors as c, num, mm, item, label, dot, line, arrow, background, choose, timeline, pressed } from './art.js';
+import { lessons, configureLesson } from './lessons.js';
 
 const x = m => 260 + m * 2450, z = m => 259 - m * 2450;
 const dash = '5 5';
@@ -18,14 +19,14 @@ function silhouette(frame, radius, outline = false) {
   return `<g transform="translate(${x(frame.x)} ${z(frame.z)}) rotate(${frame.angle * 180 / Math.PI})">${shape + stripe}</g>`;
 }
 
-function picture(track, i, ghost, mu) {
+function picture(track, i, ghost, mu, E) {
   const frame = track.frames[i], r = frame.rows[0];
   let g = background('drop', 640, 320);
   g += `<rect x="0" y="259" width="640" height="61" fill="url(#drop-b)"/>
     <rect x="0" y="259" width="640" height="61" fill="url(#drop-hatch)"/>`;
   g += line(0, 259, 640, 259, c.orange, 2);
   g += silhouette(frame, track.radius);
-  if ($('compare').checked && mu > 0) g += silhouette(ghost, track.radius, true);
+  if (ghost) g += silhouette(ghost, track.radius, true);
   if (r) {
     const p = x(r.p[0]), q = z(r.p[2]);
     const dn = 14 * r.N * r.n[0], vn = -14 * r.N * r.n[2];
@@ -38,9 +39,9 @@ function picture(track, i, ghost, mu) {
     g += arrow(p, q, dn, vn, c.n, 4.2) + arrow(p, q, dx, dz, c.t, 4.2);
     g += dot(p, q, 5, r.N > 0 ? c.ink : c.bg, r.N > 0 ? c.bg : c.ink);
     if (r.N > 1.8) g += label(p + 14, q + vn + 8, 'N', c.n, 'start', 'back title');
-    if (r.T > .6) g += label(p + dx - 12, q + dz - 7, 'Fₜ', c.t, 'end', 'back title');
+    if (r.T > .6) g += label(p + dx + (dx < 0 ? -12 : 12), q + dz - 7, 'Fₜ', c.t, dx < 0 ? 'end' : 'start', 'back title');
   }
-  g += label(23, 302, 'μ = ' + num(mu, 1), '#ffdbb6', 'start', '') +
+  g += label(23, 302, 'μ = ' + num(mu, 1) + '   ·   E = ' + E / 1000 + ' kPa', '#ffdbb6', 'start', '') +
     label(616, 302, 'fixed pad', '#ffdbb6', 'end', '') + line(473, 34, 543, 34, c.ink, 2.5) +
     line(473, 28, 473, 40, c.ink, 2.5) + line(543, 28, 543, 40, c.ink, 2.5) +
     label(557, 40, '5 N', c.ink) + label(24, 38, 'x–z', c.faint, 'start', 'back fine');
@@ -95,41 +96,90 @@ function readout(track, i, mu) {
     ${item('Slip speed', r ? mm(r.slip, 1) + ' mm/s' : '—')}
     ${item('Moment about y', num(r?.torque ?? 0, 4) + ' N·m')}
     ${item('Axial mode s', num(a.s, 3))}
+    ${item('Axial diameter', mm(2 * track.radius * Math.exp(a.s)) + ' mm')}
     ${item('Mode load Qₛ', num(r?.load ?? 0, 3) + ' J')}</dl>
     <p class="explain">${detail}</p>`;
 }
 
-export function impact(drops) {
+// Each column uses the corresponding run's GPU decomposition, at the same
+// output time. Even the sign of the tangential reaction can differ.
+function comparison(soft, stiff, mu, i, E) {
+  const pair = [soft[mu], stiff[mu]].map(track => track.frames[i].rows[0]);
+  $('compare-stamp').textContent = num(i * 1000 / soft[mu].fps) + ' ms  /  μ = ' + num(mu, 1);
+  const table = $('contributions');
+  table.dataset.column = E === 3000 ? '2' : '3';
+  table.tBodies[0].innerHTML = ['Translation', 'Rotation', 'Deformation', 'Slip', 'Friction'].map((title, k) => {
+    const cells = pair.map(r => {
+      if (!r) return '<td>—</td>';
+      const v = k === 4 ? r.ft[0] : k === 3 ? r.slipX : r.partsX[k];
+      return '<td>' + (v >= .0005 ? '+' : '') + num(v, 3) + '</td>';
+    });
+    return '<tr><th scope="row">' + title + (k === 4 ? ' (N)' : ' (m/s)') + '</th>' + cells.join('') + '</tr>';
+  }).join('');
+}
+
+export function impact(soft, stiff, source) {
   const params = new URLSearchParams(location.search);
   const requested = Number(params.get('frame'));
-  let mu = params.has('mu') && Object.hasOwn(drops, Number(params.get('mu'))) ? Number(params.get('mu')) : .3;
+  const lesson = lessons.find(l => l.id === source.id);
+  const input = configureLesson(structuredClone(source), lesson, params);
+  let mu = input.bodies[0].mu;
+  let E = input.bodies.find(b => b.material).material.E;
+  const runs = { 3000: soft, 6000: stiff };
+  const outline = $('compare');
+  if (['none', 'dry', 'modulus'].includes(params.get('outline'))) outline.value = params.get('outline');
+  pressed($('modulus'), lesson.moduli.indexOf(E));
   pressed($('friction'), [...$('friction').querySelectorAll('button')].findIndex(b => Number(b.textContent) === mu));
-  const base = drops[0], count = base.frames.length;
+  const base = soft[0], count = base.frames.length;
   const presets = $('impact-presets');
   const launch = document.querySelector('[data-live="glancing"]');
   const url = new URL(launch.href);
   url.searchParams.delete('play');
+  function setup() {
+    const current = runs[E][mu].frames;
+    const shortest = current.reduce((min, f, j) => f.s < current[min].s ? j : min, 0);
+    $('peak').dataset.index = shortest;
+    url.searchParams.set('mu', mu);
+    url.searchParams.set('E', E);
+    const download = $('impact-input');
+    const raw = configureLesson(structuredClone(source), lesson, url.searchParams);
+    download.download = 'glancing-' + E + 'Pa-mu' + mu + '.json';
+    download.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(raw, null, 2));
+  }
+  setup();
   const control = timeline($('impact-time'), {
     initial: params.has('frame') && Number.isInteger(requested) && requested >= 0 && requested < count ? requested : 19,
     count, frameSeconds: 1 / base.fps, speed: .05, title: 'impact',
     stamp: i => num(1000 * i / base.fps) + ' ms',
     paint(i) {
-      picture(drops[mu], i, base.frames[i], mu);
-      chart(drops[mu], i);
-      readout(drops[mu], i, mu);
-      url.searchParams.set('mu', mu);
+      const ghost = outline.value === 'modulus' ? runs[E === 3000 ? 6000 : 3000][mu] :
+        outline.value === 'dry' && mu ? runs[E][0] : null;
+      picture(runs[E][mu], i, ghost?.frames[i], mu, E);
+      chart(runs[E][mu], i);
+      readout(runs[E][mu], i, mu);
+      comparison(soft, stiff, mu, i, E);
       url.searchParams.set('frame', i);
+      url.searchParams.set('outline', outline.value);
       launch.href = url.href;
-      $('frame-link').href = '?mu=' + mu + '&frame=' + i + '#forces';
+      $('frame-link').href = '?' + new URLSearchParams({ mu, E, frame: i, outline: outline.value }) + '#forces';
       presets.querySelectorAll('button').forEach(btn => btn.setAttribute('aria-pressed', String(Number(btn.dataset.index) === i)));
     },
   });
-  choose($('friction'), (_, btn) => {
-    mu = Number(btn.textContent);
+  function change() {
     control.pause();
+    setup();
     control.update();
-  });
-  $('compare').onchange = control.update;
+  }
+  choose($('friction'), (_, btn) => { mu = Number(btn.textContent); change(); });
+  choose($('modulus'), (_, btn) => { E = Number(btn.dataset.e); change(); });
+  $('reverse').onclick = () => {
+    mu = .3;
+    pressed($('friction'), lesson.coefficients.indexOf(mu));
+    outline.value = 'modulus';
+    setup();
+    control.go(25);
+  };
+  outline.onchange = control.update;
   choose(presets, (_, btn) => control.go(Number(btn.dataset.index)));
   function scrub(e) {
     const r = $('load-chart').getBoundingClientRect();
