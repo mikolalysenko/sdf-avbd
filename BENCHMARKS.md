@@ -4,6 +4,14 @@ See the [results](https://mikolalysenko.github.io/sdf-avbd/results/) for scene c
 and raw data. The [benchmark page](https://mikolalysenko.github.io/sdf-avbd/benchmarks/) compares
 the earlier public build with the updated engine.
 
+## Collision detection
+
+[See the interactive profile](https://mikolalysenko.github.io/sdf-avbd/collisions/#results) for broad-phase and
+narrow-phase GPU times on 11,760 nominal steps from the December 20 run of `b0a4b7f`. The 102,401-body
+scene took 4.021 ms at the median for detection, including 3.587 ms for the narrow phase.
+This run splits compute passes for timing. The December 17 measurements below give the official whole-step
+results. [Reproduce the figures](scripts/collisions/README.md) or [read the paper](web/collisions/sdf-contact.pdf).
+
 ## Measurement scope
 
 The December 17, 2026 report covers one complete run from 17:19 to 19:46 UTC on an Apple M6.

@@ -95,3 +95,24 @@ integrated impulses nor measured force histories between output frames.
 The torque and modal load illustrate the virtual work of that point force.
 The material speed is a diagnostic. The friction update itself uses stick
 displacements, with stiffness and multipliers carried between steps.
+
+## Impact and scene illustrations
+
+After running the official suite in the chosen directory, generate the
+displacement map and the multi-frame views with NumPy and ffmpeg installed.
+
+```sh
+python3 scripts/collisions/displacements.py "$OUT/14_gyroid_stack_100k" > "$OUT/displacements.json"
+node scripts/collisions/frames.mjs "$OUT/views"
+```
+
+The map uses the checker's rigid centres at every recorded time and the
+original brick indices. The threshold is the same 50 mm as the displacement
+check. Each front-view square counts bricks along a line of sight through the
+original array. A bar counts them in one depth layer. The wrecker is excluded
+from both views and counted separately in the data. The checker tests the
+full dynamic population only at 1.5 s for this gate.
+
+The scene strips use the shared WebGPU renderer. The first, intermediate and
+last frames are cropped consistently within each scene. Copy the JPEG files
+from `views` to `web/collisions/frames` when updating the report.

@@ -34,6 +34,13 @@ const PAGES = [
     ['document.querySelectorAll("#featured figure").length >= 3', 'featured recordings'],
     ['document.querySelector("#hero-media video") !== null', 'a recording at the top'],
   ]],
+  ['collisions', 'collisions/', [
+    ['document.body.dataset.ready === "true"', 'the figures loaded'],
+    ['document.querySelectorAll("#stages button").length === 5', 'five contact search stages'],
+    ['document.getElementById("loads").innerText.includes("11.39 N")', 'normal force on the elastic ball'],
+    ['document.getElementById("brick-count").textContent === "643"', 'moved bricks, excluding the wrecker'],
+    ['document.querySelectorAll("#timings tbody tr.scene").length === 14', 'the detection profile'],
+  ]],
   ['method', 'method/', [
     ['document.querySelectorAll("#funnel-bar > *").length >= 2', 'the pair counts are drawn'],
     ['document.querySelectorAll("#stack-chart svg .col").length >= 20', 'the counts along the run are drawn'],

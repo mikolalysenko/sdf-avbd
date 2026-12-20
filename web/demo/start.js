@@ -1,3 +1,4 @@
+import { lessons, lessonLink } from '../collisions/lessons.js';
 import { sceneHeading } from '../scene_titles.js';
 import { recordingFor, viewURL, player, h, releaseLink, tryJSON } from '../site.js';
 
@@ -27,6 +28,13 @@ async function showRecording(reason = 'This browser cannot start WebGPU.') {
     tryJSON('data/scenes.json'), tryJSON('media/media.json'), tryJSON('data/build.json'),
   ]);
   const params = new URLSearchParams(location.search);
+  const lesson = lessons.find(s => s.id === params.get('scene'));
+  if (lesson) {
+    const back = new URL(lessonLink(lesson, params));
+    back.searchParams.set('recorded', '1');
+    location.replace(back);
+    return;
+  }
   const scene = catalogue?.scenes.find(s => s.id === params.get('scene')) ?? catalogue?.scenes[0];
   const key = recordingFor(scene?.id, media, params);
   const available = media?.scenes?.[key];
@@ -36,6 +44,7 @@ async function showRecording(reason = 'This browser cannot start WebGPU.') {
   const links = h('nav', { 'aria-label': 'Explore' },
     h('a', { href: '../index.html' }, 'Home'),
     h('a', { href: '../scenes/index.html' }, 'All scenes'),
+    h('a', { href: '../collisions/' }, 'Collision guide'),
     scene ? h('a', { href: '../results/index.html#' + encodeURIComponent(scene.id) }, 'Scene checks') : null,
     h('a', { href: '../benchmarks/index.html' }, 'Replays'));
   const live = new URL(location.href);

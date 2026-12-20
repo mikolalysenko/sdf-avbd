@@ -1,6 +1,7 @@
 // Shared-Kernel Live WebGPU Browser Visualizer (`web/demo/app.js`).
 // Runs the exact same ES modules & WGSL shaders (`ScenarioData`, `GpuSdfEngine`, `GpuSdfRenderer`) as `./sdf-sim`.
 
+import { lessons, configureLesson, lessonSteps, lessonLink } from '../collisions/lessons.js';
 import { shiftHeight } from '../src/core/translate.js';
 import { ScenarioData } from '../src/core/scenario.js';
 import { resolveShapeAssets } from '../src/core/shape_assets.js';
@@ -591,6 +592,7 @@ export async function init(context) {
     }
 
     for (const scene of scenes) scene.url = new URL(scene.url, ROOT).href;
+    scenes.push(...lessons);
     sceneSelect.innerHTML = '';
     const groups = new Map();
     for (const s of scenes) {
@@ -623,10 +625,14 @@ export async function init(context) {
       elError.textContent = '';
       elError.classList.add('hidden');
       const results = $('results-link');
-      results.hash = scene ? encodeURIComponent(scene.id) : '';
-      results.textContent = scene ? 'Checks' : 'Results';
+      const checked = scene && !scene.section;
+      results.hash = checked ? encodeURIComponent(scene.id) : '';
+      results.textContent = checked ? 'Checks' : 'Results';
       const info = $('loading-scene');
-      info.hidden = !scene;
+      const guide = $('guide-link');
+      guide.href = lessonLink(scene, new URLSearchParams(location.search));
+      guide.textContent = scene?.section ? 'Back to guide' : 'Collisions';
+      info.hidden = !scene || !!scene.section;
       if (scene) info.href = new URL('scenes/index.html#' + encodeURIComponent(scene.id), ROOT);
       setLoading('Loading ' + name + '…');
       preview.replaceChildren();
@@ -656,7 +662,8 @@ export async function init(context) {
       return loadScene(loadingName(scene), scene.url, async () => {
         const response = await fetch(scene.url);
         if (!response.ok) throw Error('Could not load ' + scene.id + ' (HTTP ' + response.status + ')');
-        return response.json();
+        const raw = await response.json();
+        return configureLesson(raw, scene, new URLSearchParams(location.search));
       }, { offset, scene });
     }
 
@@ -680,6 +687,8 @@ export async function init(context) {
       const scene = scenes.find(s => s.url === sceneSelect.value);
       if (!scene) return;
       const query = new URLSearchParams({scene: scene.id});
+      if (scene.section) speedSelect.value = '0.05';
+      else if (speedSelect.value === '0.05') speedSelect.value = '1';
       history.replaceState(null, '', '?' + query);
       loadUrl(scene);
     });
@@ -741,6 +750,11 @@ export async function init(context) {
     if (urlParams.get('cutaway') === '1') selectCamera(presets.findIndex(p => p.cutaway));
     if (urlParams.has('contacts')) chkContacts.checked = urlParams.get('contacts') === '1';
     if (urlParams.has('spin')) chkSpin.checked = urlParams.get('spin') === '1';
+    if (initial.section) {
+      speedSelect.value = '0.05';
+      const steps = lessonSteps(initial, urlParams, engine.scenario);
+      if (steps) await advance(steps);
+    }
     if (urlParams.get('play') === '1') setPlaying(true);
   } catch (err) {
     setLoading(null);

@@ -6,6 +6,7 @@ compute shaders shared by the browser and the command line.
 
 **[Site](https://mikolalysenko.github.io/sdf-avbd/)** ·
 **[Live demo](https://mikolalysenko.github.io/sdf-avbd/demo/?scene=04_vthread_nut_and_bolt&cutaway=1&play=1)** ·
+**[Collision guide](https://mikolalysenko.github.io/sdf-avbd/collisions/)** ·
 **[How contact works](https://mikolalysenko.github.io/sdf-avbd/method/)** ·
 **[Results](https://mikolalysenko.github.io/sdf-avbd/results/)** ·
 **[Scenes](https://mikolalysenko.github.io/sdf-avbd/scenes/)**
@@ -15,6 +16,16 @@ compute shaders shared by the browser and the command line.
 | | | |
 |---|---|---|
 | [![clock escapement](https://mikolalysenko.github.io/sdf-avbd/media/05_mechanical_clock_thumb.jpg)](https://mikolalysenko.github.io/sdf-avbd/scenes/#05_mechanical_clock) | [![elastic toys](https://mikolalysenko.github.io/sdf-avbd/media/07_squishy_toy_stack_thumb.jpg)](https://mikolalysenko.github.io/sdf-avbd/scenes/#07_squishy_toy_stack) | [![tide pool](https://mikolalysenko.github.io/sdf-avbd/media/loco_tidepool_thumb.jpg)](https://mikolalysenko.github.io/sdf-avbd/scenes/#loco_tidepool) |
+
+## How two fields produce a force
+
+[Explore the illustrated guide](https://mikolalysenko.github.io/sdf-avbd/collisions/) or
+[read the PDF](web/collisions/sdf-contact.pdf). The diagrams replay 3D measurements without requiring WebGPU.
+
+- [Step through a GPU search](https://mikolalysenko.github.io/sdf-avbd/collisions/#search) from a pair of fields to two separate contacts.
+- [Change friction at impact](https://mikolalysenko.github.io/sdf-avbd/collisions/?mu=0.3&frame=19#forces) and inspect the force, torque and axial deformation.
+- [Follow the material](https://mikolalysenko.github.io/sdf-avbd/collisions/#motion) through a travelling wave and a moving cutout.
+- [Inspect the measured costs](https://mikolalysenko.github.io/sdf-avbd/collisions/#results) of the broad and narrow phases for all 14 benchmark scenes.
 
 ## What it is
 

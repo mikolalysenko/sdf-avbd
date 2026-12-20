@@ -8,7 +8,7 @@
 <meta name="description" content="A GPU physics engine in which every body is a signed distance function: contact from the two functions alone, solved with augmented vertex block descent, all in WebGPU compute shaders. Live demo, method and measured results.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Signed Distance Physics">
-<meta property="og:description" content="A GPU physics engine in which every body is a signed distance function. Live WebGPU demo, the contact method step by step, and measured results.">
+<meta property="og:description" content="Explore contact search, friction and deformable bodies in the interactive guide. Run the WebGPU demo or watch the recordings.">
 <meta property="og:image" content="https://mikolalysenko.github.io/sdf-avbd/media/14_gyroid_stack_100k_1.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="site.css">
@@ -32,7 +32,8 @@
   <a class="brand" href="index.html">Signed Distance Physics</a>
   <nav>
     <a href="demo/index.html?scene=04_vthread_nut_and_bolt&amp;play=1">Live demo</a>
-    <a href="method/index.html">How contact works</a>
+    <a href="method/index.html">Method</a>
+    <a href="collisions/">Collisions</a>
     <a href="results/index.html">Results</a>
     <a href="benchmarks/index.html">Replays</a>
     <a href="scenes/index.html">Scenes</a>
@@ -49,7 +50,7 @@
     <p class="lead">Signed distance functions describe rigid and elastic bodies. The same WebGPU shaders find contacts and solve motion in the browser and on the command line.</p>
     <div class="btn-row">
       <a class="btn primary" href="demo/index.html?scene=04_vthread_nut_and_bolt&amp;play=1">Open the live demo</a>
-      <a class="btn" href="benchmarks/index.html">V-thread replay</a>
+      <a class="btn" href="collisions/">Explore collisions</a>
     </div>
     <p class="small dim" style="margin-top:14px">The demo runs on WebGPU. Browsers without it can play the
       <a href="scenes/index.html">recordings</a> and explore each measured run.</p>
@@ -59,6 +60,23 @@
 
 <section>
   <div class="grid c4" id="tiles"></div>
+</section>
+
+<section class="hero" id="contact-guide" aria-labelledby="contact-title">
+  <div>
+    <p class="kicker">Interactive guide · No WebGPU required</p>
+    <h2 id="contact-title">From two fields to contact forces</h2>
+    <p>See eight search seeds converge to two contact points. Change friction in an elastic impact, then compare a travelling wave with a moving cutout.</p>
+    <div class="btn-row">
+      <a class="btn primary" href="collisions/">Step through the search</a>
+      <a class="btn" href="collisions/sdf-contact.pdf">Read the PDF ↗</a>
+    </div>
+    <p class="small dim" style="margin-top:14px"><a href="collisions/#results">Inspect the 100k impact map and detection times →</a></p>
+  </div>
+  <figure>
+    <a href="collisions/?mu=0.3&amp;frame=25#forces"><img class="shot" src="collisions/impact.svg" width="600" height="360" style="max-width:100%;height:auto" alt="An elastic ball pressed up by 6.31 newtons and pushed left by 1.89 newtons of friction"></a>
+    <figcaption><a href="collisions/?mu=0.3&amp;frame=25#forces">Inspect this frame</a> · GPU point forces at maximum sampled compression.</figcaption>
+  </figure>
 </section>
 
 <section class="hero" id="thread-update" aria-labelledby="thread-title">

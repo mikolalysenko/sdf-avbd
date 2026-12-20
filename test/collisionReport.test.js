@@ -102,3 +102,35 @@ test('the wave, the moving cut and the swept search correspond to the published 
   near(guard.fraction, 0.592, 0.001);
   assert.ok(guard.normal[0] < -0.99);
 });
+
+test('each impact map counts the same displaced bricks in both projections', () => {
+  const data = json('web/collisions/displacements.json');
+  assert.deepEqual(data.dimensions, [64, 80, 20]);
+  assert.equal(data.frames.length, 16);
+  assert.equal(data.threshold, 0.05);
+  for (const f of data.frames) {
+    assert.equal(f.depth.length, 64);
+    assert.equal(f.depth.reduce((sum, n) => sum + n, 0), f.bricks);
+    assert.equal(f.face.reduce((sum, [y, z, n]) => {
+      assert.ok(y >= 0 && z >= 0 && y < 80 && z < 20 && n > 0 && n <= 12);
+      return sum + n;
+    }, 0), f.bricks);
+    assert.ok(f.depth.slice(12).every(n => n === 0));
+  }
+  const last = data.frames.at(-1);
+  assert.equal(last.bricks, 643);
+  assert.equal(last.wrecker, true);
+  assert.equal(last.bricks + Number(last.wrecker), 644);
+});
+
+test('only the teaching input accepts a friction override and a paused frame', async () => {
+  const { lessons, configureLesson, lessonSteps } = await import('../web/collisions/lessons.js');
+  const input = structuredClone(drop), lesson = lessons.find(l => l.id === drop.id);
+  const playback = { nFrames: 61, stepsPerFrame: 4 };
+  const query = new URLSearchParams('mu=0.6&frame=25');
+  assert.equal(lessonSteps(lesson, query, playback), 100);
+  assert.equal(lessonSteps(lesson, new URLSearchParams('frame=500'), playback), 0);
+  assert.equal(lessonSteps({}, query, playback), 0);
+  assert.deepEqual(configureLesson(input, {}, query), drop);
+  assert.ok(configureLesson(input, lesson, query).bodies.every(b => b.mu === 0.6));
+});

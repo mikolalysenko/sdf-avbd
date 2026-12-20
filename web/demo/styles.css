@@ -142,7 +142,7 @@ h1 {
 }
 
 #hud.compact > :not(.docs, .btn-bar, #torque-meter, #scene-height, #grab-status, #load-status),
-#hud.compact :is(.docs a:not(#replay-link), #btn-step, .file-btn) {
+#hud.compact :is(.docs a:not(#replay-link, #guide-link), #btn-step, .file-btn) {
   display: none;
 }
 
@@ -151,7 +151,13 @@ h1 {
   #hud.compact:not(.loading) .docs #results-link { display: inline; }
 }
 #hud.compact .btn-bar { display: flex; order: -1 }
-#hud.compact .docs { margin: 0; gap: 12px }
+#hud.compact .docs { margin: 0; gap: 10px }
+#guide-link { color: #60dec9; }
+#hud .docs { row-gap: 8px; }
+@media (max-width: 499px) {
+  #hud.compact .docs { gap: 8px; }
+  #hud.compact:not(.loading) .docs #replay-link { display: none; }
+}
 #hud.compact #grab-status, #hud.compact #load-status { flex-basis: 100%; }
 #load-status { font-size: 13px; color: #91c7ff; overflow-wrap: anywhere; }
 #load-wait:not([hidden]) { display: block; max-width: 35ch; margin-top: 5px; line-height: 1.35; color: #c9d1d9; }
