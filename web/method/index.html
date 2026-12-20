@@ -107,6 +107,7 @@
 
 <section>
   <h2>What the GPU does with it</h2>
+  <p class="prose">The plots below sample individual steps. The <a href="../collisions/#timing">collision profile</a> gives cumulative counts and per-step timing percentiles for all 14 scenes.</p>
   <p class="prose">Searching every pair on every step would be far too slow: a workgroup of GPU threads per pair is
     the expensive stage. The engine sorts the pairs first. These are its own counters, read from the GPU along a run
     of the real 3D scenes: of the pairs the broad phase proposes, how many are <b>dropped</b> by the box tests and

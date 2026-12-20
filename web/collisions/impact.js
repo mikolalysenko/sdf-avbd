@@ -1,5 +1,6 @@
 import { $, colors as c, num, mm, item, label, dot, line, arrow, background, choose, timeline, pressed } from './art.js';
 import { lessons, configureLesson } from './lessons.js';
+import { showMaterial } from './material.js';
 
 const x = m => 260 + m * 2450, z = m => 259 - m * 2450;
 const dash = '5 5';
@@ -90,7 +91,7 @@ function readout(track, i, mu) {
     'The disk shows the fraction of available friction in use. Its radius represents μN for this sample.';
   $('loads').innerHTML = `<p class="eyebrow">Output ${i} of ${track.frames.length - 1} / 0.05× playback</p><h3>${title}</h3>
     <dl>${item('Gap at detection', r ? mm(r.gap, 3) + ' mm' : '—')}
-    ${item('Normal force', num(r?.N ?? 0) + ' N', 'normal')}${item('Friction magnitude', num(r?.T ?? 0) + ' N', 'friction')}</dl>
+    ${item('Normal force', num(r?.N ?? 0) + ' N', 'normal')}${item('Friction magnitude', num(r?.T ?? 0) + ' N' + (r?.T > .001 ? r.ft[0] < 0 ? ' ←' : ' →' : ''), 'friction')}</dl>
     ${disk(r, budget, ratio)}<dl>
     ${item('Velocity x / spin y', num(a.vx, 3) + ' m/s · ' + num(a.spin, 1) + ' rad/s')}
     ${item('Slip speed', r ? mm(r.slip, 1) + ' mm/s' : '—')}
@@ -126,6 +127,7 @@ export function impact(soft, stiff, source) {
   let mu = input.bodies[0].mu;
   let E = input.bodies.find(b => b.material).material.E;
   const runs = { 3000: soft, 6000: stiff };
+  let material = params.get('view') === 'material';
   const outline = $('compare');
   if (['none', 'dry', 'modulus'].includes(params.get('outline'))) outline.value = params.get('outline');
   pressed($('modulus'), lesson.moduli.indexOf(E));
@@ -137,6 +139,12 @@ export function impact(soft, stiff, source) {
   url.searchParams.delete('play');
   function setup() {
     const current = runs[E][mu].frames;
+    pressed($('impact-view'), material ? 1 : 0);
+    $('material-key').hidden = !material;
+    $('outline-label').hidden = material;
+    document.querySelector('#impact-lab .legend .sum').hidden = material;
+    if (material) url.searchParams.set('view', 'material');
+    else url.searchParams.delete('view');
     const shortest = current.reduce((min, f, j) => f.s < current[min].s ? j : min, 0);
     $('peak').dataset.index = shortest;
     url.searchParams.set('mu', mu);
@@ -154,14 +162,17 @@ export function impact(soft, stiff, source) {
     paint(i) {
       const ghost = outline.value === 'modulus' ? runs[E === 3000 ? 6000 : 3000][mu] :
         outline.value === 'dry' && mu ? runs[E][0] : null;
-      picture(runs[E][mu], i, ghost?.frames[i], mu, E);
+      if (material) showMaterial(runs[E][mu], i);
+      else picture(runs[E][mu], i, ghost?.frames[i], mu, E);
       chart(runs[E][mu], i);
       readout(runs[E][mu], i, mu);
       comparison(soft, stiff, mu, i, E);
       url.searchParams.set('frame', i);
       url.searchParams.set('outline', outline.value);
       launch.href = url.href;
-      $('frame-link').href = '?' + new URLSearchParams({ mu, E, frame: i, outline: outline.value }) + '#forces';
+      const share = new URLSearchParams({ mu, E, frame: i, outline: outline.value });
+      if (material) share.set('view', 'material');
+      $('frame-link').href = '?' + share + '#forces';
       presets.querySelectorAll('button').forEach(btn => btn.setAttribute('aria-pressed', String(Number(btn.dataset.index) === i)));
     },
   });
@@ -172,8 +183,10 @@ export function impact(soft, stiff, source) {
   }
   choose($('friction'), (_, btn) => { mu = Number(btn.textContent); change(); });
   choose($('modulus'), (_, btn) => { E = Number(btn.dataset.e); change(); });
+  choose($('impact-view'), i => { material = i === 1; change(); });
   $('reverse').onclick = () => {
     mu = .3;
+    material = false;
     pressed($('friction'), lesson.coefficients.indexOf(mu));
     outline.value = 'modulus';
     setup();

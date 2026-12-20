@@ -1,4 +1,4 @@
-import { $, colors as c, item, label, line, num, choose } from './art.js';
+import { $, colors as c, item, label, line, num, choose, pressed } from './art.js';
 
 const fmt = n => n.toLocaleString('en-US');
 const names = ['Crossed lenses', 'Bowl and jacks', 'Gyroid sorter', 'V-thread', 'Clock', 'Terrain car',
@@ -11,7 +11,7 @@ const evidence = [
     stats: [['Bricks moved ≥ 50 mm', '643'], ['Sampled overlap', '1.217 mm'], ['Overlap limit', '8.000 mm']] },
   { no: 4, title: 'A nut follows the thread and stops', times: [0, 1.75, 3.5], query: '&cutaway=1',
     alt: ['Nut near the top of the shaft', 'Nut halfway down the threaded shaft', 'Nut resting against the bolt head'],
-    text: 'Thread flanks guide the free nut. The advance per revolution follows a 16 mm lead, and the nut reaches the seat. The verifier samples penetration every eighth output frame.',
+    text: 'Thread flanks guide the nut through 7.70 turns. The verifier checks a 16 mm lead from 185 to 95 mm. The nut’s mean height over the final 0.3 s is 78.80 mm, inside the 78 ± 2 mm seat target. It stops at 78.00 mm.',
     stats: [['Lead error', '0.001 mm'], ['Allowed error', '1.500 mm'], ['Final height', '78.00 mm']] },
   { no: 5, title: 'Tooth contacts transmit rotation', times: [0, 1.5, 3], query: '',
     alt: ['Clock train in its starting position', 'Blue balance and escape wheel in motion', 'Clock after three seconds of ticking'],
@@ -60,7 +60,7 @@ function map(data) {
   refresh();
 }
 
-function gallery(profile) {
+function gallery(profile, initial) {
   const select = i => {
     const { no, title, times, query, alt, text, stats } = evidence[i];
     const id = profile.scenes[no - 1].id;
@@ -75,13 +75,17 @@ function gallery(profile) {
     $('map').hidden = i !== 0;
   };
   choose($('cases'), select);
-  select(0);
+  const start = Math.max(0, evidence.findIndex(e => e.no === initial + 1));
+  pressed($('cases'), start);
+  select(start);
 }
 
 export function results(profile, displacements) {
   const table = $('timings').tBodies[0], queue = $('queue');
   const rows = profile.scenes;
-  let selected = rows.length - 1, stat = 'p50';
+  const requested = new URLSearchParams(location.search).get('case');
+  const match = rows.findIndex(s => s.id === requested || s.id.slice(0, 2) === requested);
+  let selected = match < 0 ? rows.length - 1 : match, stat = 'p50';
   const mobile = matchMedia('(max-width: 820px)');
   const drawer = document.createElement('tr');
   drawer.className = 'drawer';
@@ -115,7 +119,8 @@ export function results(profile, displacements) {
       <dl>${item('Swept tests within search', fmt(swept))}${item('Seeds sent to polish', fmt(seeds))}
       ${item('Rows from both paths', fmt(emitted))}${item('Mean rows per step', fmt(Math.round(emitted / steps)))}</dl>
       <p>One pair can emit several rows, including unloaded ones. A swept test counts a guard invocation even if it finds no crossing.</p>
-      <div class="links"><a href="${document.body.dataset.demo}?scene=${id}&amp;play=1">View scene ↗</a></div>`;
+      <div class="links"><a href="${document.body.dataset.demo}?scene=${id}&amp;play=1">View scene ↗</a>
+      <a href="?case=${id.slice(0, 2)}#timing">Link to this profile</a></div>`;
     table.querySelectorAll('tr.scene').forEach((tr, i) => {
       tr.classList.toggle('active', i === selected);
       tr.querySelector('button').setAttribute('aria-pressed', String(i === selected));
@@ -139,6 +144,6 @@ export function results(profile, displacements) {
   mobile.addEventListener('change', () => renderQueue());
   update();
   renderQueue();
-  gallery(profile);
+  gallery(profile, selected);
   map(displacements);
 }

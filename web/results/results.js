@@ -8,6 +8,7 @@ const scenes = data.scenes.filter((sc) => sc.runs.some((r) => r.total > 0 || r.s
 const official = scenes.filter((sc) => sc.group === 'official'), examples = scenes.filter((sc) => sc.group === 'example');
 const N = data.runs, runsWord = N === 1 ? 'one run' : `${N} runs`;
 const dates = measurementDates(data);
+const runScope = N === 1 ? 'in one run' : `in all ${runsWord}`;
 const short = (id) => id.replace(/_/g, ' ');
 const demo = (sc) => `../demo/index.html?scene=${sc.id}${sc.dynamic >= 16000 ? '' : '&play=1'}`; // a large scene waits for Play
 const count = (list, v) => list.filter((sc) => verdict(sc) === v).length;
@@ -26,14 +27,14 @@ for (const sc of scenes) for (const c of sc.checks) {
 const mixedNote = (list) => { const m = count(list, 'mixed'); return m ? `; ${m} more pass${m === 1 ? 'es' : ''} in some runs` : ''; };
 const tile = (label, value, unit, note) => h('div', { class: 'card tile' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value, unit ? h('small', null, ` ${unit}`) : null), h('div', { class: 'note' }, note));
 $('tiles').replaceChildren(...[
-  tile('Benchmark scenes passing', String(count(official, 'pass')), `of ${official.length}`, `in all ${runsWord}${mixedNote(official)}`),
-  tile('Example scenes passing', String(count(examples, 'pass')), `of ${examples.length}`, `in all ${runsWord}${mixedNote(examples)}`),
-  tile('Checks passing', fmtInt(checksOk), `of ${fmtInt(checksAll)}`, `in all ${runsWord} · ${skipped} skipped`),
+  tile('Benchmark scenes passing', String(count(official, 'pass')), `of ${official.length}`, `${runScope}${mixedNote(official)}`),
+  tile('Example scenes passing', String(count(examples, 'pass')), `of ${examples.length}`, `${runScope}${mixedNote(examples)}`),
+  tile('Checks passing', fmtInt(checksOk), `of ${fmtInt(checksAll)}`, `${runScope} · ${skipped} skipped`),
   bigOfficial ? tile(official.length ? 'Largest benchmark scene' : 'Largest scene', fmtInt(bigOfficial.dynamic), 'bodies', `${fmtMs(stepMs(bigOfficial))} per step`) : null,
 ].filter(Boolean));
 
 // ---- meter list: step time against each official scene's limit -------------------------------------------------------
-$('meter-sub').textContent = `Median GPU time of one step over the whole run, island sleeping off; median of ${runsWord}. The bar is the share of the scene's own limit that is used.`;
+$('meter-sub').textContent = `Median GPU time per step with island sleeping off. Each bar shows the fraction of the scene’s time limit used.${N > 1 ? ' The result is the median of ' + runsWord + '.' : ''}`;
 const meters = $('meters');
 meters.append(h('div', { class: 'head' }, 'Scene'), h('div', { class: 'head bar' }, 'Share of the limit'), h('div', { class: 'head', style: { textAlign: 'right' } }, 'Step / limit'), h('div', { class: 'head' }, 'Checks'));
 for (const sc of official) {
@@ -261,7 +262,9 @@ function detailRow(sc) {
       h('div', { class: 'small dim' }, `${fmtInt(sc.bodies)} bodies, ${fmtInt(sc.dynamic)} moving · ${sc.duration} s at ${Math.round(1 / sc.dt)} steps per second${sc.gate_ms ? ` · Median limit ${sc.gate_ms} ms` : ''}`),
       stepTimings(sc),
       positionNote(sc),
-      h('p', { class: 'small' }, h('a', { href: `../scenes/index.html#${sc.id}` }, 'Recording'), ' · ', h('a', { href: demo(sc) }, 'Run it live'), ' · ', h('code', null, sc.file)),
+      h('p', { class: 'small' }, h('a', { href: `../scenes/index.html#${sc.id}` }, 'Recording'), ' · ', h('a', { href: demo(sc) }, 'Run it live'), ' · ',
+        sc.group === 'official' ? [h('a', { href: `../collisions/?case=${sc.id}#timing` }, 'Contact search'), ' · '] : null,
+        h('code', null, sc.file)),
     ),
     h('div', { class: 'run-checks' }, h('div', { class: 'small dim' }, `Checks (${runsWord})`), checkLines(sc, false)),
     h('div', { class: 'run-notes' },

@@ -326,3 +326,9 @@ footer > div { max-width: 85ch; }
   #friction button { min-width: 39px; }
   #impact-lab .buttons button { padding-inline: 7px; }
 }
+
+#material-key { display: flex; justify-content: center; gap: 6px 18px; flex-wrap: wrap; font-size: 14px; padding: 4px 10px 9px; }
+#compare-stamp { text-transform: none; }
+@media (max-width: 490px) {
+  #material-key { font-size: 11px; gap: 10px; }
+}

@@ -12,7 +12,7 @@ export function lessonLink(scene, params) {
   const url = new URL('./', import.meta.url);
   if (scene?.section) {
     url.hash = scene.section;
-    for (const field of ['frame', 'mu', 'E', 'outline']) if (params.has(field)) url.searchParams.set(field, params.get(field));
+    for (const field of ['frame', 'mu', 'E', 'outline', 'view']) if (params.has(field)) url.searchParams.set(field, params.get(field));
   }
   return url.href;
 }

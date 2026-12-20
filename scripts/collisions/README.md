@@ -125,3 +125,34 @@ full dynamic population only at 1.5 s for this gate.
 The scene strips use the shared WebGPU renderer. The first, intermediate and
 last frames are cropped consistently within each scene. Copy the JPEG files
 from `views` to `web/collisions/frames` when updating the report.
+
+## Display and print
+
+The guide renders the saved data and its labels with browser SVG. Force plots
+use the stored multipliers. The **Material points** view projects the initial
+loaded anchor and the current normal anchor on the recorded axial section.
+The right view follows the centre horizontally. It draws the same material grid
+after the recorded diagonal stretch and rotation. Normal anchors can change
+while the original marker stays attached to the same piece of material.
+
+To regenerate the 12-page PDF from the checked-in measurements and JPEGs, run
+
+```sh
+uv run --with reportlab==5.1.3 --with matplotlib==3.11.2 python scripts/collisions/paper.py "$OUT/sdf-contact.pdf"
+```
+
+The export embeds the DejaVu fonts distributed with Matplotlib. Check the text
+and all twelve pages before updating [the published PDF](../../web/collisions/sdf-contact.pdf).
+The worked examples describe this recording. Review their numbers after a new
+measurement.
+
+Start the site with `npm start`. In another terminal, check the layouts, both
+teaching inputs, all parameter combinations, downloads and the fallback using
+
+```sh
+node scripts/collisions/check.mjs http://127.0.0.1:8080/ --live
+```
+
+Set `CHROME` to your browser executable if Chrome is outside its default macOS
+location. Omit `--live` to run the recorded figures on a machine without WebGPU.
+The same command accepts a static site root, including a subdirectory.

@@ -8,6 +8,11 @@
   <meta property="og:title" content="From signed distance fields to contact forces">
   <meta property="og:description" content="A visual guide to SDF–SDF collision detection, friction and deformable contact. Step through the GPU measurements in any modern browser.">
   <meta property="og:image" content="https://mikolalysenko.github.io/sdf-avbd/collisions/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A compressed ball with a 6.31 N upward force and 1.89 N of leftward friction.">
+  <meta property="og:url" content="https://mikolalysenko.github.io/sdf-avbd/collisions/">
+  <meta property="og:type" content="article">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1420'/%3E%3Ccircle cx='13' cy='13.5' r='7.5' fill='none' stroke='%23338ced' stroke-width='3'/%3E%3Ccircle cx='20' cy='19.5' r='6' fill='none' stroke='%23e76624' stroke-width='3'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="guide.css">
@@ -77,12 +82,14 @@
             <li><b>Predict motion.</b> Bound the swept bodies with boxes. A spatial hash with four cell widths, each four times the previous one, finds candidate pairs. Oversized bodies use a separate list.</li>
             <li><b>Probe both ways.</b> If a conservative distance to A at B’s bounding centre exceeds B’s radius plus a margin, B cannot reach A there. Also test A against B. Fast motion needs the swept path.</li>
             <li><b>Reuse material points.</b> Reconstruct and polish up to eight cached witness pairs. Slow relative motion, roughly below 0.5% of the pair’s feature scale, can skip a full search. Separation tests, cache validity and staggered refreshes also matter.</li>
-            <li><b>Search again when needed.</b> New pairs, substantial motion, swept tests and driven changes can require a fresh search. Multiple local minima can yield several independent contacts for one pair.</li>
+            <li><b>Search again when needed.</b> A GPU workgroup subdivides promising cells for new pairs, large motions and changing surfaces. Several local minima can yield independent contacts for one pair.</li>
           </ol>
         </div>
       </div>
       <details id="polish">
-        <summary>How the search handles a crease or a field that stretches</summary>
+        <summary>Inside the 3D search, from branch and bound to a sharp crease</summary>
+        <p><b>Branch and bound.</b> Start in the overlap of the pair’s search boxes. The best score seen so far is an upper bound on the minimum. A cell’s centre score minus twice its half-diagonal gives a lower bound for exact SDFs. If that lower bound cannot reach the search threshold, discard the cell. Subdivide surviving cells and repeat. A tolerance around the best score keeps nearby patches in play.</p>
+        <p>The interactive grid tests for overlap at a threshold of zero. The solver also looks for nearby contacts before impact. It keeps a finite number of candidates, favours low scores and spreads the seeds. The cradle needs both patches. A single deepest point would leave a sideways force on the ball.</p>
         <div class="columns detail">
           <div>
             <h3>Conservative bounds and local estimates</h3>
@@ -128,6 +135,9 @@
       <h2>Why does the ball start spinning?</h2>
       <p class="lead">A 120 g elastic ball arrives moving right at 0.70 m/s. At first contact the floor pushes up, friction pulls left and the off-centre force turns the ball. Change friction or stiffness to compare eight GPU runs at the same instant.</p>
       <div class="instrument" id="impact-lab">
+        <div id="impact-view" class="rail" role="group" aria-label="Impact view">
+          <button aria-pressed="true">Contact forces</button><button aria-pressed="false">Material points</button>
+        </div>
         <div class="toolbar">
           <div class="buttons" id="friction" role="group" aria-label="Friction coefficient on both bodies">
             <span>Friction μ</span><button aria-pressed="false">0</button><button aria-pressed="false">0.1</button><button aria-pressed="true">0.3</button><button aria-pressed="false">0.6</button>
@@ -135,13 +145,14 @@
           <div class="buttons" id="modulus" role="group" aria-label="Young’s modulus of the ball">
             <span>Stiffness E</span><button data-e="3000" aria-pressed="true">3 kPa</button><button data-e="6000" aria-pressed="false">6 kPa</button>
           </div>
-          <label>Outline
+          <label id="outline-label">Outline
             <select id="compare"><option value="dry">Frictionless</option><option value="modulus">Other stiffness</option><option value="none">Off</option></select>
           </label>
         </div>
         <div class="instrument-body">
           <div class="canvas">
             <svg id="impact" class="art" viewBox="0 0 640 320" role="img" aria-label="Measured deformed ball and point forces projected onto the x-z plane"></svg>
+            <div id="material-key" hidden><span class="normal">● Current normal anchor</span><span class="limit">◯ First loaded point</span></div>
             <div class="legend"><span class="normal">Normal N</span><span class="friction">Friction |Fₜ|</span><span class="limit">Limit μN</span><span class="sum">Resultant F</span></div>
             <svg id="load-chart" class="plot" viewBox="0 0 640 130" role="img" aria-label="History of normal force, tangential force and the friction limit, in newtons"></svg>
             <div class="under scrub" id="impact-time"></div>
@@ -159,6 +170,7 @@
         <p><b>Figure 3.</b> Select a time on the chart or use the slider’s arrow keys. After the initial state, each sample shows the last of four 1/960 s steps. The floor receives opposite forces. The dashed outline shows the selected comparison at the same time.</p>
         <div class="links"><a id="impact-input" href="glancing.json" download>Input JSON</a><a id="frame-link" href="#forces">Frame link</a><a data-live="glancing" href="../demo/?scene=glancing&amp;contacts=1">Inspect in 3D ↗</a></div>
       </div>
+      <p class="wide"><b>Follow the first point.</b> In <a href="?view=material&amp;frame=25&amp;mu=0.3#forces">Material points</a>, the gold ring follows the point that first carried a recorded load. At 104.17 ms for the 3 kPa ball with μ = 0.3, that point has risen 1.51 mm above the pad. The normal anchor has moved from X = 0.20 mm to X = 11.64 mm on the rest shape. The right view follows the ball horizontally. The markers coincide at first load.</p>
       <div class="compare-slip" id="slip">
         <div class="compare-text">
           <h3>How can friction reverse?</h3>
@@ -265,7 +277,8 @@
         <div class="steps detail">
           <p><b>Drive a material mode.</b> In the wave, two linear modes displace z by a sine and cosine of X. Their driven amplitudes combine into <var>0.006 sin(20π X + 1.2π t)</var> metres. The phase speed is −60 mm/s. The vertical material speed is at most 22.62 mm/s. Surface tilt gives the normal force a horizontal component, and friction follows relative material motion.</p>
           <p><b>Move a boundary through fixed material.</b> A difference field cuts a cylinder out of a box using <var>max(f<sub>box</sub>, −f<sub>cylinder</sub>)</var>. A driven offset moves the cylinder at +120 mm/s. Its empty displacement mode leaves slab material in place. The shader samples the explicit change near the end of the step at a fixed rest stencil to avoid counting the material motion twice.</p>
-          <p><b>Let the solver deform the body.</b> In the impact above the free coordinate <var>s</var> scales the local axes by <var>(e<sup>−s/2</sup>, e<sup>−s/2</sup>, e<sup>s</sup>)</var>. Their product is one. At the most compressed sample for μ = 0.3, <var>s ≈ −0.469</var> and the original 60 mm axial diameter becomes 37.5 mm. Contact can do work on that mode. Elasticity pushes it back toward rest. This is a reduced deformation model with one shape coordinate.</p>
+          <p><b>Let the solver deform the body.</b> In the impact above the free coordinate <var>s</var> scales the local axes by <var>(e<sup>−s/2</sup>, e<sup>−s/2</sup>, e<sup>s</sup>)</var>. Their product is one. At the most compressed sample for μ = 0.3 and E = 3 kPa, <var>s ≈ −0.469</var> and the original 60 mm axial diameter becomes 37.5 mm. The largest inverse stretch is then about 1.60. A distance of 1 mm in the rest shape, measured on the pole axis, corresponds to just 0.626 mm in the world.</p>
+          <p><b>Try another material.</b> Choose a stiffness and a friction coefficient in the <a href="#impact-lab">impact experiment</a>. Download <b>Input JSON</b>, edit <code>material.E</code> in pascals and choose <b>Load JSON</b> in the <a data-demo-link href="../demo/">WebGPU demo</a>. The <code>exp_diag</code> mode is free to respond to forces within the coordinate limits.</p>
         </div>
       </details>
     </section>
