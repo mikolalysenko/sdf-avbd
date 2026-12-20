@@ -1,0 +1,358 @@
+{
+  "revision": "b0a4b7f",
+  "date": "2026-12-20",
+  "gpu": "Apple M6",
+  "sleeping": false,
+  "scenes": [
+    {
+      "id": "01_crossed_lenses",
+      "steps": 720,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 2160,
+        "carried": 1922,
+        "search": 238,
+        "swept": 0,
+        "seeds": 2387,
+        "rows": 5238
+      },
+      "broadMs": {
+        "p50": 0.012832,
+        "p95": 0.013959
+      },
+      "narrowMs": {
+        "p50": 0.05254,
+        "p95": 0.216573
+      },
+      "combinedMs": {
+        "p50": 0.065496,
+        "p95": 0.230736
+      }
+    },
+    {
+      "id": "02_bowl_and_jacks",
+      "steps": 840,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 51523,
+        "carried": 13404,
+        "search": 9754,
+        "swept": 783,
+        "seeds": 48618,
+        "rows": 32750
+      },
+      "broadMs": {
+        "p50": 0.012499,
+        "p95": 0.035541
+      },
+      "narrowMs": {
+        "p50": 0.187663,
+        "p95": 0.30749
+      },
+      "combinedMs": {
+        "p50": 0.200164,
+        "p95": 0.352281
+      }
+    },
+    {
+      "id": "03_gyroid_sorter",
+      "steps": 720,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 3238,
+        "carried": 659,
+        "search": 2579,
+        "swept": 23,
+        "seeds": 30225,
+        "rows": 10326
+      },
+      "broadMs": {
+        "p50": 0.010833,
+        "p95": 0.022
+      },
+      "narrowMs": {
+        "p50": 0.119039,
+        "p95": 0.223914
+      },
+      "combinedMs": {
+        "p50": 0.129831,
+        "p95": 0.24633
+      }
+    },
+    {
+      "id": "04_vthread_nut_and_bolt",
+      "steps": 1680,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 1680,
+        "carried": 122,
+        "search": 1558,
+        "swept": 0,
+        "seeds": 24920,
+        "rows": 13440
+      },
+      "broadMs": {
+        "p50": 0.00675,
+        "p95": 0.008667
+      },
+      "narrowMs": {
+        "p50": 0.124498,
+        "p95": 0.162415
+      },
+      "combinedMs": {
+        "p50": 0.131123,
+        "p95": 0.171082
+      }
+    },
+    {
+      "id": "05_mechanical_clock",
+      "steps": 1440,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 2880,
+        "carried": 0,
+        "search": 2880,
+        "swept": 1178,
+        "seeds": 32182,
+        "rows": 10469
+      },
+      "broadMs": {
+        "p50": 0.006166,
+        "p95": 0.015083
+      },
+      "narrowMs": {
+        "p50": 0.119165,
+        "p95": 0.265579
+      },
+      "combinedMs": {
+        "p50": 0.12529,
+        "p95": 0.281288
+      }
+    },
+    {
+      "id": "06_all_terrain_car",
+      "steps": 768,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 3840,
+        "carried": 12,
+        "search": 3707,
+        "swept": 2653,
+        "seeds": 47314,
+        "rows": 23110
+      },
+      "broadMs": {
+        "p50": 0.009666,
+        "p95": 0.019375
+      },
+      "narrowMs": {
+        "p50": 0.121831,
+        "p95": 0.188288
+      },
+      "combinedMs": {
+        "p50": 0.131414,
+        "p95": 0.204997
+      }
+    },
+    {
+      "id": "07_squishy_toy_stack",
+      "steps": 900,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 13776,
+        "carried": 4507,
+        "search": 9166,
+        "swept": 0,
+        "seeds": 56995,
+        "rows": 12111
+      },
+      "broadMs": {
+        "p50": 0.010042,
+        "p95": 0.016583
+      },
+      "narrowMs": {
+        "p50": 0.145457,
+        "p95": 0.198497
+      },
+      "combinedMs": {
+        "p50": 0.155331,
+        "p95": 0.213913
+      }
+    },
+    {
+      "id": "08_portable_hole_and_wave",
+      "steps": 960,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 4132,
+        "carried": 0,
+        "search": 2874,
+        "swept": 0,
+        "seeds": 21235,
+        "rows": 5074
+      },
+      "broadMs": {
+        "p50": 0.009749,
+        "p95": 0.010791
+      },
+      "narrowMs": {
+        "p50": 0.125623,
+        "p95": 0.158206
+      },
+      "combinedMs": {
+        "p50": 0.136123,
+        "p95": 0.16908
+      }
+    },
+    {
+      "id": "09_conservation_oracles",
+      "steps": 480,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 345,
+        "carried": 0,
+        "search": 180,
+        "swept": 0,
+        "seeds": 2365,
+        "rows": 935
+      },
+      "broadMs": {
+        "p50": 0.007,
+        "p95": 0.010041
+      },
+      "narrowMs": {
+        "p50": 0.012,
+        "p95": 0.146915
+      },
+      "combinedMs": {
+        "p50": 0.019041,
+        "p95": 0.156873
+      }
+    },
+    {
+      "id": "10_chains_squash_and_scale",
+      "steps": 1440,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 5201,
+        "carried": 4071,
+        "search": 1130,
+        "swept": 0,
+        "seeds": 12050,
+        "rows": 35441
+      },
+      "broadMs": {
+        "p50": 0.011083,
+        "p95": 0.024832
+      },
+      "narrowMs": {
+        "p50": 0.103123,
+        "p95": 0.158872
+      },
+      "combinedMs": {
+        "p50": 0.113956,
+        "p95": 0.172664
+      }
+    },
+    {
+      "id": "11_deformable_zoo_pile",
+      "steps": 960,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 339418,
+        "carried": 95902,
+        "search": 158452,
+        "swept": 1029,
+        "seeds": 199295,
+        "rows": 366591
+      },
+      "broadMs": {
+        "p50": 0.019833,
+        "p95": 0.027959
+      },
+      "narrowMs": {
+        "p50": 0.179247,
+        "p95": 0.267537
+      },
+      "combinedMs": {
+        "p50": 0.199038,
+        "p95": 0.289495
+      }
+    },
+    {
+      "id": "12_thin_plates_and_cards",
+      "steps": 480,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 9729,
+        "carried": 4376,
+        "search": 4602,
+        "swept": 538,
+        "seeds": 55322,
+        "rows": 54589
+      },
+      "broadMs": {
+        "p50": 0.013333,
+        "p95": 0.0195
+      },
+      "narrowMs": {
+        "p50": 0.194164,
+        "p95": 0.322245
+      },
+      "combinedMs": {
+        "p50": 0.207539,
+        "p95": 0.345495
+      }
+    },
+    {
+      "id": "13_gyroid_blocks_16k",
+      "steps": 192,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 9806945,
+        "carried": 3362544,
+        "search": 1291495,
+        "swept": 1751,
+        "seeds": 5332876,
+        "rows": 17979425
+      },
+      "broadMs": {
+        "p50": 0.076165,
+        "p95": 0.08579
+      },
+      "narrowMs": {
+        "p50": 0.799071,
+        "p95": 1.733099
+      },
+      "combinedMs": {
+        "p50": 0.875194,
+        "p95": 1.809306
+      }
+    },
+    {
+      "id": "14_gyroid_stack_100k",
+      "steps": 180,
+      "ticksPerStep": 1,
+      "sums": {
+        "candidates": 38281236,
+        "carried": 33253903,
+        "search": 3137963,
+        "swept": 4226,
+        "seeds": 18797570,
+        "rows": 91847788
+      },
+      "broadMs": {
+        "p50": 0.434784,
+        "p95": 0.447576
+      },
+      "narrowMs": {
+        "p50": 3.586529,
+        "p95": 4.342518
+      },
+      "combinedMs": {
+        "p50": 4.021481,
+        "p95": 4.777385
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "glancing",
+  "title": "Oblique impact with a free axial mode",
+  "dt": 0.0010416666666666667,
+  "duration": 0.25,
+  "output_hz": 240,
+  "gravity": [0, 0, -9.81],
+  "bodies": [
+    {
+      "name": "pad",
+      "motion": "static",
+      "pos": [0, 0, -0.02],
+      "shape": { "type": "box", "half": [0.25, 0.12, 0.02] },
+      "mu": 0.3
+    },
+    {
+      "name": "drop",
+      "motion": "dynamic",
+      "pos": [-0.06, 0, 0.06],
+      "vel": [0.7, 0, 0],
+      "shape": { "type": "sphere", "r": 0.03 },
+      "mass": 0.12,
+      "mu": 0.3,
+      "material": { "E": 3000, "nu": 0.3 },
+      "modes": [{ "type": "exp_diag", "g": [-0.5, -0.5, 1] }],
+      "coords": [{ "min": -1, "max": 1 }]
+    }
+  ],
+  "checks": []
+}

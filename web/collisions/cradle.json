@@ -1,0 +1,33 @@
+{
+  "format": "sdp-scenario-2",
+  "id": "cradle",
+  "title": "Two separated contacts on one nonconvex body",
+  "dt": 0.004166666666666667,
+  "duration": 0.2,
+  "output_hz": 240,
+  "gravity": [0, 0, -9.81],
+  "bodies": [
+    {
+      "name": "cradle",
+      "motion": "static",
+      "pos": [0, 0, 0],
+      "mu": 0,
+      "shape": {
+        "type": "union",
+        "children": [
+          { "offset": [-0.026, 0, 0], "shape": { "type": "sphere", "r": 0.032 } },
+          { "offset": [0.026, 0, 0], "shape": { "type": "sphere", "r": 0.032 } }
+        ]
+      }
+    },
+    {
+      "name": "top",
+      "motion": "dynamic",
+      "pos": [0, 0, 0.051846],
+      "shape": { "type": "sphere", "r": 0.026 },
+      "mu": 0,
+      "mass": 0.2
+    }
+  ],
+  "checks": []
+}
