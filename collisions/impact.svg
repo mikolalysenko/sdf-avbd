@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" width="600" height="360" role="img" aria-labelledby="title desc">
+  <title id="title">Forces on an elastic ball at 104 milliseconds</title>
+  <desc id="desc">The ball has compressed and rotated. The contact force has a vertical component of 6.31 newtons and a leftward component of 1.89 newtons.</desc>
+  <defs>
+    <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+      <path d="M30 0H0V30" fill="none" stroke="#22364a"/>
+    </pattern>
+    <radialGradient id="ball" cx="38%" cy="30%" r="80%">
+      <stop stop-color="#275f94"/><stop offset="1" stop-color="#142e4b"/>
+    </radialGradient>
+    <pattern id="floor" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+      <rect width="11" height="11" fill="#4e301f"/><path d="M0 0V11" stroke="#855336" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="360" fill="#0b1621"/><rect width="600" height="360" fill="url(#grid)"/>
+  <rect y="296" width="600" height="64" fill="url(#floor)"/><path d="M0 296H600" stroke="#ffac77" stroke-width="3"/>
+  <g transform="translate(248 216) rotate(11.77)">
+    <ellipse rx="151.72" ry="75.07" fill="url(#ball)" stroke="#81bcff" stroke-width="3"/>
+    <path d="M-82 -63V63 M0 -75V75 M82 -63V63" fill="none" stroke="#81bcff" opacity=".45" stroke-width="2"/>
+    <circle r="6" fill="#f1f5fa"/><circle cy="-75.07" r="7" fill="#81bcff"/>
+  </g>
+  <path d="M232 296V94H292" stroke="#bfccdc" stroke-width="1.7" stroke-dasharray="5 6" fill="none"/>
+  <path d="M292 296V103" stroke="#50e4ca" stroke-width="6"/><path d="M292 94l-9 18h18z" fill="#50e4ca"/>
+  <path d="M292 296H242" stroke="#ffb666" stroke-width="6"/><path d="M232 296l17 -9v18z" fill="#ffb666"/>
+  <path d="M292 296L235 104" fill="none" stroke="white" stroke-dasharray="7 7" stroke-width="3"/>
+  <path d="M232 94l-2 16 12 -4z" fill="white"/>
+  <circle cx="292" cy="296" r="7" fill="white" stroke="#0b1621" stroke-width="2"/>
+  <g font-family="system-ui,sans-serif" font-size="21" font-weight="600">
+    <text x="312" y="98" fill="#50e4ca">6.31 N normal</text>
+    <text x="34" y="276" fill="#ffb666">1.89 N friction</text>
+  </g>
+  <g font-family="monospace" font-size="17">
+    <text x="30" y="40" fill="#a8defd">μ = 0.30</text>
+    <text x="570" y="40" fill="#bbcadb" text-anchor="end">t = 104.17 ms</text>
+    <text x="316" y="334" fill="#ffe3c7">contact point</text>
+    <path d="M292 306v22h15" fill="none" stroke="#ffe3c7" stroke-width="1.5"/>
+  </g>
+</svg>

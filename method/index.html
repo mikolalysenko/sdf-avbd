@@ -57,7 +57,8 @@
   <a class="brand" href="../index.html">Signed Distance Physics</a>
   <nav>
     <a href="../demo/index.html">Live demo</a>
-    <a href="index.html" aria-current="page">How contact works</a>
+    <a href="index.html" aria-current="page">Method</a>
+    <a href="../collisions/">Collisions</a>
     <a href="../results/index.html">Results</a>
     <a href="../benchmarks/index.html">Replays</a>
     <a href="../scenes/index.html">Scenes</a>
@@ -70,14 +71,14 @@
 <section class="page-head">
   <p class="kicker">The contact method</p>
   <h1>Where do two functions touch?</h1>
-  <p class="lead">A body in this engine is a function of position: negative inside, positive outside, and never
-    changing faster than distance does. A torus, a gyroid lattice, a threaded bolt and a mesh baked into a grid are
+  <p class="lead">Each body has a field that is negative inside and positive outside. An exact signed distance field changes by at most the distance travelled. General expressions and deformed fields need scale bounds. A torus, a gyroid lattice, a threaded bolt and a mesh baked into a grid are
     all the same thing to the contact code. It may evaluate each body's function at a point and take its gradient,
     and nothing else. This page follows one pair of bodies through every stage, then shows what the GPU does with a
     hundred thousand of them.</p>
 </section>
 
 <section>
+  <p class="prose"><a href="../collisions/">Inspect a recorded 3D search</a>, <a href="../collisions/#forces">compare friction forces</a> or <a href="../collisions/#motion">follow an animated field</a>. The diagrams use measurements from the GPU kernels.</p>
   <h2>One pair, start to finish</h2>
   <p class="prose dim">The picture below is the algorithm running, not a drawing of it: drag shape B and every stage
     is recomputed at the new pose. It is the two-dimensional reduction from the
@@ -106,6 +107,7 @@
 
 <section>
   <h2>What the GPU does with it</h2>
+  <p class="prose">The plots below sample individual steps. The <a href="../collisions/#timing">collision profile</a> gives cumulative counts and per-step timing percentiles for all 14 scenes.</p>
   <p class="prose">Searching every pair on every step would be far too slow: a workgroup of GPU threads per pair is
     the expensive stage. The engine sorts the pairs first. These are its own counters, read from the GPU along a run
     of the real 3D scenes: of the pairs the broad phase proposes, how many are <b>dropped</b> by the box tests and

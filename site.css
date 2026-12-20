@@ -86,6 +86,27 @@ footer.site .wrap { display: flex; flex-wrap: wrap; gap: 6px 24px; }
 .tile .value small { font-size: 16px; font-weight: 500; color: var(--dim); }
 .tile .note { font-size: 13px; color: var(--dim); margin-top: 4px; }
 
+/* Keep the four summary figures together before the first illustrated result. */
+@media (max-width: 890px) {
+  #tiles.grid.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+@media (max-width: 480px) {
+  #tiles .tile { display: grid; align-content: start; padding: 12px; }
+  #tiles .label { line-height: 1.35; color: #b0bfcd; }
+  #tiles .value { font-size: clamp(21px, 6vw, 26px); }
+  #tiles .value small { font-size: 13px; color: #b0bfcd; }
+  #tiles .note { font-size: 12.5px; line-height: 1.4; color: #b0bfcd; }
+  header.site .wrap { padding-block: 6px; gap: 3px 12px; }
+  header.site nav a { padding-inline: 7px; }
+  section.page-head { padding-top: 26px; }
+}
+
+@media (max-width: 369px) {
+  #tiles .tile { padding-inline: 8px; }
+  #tiles .label { min-height: 2.7em; }
+  #tiles .value small { font-size: 12px; }
+}
+
 /* media */
 .angles { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .angles button { cursor: pointer; font: inherit; font-size: 14px; padding: 4px 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 7px; }

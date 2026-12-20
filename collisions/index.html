@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>From signed distance fields to contact forces · Signed Distance Physics</title>
+  <meta name="description" content="Inspect a GPU contact search, change friction in a soft impact and compare a travelling wave with a moving cutout. Includes measured results for 14 WebGPU scenes.">
+  <meta property="og:title" content="From signed distance fields to contact forces">
+  <meta property="og:description" content="A visual guide to SDF–SDF collision detection, friction and deformable contact. Step through the GPU measurements in any modern browser.">
+  <meta property="og:image" content="https://mikolalysenko.github.io/sdf-avbd/collisions/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A compressed ball with a 6.31 N upward force and 1.89 N of leftward friction.">
+  <meta property="og:url" content="https://mikolalysenko.github.io/sdf-avbd/collisions/">
+  <meta property="og:type" content="article">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1420'/%3E%3Ccircle cx='13' cy='13.5' r='7.5' fill='none' stroke='%23338ced' stroke-width='3'/%3E%3Ccircle cx='20' cy='19.5' r='6' fill='none' stroke='%23e76624' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body data-demo="../demo/" data-results="../results/">
+  <a href="#main" class="skip">Skip to the guide</a>
+  <header class="mast">
+    <nav class="wrap" aria-label="Site">
+      <a class="brand" href="../" data-home><svg viewBox="0 0 32 28" aria-hidden="true"><circle cx="11" cy="12" r="9"/><circle cx="21" cy="16" r="8"/></svg>Signed Distance Physics</a>
+      <a class="desktop" data-demo-link href="../demo/">Live demo</a>
+      <a class="desktop" data-results-link href="../results/">Results</a>
+      <a class="desktop" href="https://github.com/mikolalysenko/sdf-avbd">Source</a>
+      <a class="pdf" href="sdf-contact.pdf">Read PDF <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main class="wrap" id="main">
+    <div class="intro">
+      <p class="eyebrow">SDF–SDF collision detection <span> / </span> Interactive guide</p>
+      <h1>From two fields to contact forces</h1>
+      <p class="lead">What holds a ball in a hollow? Follow a GPU contact search, change the friction in a soft impact and watch a moving floor carry a ball. The recorded figures run without WebGPU.</p>
+      <nav class="contents" aria-label="In this guide">
+        <a href="#search">01 Search</a><a href="#sweep">02 Fast motion</a><a href="#forces">03 Friction</a><a href="#motion">04 Moving fields</a><a href="#results">05 Results</a>
+      </nav>
+    </div>
+    <p id="error" role="alert" hidden></p>
+    <noscript>The interactive figures need JavaScript. <a href="sdf-contact.pdf">Open the illustrated PDF.</a></noscript>
+
+    <section id="search" class="opening" aria-label="One pair, two contact points">
+      <p class="fallback" hidden>WebGPU is unavailable here. Explore the recorded 3D measurements below.</p>
+      <div class="instrument" id="search-lab">
+        <div class="rail" role="group" aria-label="Contact search stage" id="stages">
+          <button aria-pressed="true"><i>01</i>Fields</button><button aria-pressed="false"><i>02</i>Bounds</button>
+          <button aria-pressed="false"><i>03</i>Seeds</button><button aria-pressed="false"><i>04</i>Contacts</button>
+          <button aria-pressed="false"><i>05</i>Forces</button>
+        </div>
+        <div class="instrument-body">
+          <div class="canvas">
+            <svg id="section" class="art" viewBox="0 0 640 414" role="img" aria-label="Cross section of a ball on a nonconvex cradle"></svg>
+            <div id="stage-controls" class="under" aria-label="Figure controls"></div>
+          </div>
+          <div class="readout">
+            <div id="stage-story" aria-live="polite"></div>
+            <div class="stepper">
+              <button id="back" title="Previous stage" aria-label="Previous stage" disabled>←</button>
+              <button id="next" class="primary">See the bound →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="caption">
+        <p><b>Figure 1.</b> Central section and projected 3D measurements from the first step of a 0.2 kg ball. Dimensions in mm. The square grids illustrate the bound separately from the GPU’s 3D search.</p>
+        <div class="links"><a href="cradle.json" download>Input JSON</a><a data-live="cradle" href="../demo/?scene=cradle&amp;contacts=1">Run in 3D ↗</a></div>
+      </div>
+      <div class="columns">
+        <div>
+          <p class="eyebrow">01 / Find the pair</p>
+          <h2>Which gap are we measuring?</h2>
+          <p>A signed distance field (SDF) returns zero on the surface, a negative value inside and a positive value outside. For an exact SDF the magnitude is the distance to the nearest surface.</p>
+          <p>At any trial point <var>p</var>, the larger field value tells us which body is farther from containing that point. Minimize the larger value, then double it.</p>
+          <div class="equation">G = min<sub>p</sub> 2 max(<span class="blue">d<sub>A</sub>(p)</span>, <span class="orange">d<sub>B</sub>(p)</span>)</div>
+          <p>For separated solids the midpoint of a shortest connecting segment is half a gap from each. No point can be closer to both, by the triangle inequality. For intersecting solids, a point with two negative values proves overlap. The negative score need not equal a minimum translation that separates the bodies.</p>
+        </div>
+        <div>
+          <p class="eyebrow">Across many bodies</p>
+          <h2>Where the GPU saves work</h2>
+          <ol class="pipeline">
+            <li><b>Predict motion.</b> Bound the swept bodies with boxes. A spatial hash with four cell widths, each four times the previous one, finds candidate pairs. Oversized bodies use a separate list.</li>
+            <li><b>Probe both ways.</b> If a conservative distance to A at B’s bounding centre exceeds B’s radius plus a margin, B cannot reach A there. Also test A against B. Fast motion needs the swept path.</li>
+            <li><b>Reuse material points.</b> Reconstruct and polish up to eight cached witness pairs. Slow relative motion, roughly below 0.5% of the pair’s feature scale, can skip a full search. Separation tests, cache validity and staggered refreshes also matter.</li>
+            <li><b>Search again when needed.</b> A GPU workgroup subdivides promising cells for new pairs, large motions and changing surfaces. Several local minima can yield independent contacts for one pair.</li>
+          </ol>
+        </div>
+      </div>
+      <details id="polish">
+        <summary>Inside the 3D search, from branch and bound to a sharp crease</summary>
+        <p><b>Branch and bound.</b> Start in the overlap of the pair’s search boxes. The best score seen so far is an upper bound on the minimum. A cell’s centre score minus twice its half-diagonal gives a lower bound for exact SDFs. If that lower bound cannot reach the search threshold, discard the cell. Subdivide surviving cells and repeat. A tolerance around the best score keeps nearby patches in play.</p>
+        <p>The interactive grid tests for overlap at a threshold of zero. The solver also looks for nearby contacts before impact. It keeps a finite number of candidates, favours low scores and spreads the seeds. The cradle needs both patches. A single deepest point would leave a sideways force on the ball.</p>
+        <div class="columns detail">
+          <div>
+            <h3>Conservative bounds and local estimates</h3>
+            <p>For a field with a valid Lipschitz constant <var>L</var>, a positive value <var>f</var> gives a lower bound <var>f/L</var> on distance to its zero set. A world-space bound for a deformed body must include the maximum inverse stretch over the region. For two 1-Lipschitz fields the maximum stays 1-Lipschitz. Doubling it gives the <var>2r</var> allowance in the grid.</p>
+            <p>During refinement, <var>f / ‖∇f‖</var> estimates distance along a local normal. That quotient alone cannot certify a whole cell. The shader uses scale bounds, slack and clamped gradients. Its finite work queues and bounded refinement make this an approximate search for general expressions and maps.</p>
+          </div>
+          <div>
+            <h3>Four samples around a corner</h3>
+            <p>At a sharp thread flank, an infinitesimal gradient can flip between faces. The shader samples the four unit directions <var>vᵢ</var> of a regular tetrahedron around the trial point. For values <var>dᵢ</var> at <var>p + εvᵢ</var>, it uses the mean and a gradient estimate.</p>
+            <div class="equation">d̄ = Σ dᵢ / 4 &nbsp; &nbsp; ∇d̄ ≈ 3 Σ dᵢ vᵢ / (4ε)</div>
+            <p>The nominal radius is 0.8% of the smaller feature scale. Polishing balances the two values and reduces the score along the equal-value surface. Near a crease a second stencil at 0.75ε estimates the leading gap bias. Extrapolation toward zero radius reduces the artificial clearance that smoothing can introduce.</p>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section class="chapter" id="sweep">
+      <p class="eyebrow">02 / Fast motion</p>
+      <h2>A 75 mm step through a 3 mm shell</h2>
+      <p class="lead">The pellet starts clear of the shield and would finish clear on the other side. Drag the marker along its unconstrained path. Either endpoint alone misses the crossing.</p>
+      <div class="instrument small-lab">
+        <div class="canvas">
+          <svg id="crossing-art" class="art" viewBox="0 0 640 256" role="img" aria-label="A pellet moving toward and through a curved shield along the predicted path"></svg>
+          <div class="under scrub"><input type="range" min="0" max="1000" value="592" id="chord" aria-label="Fraction of predicted step"><output id="fraction" for="chord"></output></div>
+        </div>
+        <div class="readout">
+          <p class="eyebrow">Scene 12 / Step 3</p>
+          <h3>The guard backs up</h3>
+          <p>At 18 m/s and 240 steps/s, the centre would cross from −55 to +20 mm. The GPU selected a search pose <b>59.2%</b> along that chord. The same two fields are searched there, keeping the contact on the entry side.</p>
+          <div class="buttons" id="sweep-presets"><button>Start</button><button>Search pose</button><button>End</button></div>
+        </div>
+      </div>
+      <div class="caption">
+        <p><b>Figure 2.</b> The dashed line is a prediction. The marker at the search pose records the guard decision for <code>pellet_1</code>. The pellet never follows the full dashed line in the solve.</p>
+        <div class="links"><a data-live="12_thin_plates_and_cards" href="../demo/?scene=12_thin_plates_and_cards&amp;contacts=1">Run in 3D ↗</a></div>
+      </div>
+      <p class="wide">The guard samples interpolated poses before refinement. Up to 64 time samples and 11 spatial probes per time look for an early approach and a change of surface side. They give a place to search, with no guarantee of an exact time of impact. Independently, the verifier found <b>0 of 6</b> pellet centres outside the catch region at 2 s. That check concerns final containment.</p>
+    </section>
+
+    <section class="chapter" id="forces">
+      <p class="fallback" hidden>WebGPU is unavailable here. The recorded force display works on this device.</p>
+      <p class="eyebrow">03 / From a contact to a force</p>
+      <h2>Why does the ball start spinning?</h2>
+      <p class="lead">A 120 g elastic ball arrives moving right at 0.70 m/s. At first contact the floor pushes up, friction pulls left and the off-centre force turns the ball. Change friction or stiffness to compare eight GPU runs at the same instant.</p>
+      <div class="instrument" id="impact-lab">
+        <div id="impact-view" class="rail" role="group" aria-label="Impact view">
+          <button aria-pressed="true">Contact forces</button><button aria-pressed="false">Material points</button>
+        </div>
+        <div class="toolbar">
+          <div class="buttons" id="friction" role="group" aria-label="Friction coefficient on both bodies">
+            <span>Friction μ</span><button aria-pressed="false">0</button><button aria-pressed="false">0.1</button><button aria-pressed="true">0.3</button><button aria-pressed="false">0.6</button>
+          </div>
+          <div class="buttons" id="modulus" role="group" aria-label="Young’s modulus of the ball">
+            <span>Stiffness E</span><button data-e="3000" aria-pressed="true">3 kPa</button><button data-e="6000" aria-pressed="false">6 kPa</button>
+          </div>
+          <label id="outline-label">Outline
+            <select id="compare"><option value="dry">Frictionless</option><option value="modulus">Other stiffness</option><option value="none">Off</option></select>
+          </label>
+        </div>
+        <div class="instrument-body">
+          <div class="canvas">
+            <svg id="impact" class="art" viewBox="0 0 640 320" role="img" aria-label="Measured deformed ball and point forces projected onto the x-z plane"></svg>
+            <div id="material-key" hidden><span class="normal">● Current normal anchor</span><span class="limit">◯ First loaded point</span></div>
+            <div class="legend"><span class="normal">Normal N</span><span class="friction">Friction |Fₜ|</span><span class="limit">Limit μN</span><span class="sum">Resultant F</span></div>
+            <svg id="load-chart" class="plot" viewBox="0 0 640 130" role="img" aria-label="History of normal force, tangential force and the friction limit, in newtons"></svg>
+            <div class="under scrub" id="impact-time"></div>
+            <div class="toolbar events" id="impact-presets" role="group" aria-label="Jump to an output frame">
+          <span>Inspect</span>
+          <button data-index="18">Approach</button><button data-index="19">First load</button><button data-index="20">Unloaded row</button>
+          <button data-index="25" id="peak">Flattest</button><button data-index="27">Later load</button><button data-index="32">Rebound</button>
+        </div>
+          </div>
+          <div class="readout" id="loads"></div>
+        </div>
+
+      </div>
+      <div class="caption">
+        <p><b>Figure 3.</b> Select a time on the chart or use the slider’s arrow keys. After the initial state, each sample shows the last of four 1/960 s steps. The floor receives opposite forces. The dashed outline shows the selected comparison at the same time.</p>
+        <div class="links"><a id="impact-input" href="glancing.json" download>Input JSON</a><a id="frame-link" href="#forces">Frame link</a><a data-live="glancing" href="../demo/?scene=glancing&amp;contacts=1">Inspect in 3D ↗</a></div>
+      </div>
+      <p class="wide"><b>Follow the first point.</b> In <a href="?view=material&amp;frame=25&amp;mu=0.3#forces">Material points</a>, the gold ring follows the point that first carried a recorded load. At 104.17 ms for the 3 kPa ball with μ = 0.3, that point has risen 1.51 mm above the pad. The normal anchor has moved from X = 0.20 mm to X = 11.64 mm on the rest shape. The right view follows the ball horizontally. The markers coincide at first load.</p>
+      <div class="compare-slip" id="slip">
+        <div class="compare-text">
+          <h3>How can friction reverse?</h3>
+          <p>At 104.17 ms with μ = 0.3, both centres move right at about 0.38 m/s. Spin and deformation move the bottom of the stiffer ball to the left fast enough to reverse its slip. Friction points right on that ball and left on the softer one.</p>
+          <button id="reverse" class="primary">Show this instant</button>
+        </div>
+        <div>
+          <p class="eyebrow" id="compare-stamp"></p>
+          <table id="contributions" aria-label="Signed horizontal components of relative motion and friction at two stiffnesses">
+            <thead><tr><th scope="col">Along x</th><th scope="col">3 kPa</th><th scope="col">6 kPa</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p class="explain">Positive means right. Add the three velocities at the material anchors to obtain the slip along x. A dash means there is no contact row.</p>
+        </div>
+      </div>
+      <p class="wide"><b>Try doubling Young’s modulus.</b> At μ = 0.3, <a href="?mu=0.3&amp;E=3000&amp;frame=25&amp;outline=modulus#forces">the softer ball</a> reaches a minimum axial diameter of 37.53 mm at 104.17 ms. <a href="?mu=0.3&amp;E=6000&amp;frame=23&amp;outline=modulus#forces">The stiffer ball</a> reaches 44.14 mm at 95.83 ms. Press <b>Flattest</b> after changing a setting to find that run’s minimum.</p>
+      <div class="columns">
+        <div>
+          <h3>1. A row can carry zero force</h3>
+          <p>The detector outputs two material witnesses, one shared world point <var>p*</var>, a signed gap and a normal <var>n</var> from B toward A. Here A is the ball. A nearby pair can be kept for the next solve, even with a positive gap.</p>
+          <p>The solver carries both anchors with their bodies and projects their separation onto <var>n</var>. It accounts for overlap already present at the start of the step. Call the resulting normal residual <var>Cₙ</var>. For an ordinary row the normal multiplier update is</p>
+          <div class="equation">λₙ ← min(0, λₙ + kₙ Cₙ) &nbsp; &nbsp; <span class="normal">N = −λₙ</span></div>
+          <p>A closing error makes the signed multiplier more negative. The clamp lets the bodies separate without pulling them back together. At 83.33 ms with μ = 0.3 and E = 3 kPa the recorded gap is +0.261 mm and the row carries 0 N.</p>
+        </div>
+        <div>
+          <h3>2. Friction has a budget</h3>
+          <p>Two tangent directions span the contact plane. Project the relative displacement of the remembered sticking anchors onto them to obtain a two-component error <var>Cₜ</var>. Update the tangent multiplier, then project it onto the disk of radius <var>μN</var>.</p>
+          <div class="equation">λₜ ← proj<sub>‖·‖ ≤ μN</sub>(λₜ + kₜ Cₜ)<br><span class="friction">Fₜ = −λₜ₁ t₁ − λₜ₂ t₂</span></div>
+          <p>Here μ is the geometric mean of the two coefficients. Sticking can transmit a nonzero force with very little slip. A trial force outside the disk is clipped. The engine updates the sticking anchors as contact slides.</p>
+          <p>For the 3 kPa ball at 79.17 ms, 0.3 × 11.39 = <b>3.42 N</b>. At 112.5 ms the same run uses <b>0.51 N</b> of its 1.55 N budget. The solver uses accumulated displacement. The slip measured at the end of a step can already have changed sign.</p>
+        </div>
+      </div>
+      <div class="transfer">
+        <div>
+          <p class="eyebrow">3 / One contact, three effects</p>
+          <h3>Where the force goes</h3>
+          <p>Apply the point force at the same world witness on both bodies. This gives equal and opposite forces with no artificial couple. The lever arm <var>r</var> runs from the centre of mass to that witness. The mode derivative <var>u</var> tells how an anchor moves for a unit change of shape.</p>
+          <p>At <a href="?mu=0.3&amp;E=3000&amp;frame=19#forces">the first loaded sample</a> the force on the ball is (−3.42, 0, 11.39) N. Applied 29.35 mm below its centre, this gives a y moment of +0.0998 N·m. The mode load of −0.331 J per unit <var>s</var> favours axial compression.</p>
+        </div>
+        <dl>
+          <div><dt>Translation</dt><dd>F = <span class="normal">N n</span> + <span class="friction">Fₜ</span></dd></div>
+          <div><dt>Rotation</dt><dd>τ = r × F</dd></div>
+          <div><dt>Free mode</dt><dd>Qₛ = uₙ · <span class="normal">N n</span> + uₜ · <span class="friction">Fₜ</span></dd></div>
+        </dl>
+      </div>
+      <details id="avbd">
+        <summary>Inside the solve and what the force arrows measure</summary>
+        <div class="columns detail">
+          <div>
+            <h3>Augmented vertex block descent</h3>
+            <p>The GPU colours the contact graph so independent bodies can update together. For a body with <var>m</var> free coordinates, the local block has three translations, three rotations and <var>m</var> shape changes. The same motion changes the normal gap and both tangential errors.</p>
+            <p>For a contact direction <var>d</var>, the ordinary row on A has derivatives <var>[d, r × d, u₁ · d, …]</var>. The solver combines inertial curvature <var>M/h²</var>, elastic curvature and contact terms such as <var>k JᵀJ</var>. It solves a small linear system for a correction. Subsequent sweeps update the multipliers and adapt stiffness. A driven coordinate follows its program, while a free one responds to the resulting load.</p>
+          </div>
+          <div>
+            <h3>How to read a frame</h3>
+            <p>The gap comes from detection before the solve. The arrows use stored point multipliers after the dual updates, in newtons, and any refreshed contact frame. The moment and mode load project those forces using the displayed pose. The normal and sticking anchors can differ.</p>
+            <p>“Inspect in 3D” reruns the input and pauses at the selected frame. The 3D viewer’s crosses mark normals and tangent axes. Only the guide scales arrows by force magnitude.</p>
+            <p>These samples exclude separate rolling moments, position cleanup and velocity recovery. They do not measure the average force between frames. The graph can miss short peaks, and multiplying one point by the display interval will generally give the wrong impulse. The slip readout uses relative material velocity at the normal anchors.</p>
+          </div>
+        </div>
+      </details>
+    </section>
+    <section class="chapter" id="motion">
+      <p class="eyebrow">04 / Animated and deformable SDFs</p>
+      <h2>Does the surface move with the material?</h2>
+      <p class="lead">A crest travels left while each marked floor particle moves vertically. A hole travels right while its slab stays put. The contact solver needs to know which motion carries the material.</p>
+      <div class="instrument" id="motion-lab">
+        <div class="rail" id="modes" role="group" aria-label="Type of surface motion">
+          <button aria-pressed="true">Travelling wave</button><button aria-pressed="false">Moving cutout</button>
+        </div>
+        <div class="instrument-body">
+          <div class="canvas">
+            <svg id="moving" class="art" viewBox="0 0 640 356" role="img" aria-label="Animated material and position of the ball"></svg>
+            <div class="under scrub" id="motion-time"></div>
+            <div class="toolbar events" id="motion-presets" role="group" aria-label="Inspect a point in the animation"></div>
+          </div>
+          <div class="readout" id="moving-story"></div>
+        </div>
+
+      </div>
+      <div class="caption">
+        <p><b>Figure 4.</b> Two views of the same four-second GPU run, sampled at 60 Hz. The curves show the prescribed geometry. The ball positions, point forces and contact counts come from scene 08.</p>
+        <div class="links"><a data-scene-file="08_portable_hole_and_wave" href="../scenarios/08_portable_hole_and_wave.json">Scene JSON</a><a data-live="08_portable_hole_and_wave" href="../demo/?scene=08_portable_hole_and_wave&amp;contacts=1">Run in 3D ↗</a></div>
+      </div>
+
+      <div class="columns">
+        <div>
+          <h3>Map a point back to the body</h3>
+          <p>Give each material point a rest coordinate <var>X</var>. A deformation <var>Φ</var> changes its local position. A rotation <var>R</var> and translation <var>c</var> put it in the world. To query a world point, undo the pose and invert the deformation, then evaluate the rest field.</p>
+          <div class="equation">x = c + R Φ(X, s)<br>X = Φ⁻¹(Rᵀ(x − c), s)<br>f(x,t) = f₀(X, s, t)</div>
+          <p>Let <var>D = ∂Φ/∂X</var>. The world gradient is <var>R D⁻ᵀ ∇<sub>X</sub>f₀</var>. Normalizing it gives the surface normal. A stretch can change the gradient length, so the composed field generally stops being an exact distance. The inverse must be well defined around the contact.</p>
+        </div>
+        <div>
+          <h3>Carry the right velocity into friction</h3>
+          <p>Differentiate at fixed material label <var>X</var>. A point’s velocity includes translation, rotation and the rate of change of each mode. Both sides contribute to relative motion.</p>
+          <div class="equation">v<sub>mat</sub> = ċ + ω × (x − c) + R Σ (∂Φ/∂sᵢ) ṡᵢ</div>
+          <p>When the field itself changes, the zero set can also move through material. At fixed <var>X</var>, its additional outward normal speed is</p>
+          <div class="equation">v<sub>extra</sub> = −(∂<sub>t</sub>f₀ + Σ ∂<sub>sᵢ</sub>f₀ ṡᵢ) / ‖∇<sub>x</sub>f‖</div>
+          <p>The explicit rate contributes to normal closure. It cannot determine a tangential belt speed. Giving the wave’s phase speed to every particle would introduce a fictitious friction input.</p>
+        </div>
+      </div>
+      <details>
+        <summary>Three ways to animate a field in a scene file</summary>
+        <div class="steps detail">
+          <p><b>Drive a material mode.</b> In the wave, two linear modes displace z by a sine and cosine of X. Their driven amplitudes combine into <var>0.006 sin(20π X + 1.2π t)</var> metres. The phase speed is −60 mm/s. The vertical material speed is at most 22.62 mm/s. Surface tilt gives the normal force a horizontal component, and friction follows relative material motion.</p>
+          <p><b>Move a boundary through fixed material.</b> A difference field cuts a cylinder out of a box using <var>max(f<sub>box</sub>, −f<sub>cylinder</sub>)</var>. A driven offset moves the cylinder at +120 mm/s. Its empty displacement mode leaves slab material in place. The shader samples the explicit change near the end of the step at a fixed rest stencil to avoid counting the material motion twice.</p>
+          <p><b>Let the solver deform the body.</b> In the impact above the free coordinate <var>s</var> scales the local axes by <var>(e<sup>−s/2</sup>, e<sup>−s/2</sup>, e<sup>s</sup>)</var>. Their product is one. At the most compressed sample for μ = 0.3 and E = 3 kPa, <var>s ≈ −0.469</var> and the original 60 mm axial diameter becomes 37.5 mm. The largest inverse stretch is then about 1.60. A distance of 1 mm in the rest shape, measured on the pole axis, corresponds to just 0.626 mm in the world.</p>
+          <p><b>Try another material.</b> Choose a stiffness and a friction coefficient in the <a href="#impact-lab">impact experiment</a>. Download <b>Input JSON</b>, edit <code>material.E</code> in pascals and choose <b>Load JSON</b> in the <a data-demo-link href="../demo/">WebGPU demo</a>. The <code>exp_diag</code> mode is free to respond to forces within the coordinate limits.</p>
+        </div>
+      </details>
+    </section>
+    <section class="chapter" id="results">
+      <p class="eyebrow">05 / Measured results</p>
+      <h2>What the collision tests establish</h2>
+      <p class="lead">All 14 official scenes passed. The 96 executed checks include motion, containment, sampled overlap and whole-step speed. The verifier skipped its velocity consistency check for the two 10 Hz outputs.</p>
+      <div id="evidence" class="instrument">
+        <div class="rail" id="cases" role="group" aria-label="Scene evidence">
+          <button aria-pressed="true">Impact</button><button aria-pressed="false">Threads</button><button aria-pressed="false">Clock</button><button aria-pressed="false">Soft toys</button>
+        </div>
+        <div id="strip"></div>
+        <div id="result-story" aria-live="polite"></div>
+        <div class="instrument-body" id="map">
+          <div class="canvas">
+            <svg id="face" class="art" viewBox="0 0 640 367" role="img" aria-label="Displaced bricks by original position"></svg>
+            <div class="under scrub"><span>Time</span><input id="map-time" type="range" min="0" step="1" aria-label="Impact time"><output for="map-time" id="map-t"></output></div>
+          </div>
+          <div class="readout">
+            <p class="eyebrow">Beyond the visible face</p>
+            <h3><span id="brick-count"></span> displaced bricks</h3>
+            <p>Each square is an original column and course seen from the front. Brighter orange means more bricks along that line of sight have moved at least 50 mm from their starting centres.</p>
+            <p><b id="extent"></b> No brick in layers 13–64 reaches the threshold at any sampled time.</p>
+            <div class="links"><a href="displacements.json" download>Displacement data ↓</a></div>
+          </div>
+        </div>
+      </div>
+      <p class="caption"><span><b>Figure 5.</b> Three views from each run. The impact view is cropped around the strike. Reported penetration uses the verifier’s sampled bodies, frames and surface points. A sample maximum is not a bound over continuous time.</span></p>
+      <h3 class="subhead">How much time does detection take?</h3>
+      <p class="wide">The broad phase finds candidate pairs. The narrow phase spends most of its time deciding which surfaces can touch and building their contact rows. Select a scene to see where its candidates went.</p>
+      <div id="timing" class="instrument">
+        <div class="toolbar">
+          <div class="buttons" id="stat" role="group" aria-label="Percentile"><span>GPU time per step</span><button aria-pressed="true">Median</button><button aria-pressed="false">p95</button></div>
+          <a href="profile.json" download>Timing data ↓</a>
+        </div>
+        <div class="measure">
+          <table id="timings">
+            <caption>GPU milliseconds per nominal step, sleeping off</caption>
+            <thead><tr><th scope="col">Scene</th><th scope="col">Broad</th><th scope="col">Narrow</th><th scope="col">Both</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div id="queue" aria-live="polite"></div>
+        </div>
+      </div>
+      <p class="caption"><span><b>Table 1.</b> Apple M6, native Dawn WebGPU, sleeping off, 11,760 steps. “Both” uses paired step times before taking the percentile. The sum of the two displayed percentiles can differ. Counts include repeat sightings of a pair over time.</span></p>
+      <div class="columns methodology">
+        <div>
+          <h3>Timing boundaries</h3>
+          <p>We timed the spatial hash from clear through query, then the full narrow phase through dispatch preparation for contacts. Prediction builds the swept boxes before these timers. Graph colouring, the solve, later contact refreshes, integration and output are outside them.</p>
+          <p>The instrumented run adds compute-pass boundaries. The official gate uses a separate, uninstrumented whole step. In the December 17 release run, the 102,401-body scene measured <b>7.48 ms</b> against a 45 ms limit. The December 20 profile measured <b>4.02 ms</b> for detection alone. Subtracting them would mix runs.</p>
+        </div>
+        <div>
+          <h3>What was verified</h3>
+          <p>The independent checker reads trajectories. It samples implicit surfaces for penetration and tests scene-specific outcomes. The December 20 repeat passed all 14 scenes and matched all 14 archived binary trajectory hashes on this machine.</p>
+          <p>The force plots and nonconvex cradle are separate diagnostics. The verifier does not certify a continuous force history, a global minimum for arbitrary fields or an identical trajectory on every GPU. The two teaching inputs are outside the official suite.</p>
+        </div>
+      </div>
+      <div class="links resource"><a data-results-link href="../results/">All checks and timings ↗</a><a href="trace.json" download>Figure data ↓</a><a href="https://github.com/mikolalysenko/sdf-avbd/tree/main/scripts/collisions">Reproduce the figures ↗</a></div>
+    </section>
+    <footer>
+      <div>
+        <p class="eyebrow">Sources and further reading</p>
+        <p>The measurements use <a href="https://github.com/mikolalysenko/sdf-avbd/tree/b0a4b7f">build b0a4b7f</a>. See the <a href="https://github.com/mikolalysenko/sdf-avbd/blob/main/signed-distance-physics.md">specification</a>, <a href="https://github.com/mikolalysenko/sdf-avbd/blob/main/src/gpu/wgsl_narrowphase.js">collision kernels</a>, <a href="https://github.com/mikolalysenko/sdf-avbd/blob/main/src/gpu/wgsl_avbd.js">solver</a> and <a href="https://github.com/mikolalysenko/sdf-avbd/blob/main/verify.py">verifier</a>.</p>
+        <p>For the solver method see Giles, Diaz and Yuksel, <a href="https://graphics.cs.utah.edu/research/projects/avbd/">Augmented Vertex Block Descent</a> (2025). For related work on general field pairs see Liu et al., <a href="https://doi.org/10.1016/j.cagd.2024.102305">Real-time collision detection between general SDFs</a> (2024).</p>
+      </div>
+      <a href="#main">Back to top ↑</a>
+    </footer>
+  </main>
+  <script type="module" src="guide.js"></script>
+</body>
+</html>

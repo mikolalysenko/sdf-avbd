@@ -9,6 +9,18 @@
 <link rel="stylesheet" href="../site.css">
 <style>
   .fails { display: grid; gap: 12px; }
+  .result-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 10px; }
+  .result-links a { display: inline-flex; align-items: center; gap: 6px; }
+  .result-links a[download]::after { content: "↓"; }
+  @media (max-width: 540px) {
+    .result-links { font-size: 14px; gap: 4px 18px; padding-bottom: 6px; }
+    .result-links a { min-height: 30px; }
+    #evidence h2 { margin-top: 34px; }
+  }
+  .evidence { padding: 15px; }
+  .evidence img { aspect-ratio: 4/3; margin-bottom: 16px; }
+  .evidence p { margin: 9px 0 10px; }
+  .evidence h3 { line-height: 1.35; }
   .fails .card { padding: 14px 18px; }
   .fails h3 { margin: 0 0 2px; font-size: 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
   .fails h3 a { color: var(--text); }
@@ -109,7 +121,8 @@
   <a class="brand" href="../index.html">Signed Distance Physics</a>
   <nav>
     <a href="../demo/index.html">Live demo</a>
-    <a href="../method/index.html">How contact works</a>
+    <a href="../method/index.html">Method</a>
+    <a href="../collisions/">Collisions</a>
     <a href="index.html" aria-current="page">Results</a>
     <a href="../benchmarks/index.html">Replays</a>
     <a href="../scenes/index.html">Scenes</a>
@@ -120,14 +133,46 @@
 
 <main class="wrap">
 <section class="page-head">
-  <p class="kicker">GPU timing and verification</p>
+  <p class="kicker">GPU benchmarks<span id="measured-on"></span></p>
   <h1>Results</h1>
   <p class="lead" id="lead">Loading the results…</p>
-  <p><a href="../benchmarks/index.html">Replay the first run</a> · <a href="../data/results.json" download>Download all results ↓</a></p>
+  <nav class="result-links" aria-label="Explore results">
+    <a href="../collisions/#timing">Collision timings</a>
+    <a href="../collisions/#results">Impact map</a>
+    <a href="../benchmarks/index.html">Replays</a>
+    <a href="../data/results.json" download>All results (JSON)</a>
+    <a href="../collisions/sdf-contact.pdf" download>Collision guide (PDF)</a>
+  </nav>
 </section>
 
 <section>
   <div class="grid c4" id="tiles"></div>
+</section>
+
+<section id="evidence">
+  <h2>How contact changes motion</h2>
+  <p class="prose">Select a scene to follow the motion across three frames and compare the measured overlap with the limit for that scene.</p>
+  <div class="grid c3">
+    <article class="card evidence">
+      <a href="../collisions/?case=05#results"><img class="shot" width="640" height="480" style="height:auto" src="../collisions/frames/05-1.jpg" alt="Inspect the meshing teeth of the clock at 1.5 seconds"></a>
+      <h3>Clock teeth reverse the rotation</h3>
+      <p class="small">The escape wheel turns at −1.9842 times the barrel rate. Sampled overlap reached 0.276 mm against a 0.300 mm limit.</p>
+      <a href="../collisions/?case=05#results">Inspect the clock →</a>
+    </article>
+    <article class="card evidence">
+      <a href="../collisions/?case=07#results"><img class="shot" width="640" height="480" style="height:auto" src="../collisions/frames/07-1.jpg" alt="See the compressed toy pushing a paddle"></a>
+      <h3>Deforming eyes push a paddle</h3>
+      <p class="small">Compression brings a new surface into contact. The stack settles at 4.32 mm/s RMS, below the 15 mm/s limit.</p>
+      <a href="../collisions/?case=07#results">Inspect the changing shape →</a>
+    </article>
+    <article class="card evidence">
+      <a href="../collisions/?case=14#results"><img class="shot" width="640" height="480" style="height:auto" src="../collisions/frames/14-1.jpg" alt="See the wrecker hit a stack of gyroid bricks"></a>
+      <h3>The impact reaches 12 layers</h3>
+      <p class="small">At 1.5 s, 643 bricks have moved at least 50 mm. The verifier counts the wrecker too, bringing the total to 644.</p>
+      <a href="../collisions/?case=14#results">Explore the impact map →</a>
+    </article>
+  </div>
+  <p class="prose">In a separate <a href="../collisions/#timing">GPU profile of all 14 scenes</a>, collision detection took 4.021 ms at the median on the largest benchmark. The narrow phase alone took 3.587 ms. The official time limits below cover the whole step.</p>
 </section>
 
 <section>
