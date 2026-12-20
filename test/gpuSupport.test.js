@@ -385,10 +385,15 @@ test('A loose SDF bound lands on the face or its raised rails in either rigid so
 
 test('A rolling body keeps traction on a rough support during a second contact', async () => {
   const file = new URL('../scenarios/12_thin_plates_and_cards.json', import.meta.url);
-  const raw = withBystanders(JSON.parse(readFileSync(file, 'utf8')), 300);
+  const source = JSON.parse(readFileSync(file, 'utf8'));
+  // An unfiltered RMS check covers all dynamic bodies in the original scene.
+  // Keep those 16 bodies as the denominator when adding 300 bystanders.
+  const targets = source.bodies.filter(b => b.motion === 'dynamic').map(b => b.name);
+  const check = source.checks.find(c => c.type === 'rms_speed' && (c.bodies ?? targets).includes('pellet_0'));
+  const raw = withBystanders(source, 300);
   const scene = new ScenarioData(raw);
-  const check = raw.checks.find(c => c.type === 'rms_speed' && c.bodies.includes('pellet_0'));
-  const ids = check.bodies.map(name => scene.byName.get(name).gpuIndex);
+  const ids = (check.bodies ?? targets).map(name => scene.byName.get(name).gpuIndex);
+  assert.equal(ids.length, 16);
   const { device } = await initWebGPU();
   const engine = await GpuSdfEngine.create(device, scene);
   try {
