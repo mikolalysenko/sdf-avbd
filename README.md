@@ -24,6 +24,7 @@ compute shaders shared by the browser and the command line.
 
 - [Step through a GPU search](https://mikolalysenko.github.io/sdf-avbd/collisions/#search) from a pair of fields to two separate contacts.
 - [Change friction at impact](https://mikolalysenko.github.io/sdf-avbd/collisions/?mu=0.3&frame=19#forces) and inspect the force, torque and axial deformation.
+- [Step through the GLSL contact solver](https://mikolalysenko.github.io/sdf-avbd/collisions/#solver). See which line releases a contact, keeps friction or limits it, then copy [the eight-line update](web/collisions/contact.glsl).
 - [Track the first loaded point](https://mikolalysenko.github.io/sdf-avbd/collisions/?view=material&frame=25#forces) and [see how stiffness reverses slip](https://mikolalysenko.github.io/sdf-avbd/collisions/?mu=0.3&E=6000&frame=25#slip).
 - [Follow the material](https://mikolalysenko.github.io/sdf-avbd/collisions/#motion) through a travelling wave and a moving cutout.
 - [Inspect the measured costs](https://mikolalysenko.github.io/sdf-avbd/collisions/#results) of the broad and narrow phases for all 14 benchmark scenes.

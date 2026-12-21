@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { closeBrowser, openDevTools, waitForScene } from '../devtools.mjs';
+import { checkGLSL } from './check_glsl.mjs';
 
 const base = process.argv[2];
 if (!base) throw Error('Supply the site root and optionally --live');
@@ -51,8 +52,12 @@ try {
   const resize = width => send('Emulation.setDeviceMetricsOverride',
     { width, height: 870, deviceScaleFactor: 1, mobile: width < 600 });
   await resize(1280);
-  await send('Page.navigate', { url: guide });
+  await send('Page.navigate', { url: guide + '#solver' });
   await wait('document.body?.dataset.ready === "true"');
+  const solverReady = 'document.querySelector("#solver")?.dataset.loaded === "true"';
+  await wait(solverReady);
+  const source = await evaluate('(' + checkGLSL.toString() + ')()');
+  console.log('OK displayed GLSL, copy, download and eight GPU projection checks');
   // This function runs in the test page. Exercise real controls and read only
   // the visible results. Do not advance a simulation to create any figures.
   async function inspect() {
@@ -70,6 +75,16 @@ try {
     };
     for (const detail of $$('details')) detail.open = true;
     fit('expanded details');
+    for (const [i, [keyword, load, friction]] of [['return vec3', '0.00', '0.00'],
+      ['return F', '4.00', '2.00'], ['inversesqrt', '4.00', '1.20']].entries()) {
+      click('#solver .cases button', i);
+      expect($('#solver .active').textContent.includes(keyword), 'highlighted branch');
+      expect($('#solver .pressure').textContent === load + ' N' &&
+        $('#solver .kept').textContent === friction + ' N', 'contact forces');
+      for (const el of $$('#solver .lesson, #solver .source, #solver .numbers')) {
+        expect(el.scrollWidth <= el.clientWidth + 1, 'solver example clipped');
+      }
+    }
     click('#stages button', 0);
     click('#stage-controls input');
     click('#next');
@@ -175,7 +190,7 @@ try {
   assert.deepEqual(assets, [[true, 'application/pdf', true], [true, 'image/png', true]]);
   console.log('OK playback, share URL, PDF and preview');
   if (process.argv.includes('--live')) {
-    await send('Page.navigate', { url: live });
+    await send('Page.navigate', { url: live + '#solver' });
     assert.ok(await waitForScene(evaluate, 'glancing', 60));
     await wait('!sdfDemo.busy && sdfDemo.engine.stepIndex === 100');
     assert.deepEqual(await evaluate(`[sdfDemo.isPlaying, sdfDemo.engine.scenario.raw.bodies[1].mu,
@@ -184,12 +199,29 @@ try {
     const back = new URL(await evaluate('document.getElementById("guide-link").href'));
     for (const [k,v] of new URL(url).searchParams) assert.equal(back.searchParams.get(k), v);
     assert.equal(back.hash, '#forces');
+    await wait(solverReady);
+    assert.equal(await evaluate('document.querySelector("#solver[open] .source").textContent'), source);
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await wait('!document.getElementById("solver").open && !location.hash');
+    assert.ok(await evaluate('!sdfDemo.isPlaying && sdfDemo.engine.stepIndex === 100'));
     await send('Page.navigate', { url: cradle });
     assert.ok(await waitForScene(evaluate, 'cradle', 60));
     await wait('sdfDemo.engine.stepIndex > 0 && document.getElementById("chk-contacts").checked');
-    console.log('OK WebGPU handoff, paused frame 25, guide link and cradle');
+    await evaluate('document.getElementById("solver-link").click()');
+    await wait(solverReady);
+    await delay(150);
+    const held = await evaluate('sdfDemo.engine.stepIndex');
+    await delay(250);
+    assert.equal(await evaluate('sdfDemo.engine.stepIndex'), held);
+    await evaluate('document.querySelector("#solver .close").click()');
+    await wait('sdfDemo.engine.stepIndex > ' + held);
+    console.log('OK WebGPU handoff, paused frame 25, guide link and solver pause/resume');
   }
   await send('Page.addScriptToEvaluateOnNewDocument', { source: 'Object.defineProperty(navigator, "gpu", {value: undefined})' });
+  await send('Page.navigate', { url: live + '#solver' });
+  await wait('location.pathname.endsWith("/collisions/") && location.hash === "#solver" && ' + solverReady);
+  assert.equal(await evaluate('document.querySelector("#solver .source").textContent'), source);
+  await wait('document.body?.dataset.ready === "true" && document.querySelector("#loads").innerText.includes("46.53 mm")');
   await send('Page.navigate', { url: live });
   await wait('location.search.includes("recorded=1") && document.body?.dataset.ready === "true"');
   assert.ok(await evaluate('document.querySelector("[data-live=glancing]").hidden && document.querySelector("#loads").innerText.includes("46.53 mm")'));

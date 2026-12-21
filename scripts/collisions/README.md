@@ -153,6 +153,12 @@ teaching inputs, all parameter combinations, downloads and the fallback using
 node scripts/collisions/check.mjs http://127.0.0.1:8080/ --live
 ```
 
+The guide and live viewer share [contact.glsl](../../web/collisions/contact.glsl).
+Its three worked cases use small, illustrative loads. This check compiles
+the displayed code with WebGL 2, tests the outputs against those examples
+and five boundary or history cases, and verifies the copy and download controls.
+The simulation itself uses the full WebGPU solver.
+
 Set `CHROME` to your browser executable if Chrome is outside its default macOS
 location. Omit `--live` to run the recorded figures on a machine without WebGPU.
 The same command accepts a static site root, including a subdirectory.

@@ -29,8 +29,9 @@ async function showRecording(reason = 'This browser cannot start WebGPU.') {
   ]);
   const params = new URLSearchParams(location.search);
   const lesson = lessons.find(s => s.id === params.get('scene'));
-  if (lesson) {
+  if (lesson || location.hash === '#solver') {
     const back = new URL(lessonLink(lesson, params));
+    if (location.hash === '#solver') back.hash = 'solver';
     back.searchParams.set('recorded', '1');
     location.replace(back);
     return;
@@ -45,6 +46,7 @@ async function showRecording(reason = 'This browser cannot start WebGPU.') {
     h('a', { href: '../index.html' }, 'Home'),
     h('a', { href: '../scenes/index.html' }, 'All scenes'),
     h('a', { href: '../collisions/' }, 'Collision guide'),
+    h('a', { href: '../collisions/#solver' }, 'GLSL solver'),
     scene ? h('a', { href: '../results/index.html#' + encodeURIComponent(scene.id) }, 'Scene checks') : null,
     h('a', { href: '../benchmarks/index.html' }, 'Replays'));
   const live = new URL(location.href);

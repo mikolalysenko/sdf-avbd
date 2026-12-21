@@ -16,6 +16,7 @@ import { ROOT, cameraKey, h, recordingFor, releaseLink, tryJSON } from '../site.
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('viewport');
+const solverDialog = $('solver');
 const sceneSelect = $('scene-select');
 const camSelect = $('camera-select');
 const btnPlay = $('btn-play');
@@ -499,7 +500,8 @@ async function frameLoop(now) {
     engine.setGrab({ body: grab.body, anchor: grab.anchor, target: grabTarget() });
   }
 
-  if (isPlaying && engine && !pickBusy) {
+  // Reading the contact example pauses the clock without changing playback mode.
+  if (isPlaying && engine && !pickBusy && !solverDialog.open) {
     // Bound the backlog while the GPU is busy. The budget changes
     // batch sizes, never the simulation dt.
     const speed = Number(speedSelect.value || 1.0);
