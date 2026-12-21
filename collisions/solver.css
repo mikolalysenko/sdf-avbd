@@ -1,0 +1,99 @@
+/* One lesson, inline in the guide and in a native dialog in the viewer. */
+#solver-link {
+  display: flex; gap: 8px; align-items: center; font: 550 12px system-ui, sans-serif;
+  text-decoration: none; color: #a8d3ff; background: #162635;
+  border: 1px solid #344d65; border-radius: 6px; padding: 8px 11px;
+}
+#solver-link:hover { border-color: #80bdff; }
+#solver-link span { color: #66e1ca; font: 600 13px ui-monospace, monospace; }
+#solver-link small { margin-left: auto; font-size: 11px; }
+#solver {
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --border: #304052; color: #c1cdda; user-select: text;
+  font: 16px/1.52 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+section#solver { margin: 42px 0 25px; scroll-margin-top: 15px; }
+dialog#solver {
+  --inset: clamp(16px, 2.4vw, 30px);
+  background: #101821; border: 1px solid #3a4b60; border-radius: 16px;
+  width: min(1040px, 96vw); max-width: none; max-height: 95dvh;
+  margin: auto; padding: 0 var(--inset) var(--inset);
+  color-scheme: dark; overscroll-behavior: contain;
+}
+dialog#solver .solver-title {
+  position: sticky; top: 0; background: #101821; padding: var(--inset) 0 8px; margin-bottom: -8px;
+}
+#solver::backdrop { background: #04080ebd; backdrop-filter: blur(5px); }
+#solver .solver-title, #solver .code-bar, #solver .cases {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+#solver h3 { font: 650 clamp(23px, 2.6vw, 32px)/1.16 system-ui, sans-serif; letter-spacing: -.035em; margin: 0; color: #f1f5fa; }
+#solver p { margin: 12px 0 0; }
+#solver b { color: #eef5fb; }
+#solver a { color: #91caff; text-underline-offset: 3px; }
+#solver button {
+  font: 600 14px/1.3 system-ui, sans-serif; background: #1c2b3a; cursor: pointer; color: #c1cdda;
+  border: 1px solid #3d5267; padding: 8px 12px; border-radius: 7px;
+}
+#solver button:hover, #solver .cases [aria-pressed=true] { color: #c0e2ff; background: #20374c; border-color: #6da9dd; }
+#solver :focus-visible { outline: 2px solid #8cccff; outline-offset: 2px; }
+#solver .close { font-size: 23px; flex: none; width: 36px; height: 36px; padding: 0; }
+#solver .lesson {
+  margin-top: 20px; border: 1px solid var(--border); background: #141e2a; border-radius: 13px;
+  display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); overflow: hidden;
+}
+#solver .listing { background: #0b1621; border-right: 1px solid var(--border); }
+#solver .code-bar { padding: 12px 20px; border-bottom: 1px solid var(--border); }
+#solver .code-bar a { text-decoration: none; font: 14px var(--mono); }
+#solver .code-bar a:hover { text-decoration: underline; }
+#solver code { font: .91em/1.6 var(--mono); color: #e3eef9; }
+#solver pre { font: 14.5px/1.82 var(--mono); margin: 0; padding: 17px 22px; white-space: pre-wrap; }
+#solver .source { display: grid; font: inherit; white-space: normal; }
+#solver .line { white-space: pre-wrap; text-wrap: balance; padding-left: 4ch; text-indent: -4ch; }
+#solver .type { color: #8fc5ff; white-space: pre; }
+#solver p code { white-space: nowrap; }
+#solver .keyword { color: #eab6ff; }
+#solver .active { background: #543e237d; box-shadow: -3px 0 #ffb666; }
+#solver .variables { border-top: 1px solid var(--border); padding: 16px 22px; font-size: 14px; }
+#solver .variables p { display: grid; grid-template-columns: 20px auto; gap: 9px; margin: 0; }
+#solver .variables p + p { margin-top: 7px; }
+#solver .variables code { color: #8fc5ff; font-size: 14px; }
+#solver .example { padding: 19px 22px; display: flex; flex-direction: column; }
+#solver .cases button { flex: 1; }
+#solver .values { display: grid; grid-template-columns: 1fr minmax(176px, 1fr); align-items: center; margin: auto 0; gap: 16px; }
+#solver .disk svg { width: 100%; display: block; max-height: 220px; }
+#solver .disk text { font: italic 17px Georgia, serif; fill: #c2d6ec; }
+#solver .forces div { padding: 6px 0; color: #afbed0; font-size: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 5px; }
+#solver .forces div + div { border-top: 1px solid var(--border); }
+#solver .forces strong { font: 600 15px/1.5 var(--mono); color: #edf2fa; }
+#solver .forces .pressure { color: #50e4ca; }
+#solver .forces .cap { color: #ffe49b; }
+#solver .forces .kept, #solver .numbers .answer { color: #ffb666; }
+#solver .numbers { border-top: 1px solid var(--border); padding-top: 14px; }
+#solver .inputs, #solver .further { display: flex; flex-wrap: wrap; gap: 0 22px; }
+#solver .numbers code { display: block; }
+#solver .reason { min-height: 4.56em; margin-top: 8px; font-size: 15px; }
+#solver .setup { color: #a8bacd; font-size: 14px; }
+#solver .coupling { margin-top: 16px; }
+#solver .further { margin-top: 10px; font-size: 15px; }
+@media (max-width: 954px) {
+  #solver .lesson { grid-template-columns: minmax(0,1fr); }
+  #solver .listing { border-right: none; border-bottom: 1px solid var(--border); }
+  #solver .values { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  #solver .forces div { max-width: 230px; }
+  #solver .reason { min-height: 0; }
+}
+@media (max-width: 560px) {
+  #solver { font-size: 15px; }
+  #solver .example, #solver .variables, #solver .code-bar { padding: 12px; }
+  #solver .values { grid-template-columns: 52% auto; gap: 8px; margin: 9px 0; }
+  #solver .forces div { flex-flow: column; padding: 3px 0; font-size: 12px; }
+  #solver .forces strong { font-size: 14px; }
+  #solver pre { font-size: 12.5px; padding: 13px 12px; line-height: 1.7; }
+  #solver .numbers code { font-size: 13px; }
+  #solver .inputs { column-gap: 12px; }
+  #solver button { font-size: 13px; padding: 8px; }
+  #solver .cases { gap: 5px; }
+  dialog#solver { --inset: 12px; }
+}
